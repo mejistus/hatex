@@ -1,4 +1,4 @@
-/*! hatex v1.12.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v1.12.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 const HaTeX = (function (window, hatexUrl) {
 // ── src/tikz-nn.js ──
 // TikZ preamble for neural-network diagrams.
@@ -3095,9 +3095,13 @@ ${body}
     }
     if (!at) return null;
     range.setEndAfter(leaf.lastChild);
+    // The elements cut in two are those around the cut. They are marked on the
+    // new side, to be glued back later; what merely comes first there, such as
+    // a whole note, is not, or it would be glued into the mark before it.
+    let split = 0;
+    for (let e = range.startContainer; e !== leaf; e = e.parentNode) if (e.nodeType === 1) split++;
     const frag = range.extractContents();
-    // Elements cut in two are marked on the new side, to be glued back later.
-    for (let e = frag.firstElementChild; e && e === e.parentNode.firstChild; e = e.firstElementChild) e.setAttribute('data-hx-cont', '');
+    for (let e = frag.firstElementChild; e && split > 0; e = e.firstElementChild, split--) e.setAttribute('data-hx-cont', '');
     const next = leaf.cloneNode(false);
     next.appendChild(frag);
     leaf.after(next);
@@ -3813,7 +3817,7 @@ ${body}
   }
 
   const HaTeX = {
-    version: '1.12.1',
+    version: '1.12.2',
     use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: window.Bib,
   };
