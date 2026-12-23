@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = resolve(root, process.argv[2] || '../mejistus.github.io/hatex/docs');
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const GITHUB = 'https://github.com/mejistus/hatex';
-// The logo (H in sans-serif bold, aTeX set like the LaTeX logo), inline so it
+// The logo (HaTeX set like the LaTeX logo, in Computer Modern), inline so it
 // takes the text colour in light and dark.
 const WORDMARK = readFileSync(join(root, 'scripts/wordmark.svg'), 'utf8').trim();
 
@@ -113,7 +113,7 @@ order.forEach((page, i) => {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(page === 'index.html' ? 'HaTeX manual' : `${title} · HaTeX manual`)}</title>
 <link rel="icon" href="../favicon-32.png" sizes="32x32">
-<link rel="icon" href="../favicon.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="../favicon.svg?v=4" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="stylesheet" href="docs.css">
 <script>
