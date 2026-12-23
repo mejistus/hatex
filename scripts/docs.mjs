@@ -111,14 +111,18 @@ order.forEach((page, i) => {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>${esc(page === 'index.html' ? 'HaTeX manual' : `${title} · HaTeX manual`)}</title>
 <link rel="icon" href="../favicon-32.png" sizes="32x32">
 <link rel="icon" href="../favicon.svg?v=4" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="stylesheet" href="docs.css">
 <script>
-  // The light / dark choice shared with the project page; none means the system's.
-  try { const t = localStorage.getItem('hatex-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.color = t; } catch (_) {}
+  // The light / dark choice shared with the rest of the site; none means the system's.
+  try {
+    const t = localStorage.getItem('theme'), html = document.documentElement;
+    if (t === 'light' || t === 'dark') { html.dataset.color = t; html.style.colorScheme = t; }
+  } catch (_) {}
 </script>
 </head>
 <body>
@@ -153,6 +157,12 @@ ${toc ? body.replace(/<\/h1>\n/, `</h1>\n${toc}\n`) : body}    </article>
   const systemDark = matchMedia('(prefers-color-scheme: dark)');
   const themeBtn = document.querySelector('.theme');
   const isDark = () => html.dataset.color ? html.dataset.color === 'dark' : systemDark.matches;
+  // 'light', 'dark', or anything else for the system's.
+  function setColor(choice) {
+    if (choice === 'light' || choice === 'dark') html.dataset.color = choice;
+    else delete html.dataset.color;
+    html.style.colorScheme = html.dataset.color || '';
+  }
   function showTheme() {
     const dark = isDark(), label = dark ? 'Switch to the light theme' : 'Switch to the dark theme';
     themeBtn.dataset.mode = dark ? 'dark' : 'light';
@@ -160,12 +170,15 @@ ${toc ? body.replace(/<\/h1>\n/, `</h1>\n${toc}\n`) : body}    </article>
     themeBtn.setAttribute('aria-label', label);
   }
   themeBtn.addEventListener('click', () => {
+    // Back to what the system has: follow it again.
     const next = isDark() ? 'light' : 'dark';
-    html.dataset.color = next;
-    try { localStorage.setItem('hatex-theme', next); } catch (_) {}
+    const choice = (next === 'dark') === systemDark.matches ? 'system' : next;
+    try { localStorage.setItem('theme', choice); } catch (_) {}
+    setColor(choice);
     showTheme();
   });
   systemDark.addEventListener('change', showTheme);
+  window.addEventListener('storage', (e) => { if (e.key === 'theme') { setColor(e.newValue); showTheme(); } });
   showTheme();
   document.querySelector('.menu').addEventListener('click', (e) => {
     const open = document.body.classList.toggle('side-open');
