@@ -93,6 +93,10 @@ A Prism theme stylesheet is loaded. Remove it; `hatex.css` colours the tokens it
 - The extension is missing: write `plot.png`, not `plot`.
 - It's a PDF, which `<img>` can't show. Convert it to SVG or PNG.
 
+### An image shows but isn't embedded
+
+The console says "could not be embedded" and why. Usually the page was opened from disk (`file://`), where scripts can't read other files, so serve it over HTTP or build it [in Node](node.md#one-file-to-share); or the image is on another site that doesn't send CORS headers, so download it next to your document. A Content Security Policy must allow `img-src data:`.
+
 ### TikZ pictures stay at "Compiling with TeX…"
 
 - The picture has an error. Render with `tikzErrors: true` to see TeX's message.

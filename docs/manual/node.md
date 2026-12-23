@@ -41,7 +41,21 @@ loadLanguages(['python', 'bash']);
 HaTeX.use({ katex, Prism });
 ```
 
-[`examples/node/prerender.mjs`](../../examples/node/prerender.mjs) is a complete script that renders a `.tex` file to a standalone page, taking the title from the front matter and printing lint warnings:
+## One file to share
+
+[`HaTeX.standalone`](api.md#hatexstandalone) renders a source to a single HTML file with the images, fonts, styles, script and saved TikZ pictures inside:
+
+```js
+const html = await HaTeX.standalone(readFileSync('paper/main.tex', 'utf8'), {
+  base: 'paper',                               // image paths and tikz/ are relative to this
+  katexCss: 'node_modules/katex/dist/katex.min.css',
+});
+writeFileSync('paper.html', html);
+```
+
+Reading files needs Node 20.16 or later (or a `read` option). Without `katexCss`, KaTeX's stylesheet and fonts are downloaded from jsDelivr during the build; the TikZ fonts always are, if there are TikZ pictures.
+
+[`examples/node/prerender.mjs`](../../examples/node/prerender.mjs) is a complete script that does this for a `.tex` file, and prints lint warnings:
 
 ```sh
 npm install
@@ -63,6 +77,7 @@ node examples/node/prerender.mjs in.tex out.html
 
 - `katex.min.css` and `hatex.css` are always needed. `katex.min.js` is not: the maths is already typeset.
 - `hatex.js` and `enhance` are needed only for what HTML can't do by itself: TikZ pictures, two columns, `\resizebox` fitting, slides, `\jiazhu` in `guji`, smooth reference scrolling, copy buttons and zoom. Without them, the page is a readable single-column document, and TikZ boxes are empty.
+- `parse` leaves images as links. To put them into the HTML at build time, pass it through [`HaTeX.embedImages`](api.md#hatexembedimages); otherwise `enhance` does it in the browser.
 - When enhancing, pass the same options you would pass to `render`, e.g. `{ tikzSvgBase: '/tikz/' }`.
 
 ## TikZ at build time
@@ -89,7 +104,7 @@ HaTeX.use({ katex });
 HaTeX.render(document.querySelector('#post'), source);
 ```
 
-The library is about 135 KB before minification (plus 26 KB of CSS) and has no dependencies of its own. TikZJax is not bundled; it is loaded from `tikzjaxBase` when needed.
+The library is about 177 KB before minification (plus 28 KB of CSS) and has no dependencies of its own. TikZJax is not bundled; it is loaded from `tikzjaxBase` when needed.
 
 A `.tex` file can be imported as a string with your bundler's raw import, e.g. `import source from './post.tex?raw'` in Vite.
 

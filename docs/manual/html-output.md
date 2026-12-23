@@ -56,7 +56,7 @@ Element ids have the form `<prefix>-<label>`, where the prefix is random for eac
 | `figure`, `table`, `algorithm` | `<figure class="latex-float latex-float-figure">` (or `-table`, `-algorithm`) |
 | `\caption` | `<figcaption>` with `<span class="latex-cap-label">Figure 1:</span>` |
 | `subfigure`, `subtable`, captioned `minipage` | `<figure class="latex-subfloat" style="width:…">` |
-| `\includegraphics` | `<img class="latex-img" loading="lazy" alt="file.png">` |
+| `\includegraphics` | `<img class="latex-img" loading="lazy" alt="file.png">`; once the file is [embedded](figures.md#images-inside-the-html), `src` is a `data:` URI and `loading` is gone |
 | `\resizebox`, `adjustbox` | `<div class="latex-fit"><div>…</div></div>`; the runtime sets `zoom` on the inner `div` |
 
 ## Tables

@@ -8,6 +8,7 @@ src/extend.js     two columns, multicols, beamer, blocks, guji/vertical, \jiazhu
 src/tikz-nn.js    the nn* TikZ styles (a TeX preamble as a string)
 src/lint.js       lintSource(source) and referencedImages(source)
 src/bib.js        BibTeX parse / format / DOI lookup
+src/embed.js      base64 images and standalone HTML files
 src/runtime.js    the HaTeX API and page behaviour
 src/hatex.css     styles for the output
 dist/             built files, committed
@@ -25,7 +26,7 @@ HaTeX was taken out of the blog [mejistus.github.io](https://mejistus.github.io)
 | `npm run build` | Builds `dist/` from `src/` |
 | `npm start` | Serves the repository at <http://localhost:8000/examples/> (`node scripts/serve.mjs [port]`) |
 | `npm run docs [-- path/to/out]` | Builds this manual into HTML pages (default `../mejistus.github.io/hatex/docs`) |
-| `npm install && npm run prerender` | Renders `examples/document/example.tex` to `examples/document/static.html` |
+| `npm install && npm run prerender` | Renders `examples/document/example.tex` to `examples/document/static.html`, one self-contained file |
 
 The build has no dependencies. `npm install` only installs KaTeX, for the prerender example.
 
@@ -34,7 +35,7 @@ The build has no dependencies. `npm install` only installs KaTeX, for the preren
 `scripts/build.mjs` concatenates the modules in this order:
 
 ```
-src/tikz-nn.js → src/latex.js → src/extend.js → src/lint.js → src/bib.js → src/runtime.js
+src/tikz-nn.js → src/latex.js → src/extend.js → src/lint.js → src/bib.js → src/embed.js → src/runtime.js
 ```
 
 and writes:

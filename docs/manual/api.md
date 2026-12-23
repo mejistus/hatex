@@ -7,11 +7,11 @@
 | `<script src="dist/hatex.js">` | `window.HaTeX` |
 | `require('hatex')` (CommonJS) | `HaTeX`, from `dist/hatex.js` |
 | `import HaTeX from 'hatex'` (ES module) | `HaTeX`, from `dist/hatex.mjs` |
-| `import { render, parse } from 'hatex'` | The same functions as named exports: `use`, `parse`, `render`, `enhance`, `layout`, `lint`, `images`, `tikzSvgs` and `Bib` |
+| `import { render, parse } from 'hatex'` | The same functions as named exports: `use`, `parse`, `render`, `enhance`, `layout`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
 
 The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's exports.
 
-In every case, the library also sets a few globals that its modules share: `window.parseLatex`, `window.hatexExtend`, `window.lintSource`, `window.referencedImages`, `window.Bib` and `window.TIKZ_NN_PREAMBLE`. Outside a browser, `window` means `globalThis`.
+In every case, the library also sets a few globals that its modules share: `window.parseLatex`, `window.hatexExtend`, `window.lintSource`, `window.referencedImages`, `window.Bib`, `window.hatexEmbed` and `window.TIKZ_NN_PREAMBLE`. Outside a browser, `window` means `globalThis`.
 
 ## Overview
 
@@ -23,6 +23,8 @@ In every case, the library also sets a few globals that its modules share: `wind
 | [`HaTeX.layout(root)`](#hatexlayout) | Yes | Redo the width-dependent layout |
 | [`HaTeX.lint(source, options?)`](#hatexlint) | No | Problems in a source |
 | [`HaTeX.images(source)`](#hateximages) | No | Local image paths in a source |
+| [`HaTeX.standalone(source, options?)`](#hatexstandalone) | No | LaTeX → one HTML file with everything inside |
+| [`HaTeX.embedImages(target, options?)`](#hatexembedimages) | No, for a string | Put the image files into the HTML as base64 |
 | [`HaTeX.tikzSvgs(root)`](#hatextikzsvgs) | Yes | TikZ pictures compiled in this session, as files |
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
@@ -81,7 +83,8 @@ Adds the page behaviour to HTML produced by `parse`, e.g. HTML rendered at build
 3. runs [`layout`](#hatexlayout): two columns, fitting `\resizebox` content and wide equations, and slide scaling; and runs it again once web fonts have loaded;
 4. adds copy buttons to code blocks (unless `copyButtons: false`);
 5. makes images and TikZ pictures zoomable (unless `zoom: false`);
-6. loads TikZ pictures: from the session cache, from `tikzSvgBase`, or live ([TikZ](tikz.md#how-a-picture-gets-on-the-page)).
+6. loads TikZ pictures: from the session cache, from `tikzSvgBase`, or live ([TikZ](tikz.md#how-a-picture-gets-on-the-page));
+7. puts the image files into the page as base64 (unless `embedImages: false`; see [`HaTeX.embedImages`](#hatexembedimages)).
 
 Calling it again on the same root is safe. Decks, copy buttons, zoom handlers and pictures that are already set up are skipped.
 
@@ -140,6 +143,58 @@ HaTeX.images(source: string): { path: string, line: number }[]
 ```
 
 Lists the paths of the `\includegraphics` in a source, with their lines, leaving out `http(s):` and `data:` URLs. Commented-out images and those in verbatim blocks are not listed. Use it to check that the files exist; see [Checking sources](checking.md#images).
+
+## `HaTeX.standalone`
+
+```ts
+HaTeX.standalone(source: string, options?: StandaloneOptions): Promise<string>
+```
+
+Renders a source to the text of **one HTML file that needs nothing else**: images, KaTeX's stylesheet and fonts, `hatex.css`, `hatex.js` and the TikZ pictures are inside. It can be mailed, put on any server, or opened from disk without a connection. It works in a browser and in Node.
+
+```js
+// In a browser: a "save" button
+const html = await HaTeX.standalone(tex);
+const a = document.createElement('a');
+a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+a.download = 'paper.html';
+a.click();
+```
+
+For Node, see [One file to share](node.md#one-file-to-share).
+
+It takes the options of `parse`, the page options `copyButtons`, `deckBar`, `zoom`, `animate`, `tikzSvgBase`, `tikzLive` and `tikzjaxBase`, and these:
+
+| Option | Default | Description |
+|---|---|---|
+| `base` | the page; in Node, the working directory | What image paths and `tikzSvgBase` are relative to: a URL, or a folder in Node. |
+| `title` | the front matter's `title`, or `\title` | The page title. |
+| `lang` | `zh` if the source has Chinese text, else `en` | The page's `lang`. |
+| `theme` | none | `'dark'` or `'auto'`; see [Theming](theming.md). |
+| `css` | none | Extra CSS, after HaTeX's own. |
+| `katexCss` | the page's own KaTeX stylesheet, or jsDelivr's | URL (or, in Node, path) of `katex.min.css`, with its `fonts/` next to it. |
+| `hatexBase` | where `hatex.js` was loaded from | URL or folder, ending in `/`, that has `hatex.js` and `hatex.css`. Needed when a bundler has moved the library. |
+| `read` | none | As for [`embedImages`](#hatexembedimages); it is asked for the other files too. |
+| `onError` | a console warning | `(what, error) => void`, called for each image, font or picture that couldn't be embedded. The file then still links to it. |
+
+The promise is rejected if one of the stylesheets or `hatex.js` can't be read. **TikZ pictures** are included if they were compiled in this session or are saved under `tikzSvgBase` ([Pre-rendering](tikz.md#pre-rendering)); any other is reported to `onError`, and the reader's browser compiles it, which needs a connection.
+
+The KaTeX fonts and the script make a file about 570 KB before any images.
+
+## `HaTeX.embedImages`
+
+```ts
+HaTeX.embedImages(target: Element | string, options?: { base?, read?, onError? }): Promise<Element | string>
+```
+
+Replaces the `src` of every `\includegraphics` image with the file as a base64 `data:` URI. `render` and `enhance` do this by themselves, so you need it for two things:
+
+- **waiting** until a rendered page is complete: `await HaTeX.embedImages(root)`;
+- **HTML strings**: `await HaTeX.embedImages(HaTeX.parse(tex), { base: 'posts/' })` returns a new string, also in Node.
+
+A string that contains `<` is HTML; any other string is a selector. An image that can't be read keeps its path and is reported to `onError`, or in the console. For an element, `hatex:images` is fired at the end.
+
+`read` lets you supply the files yourself, for example from an editor's unsaved uploads. It gets the path as written in the source and returns the file (a `Response`, `Blob`, `ArrayBuffer` or typed array, or a promise of one), or nothing to have HaTeX read it as usual. On a page, files are remembered per `read` function, so pass the same function each time.
 
 ## `HaTeX.tikzSvgs`
 
@@ -232,6 +287,8 @@ Options are passed to `render` and `enhance`, and apply to that root.
 | `tikzLive` | `true` | Compile pictures that have no SVG in the browser with TikZJax. `false` leaves them empty (`data-tikz-state="missing"`). |
 | `tikzErrors` | `false` | Show TeX's error in place of a picture that fails to compile, and fire `hatex:tikz-error`. It works by wrapping `console.log`/`warn`/`error` (TikZJax prints TeX's log there), so it is meant for editors. |
 | `tikzjaxBase` | `'https://cdn.jsdelivr.net/npm/@drgrice1/tikzjax@1.0.0-beta24/dist/'` | Where `tikzjax.js` and `fonts.css` come from, for self-hosting. Keep the trailing slash. |
+| `embedImages` | `true` | Put the files of `\includegraphics` into the page as base64. `false` leaves ordinary links that load lazily. |
+| `base`, `read`, `onError` | none | How images are read; see [`HaTeX.embedImages`](#hatexembedimages). |
 | `copyButtons` | `true` | Add a "copy" button to each code block. |
 | `deckBar` | `true` | Show the bar above a slide deck (slide count, "double-click one to present from it", **Present** button). With `false` the deck starts with its first slide; a double-click on a slide still presents from it. |
 | `zoom` | `true` | Open an image or TikZ picture in a full-window overlay when it is clicked. |
@@ -242,12 +299,13 @@ Options are passed to `render` and `enhance`, and apply to that root.
 
 ## Events
 
-Both events are dispatched on the TikZ picture's box (`.latex-tikz`) and bubble, so they can be caught on the root or on `document`.
+The TikZ events are dispatched on the picture's box (`.latex-tikz`) and `hatex:images` on the root. They bubble, so they can be caught on the root or on `document`.
 
 | Event | `detail` | When |
 |---|---|---|
 | `hatex:tikz` | `{ hash, svg }` | A picture has been compiled live. `svg` is the file content, as in `tikzSvgs`. |
 | `hatex:tikz-error` | `{ hash, message }` | A picture failed to compile. Only with `tikzErrors: true`. |
+| `hatex:images` | `{ failed }` | The images have been embedded. `failed` lists the paths that couldn't be. |
 
 ```js
 el.addEventListener('hatex:tikz', (e) => saveFile(`tikz/${e.detail.hash}.svg`, e.detail.svg));

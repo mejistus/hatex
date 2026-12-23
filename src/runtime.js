@@ -3,11 +3,13 @@
 // live TikZJax), in-document links (\ref, \eqref, \cite, footnotes), copy
 // buttons on code and click-to-zoom figures.
 //
-// window.HaTeX = { version, use, parse, render, enhance, lint, images, tikzSvgs, Bib }
+// window.HaTeX = { version, use, parse, render, enhance, layout, lint, images,
+//                  embedImages, standalone, tikzSvgs, Bib }
 (function () {
   'use strict';
 
   const DEFAULTS = {
+    embedImages: true,    // \includegraphics files become base64 data URIs in the page
     tikzSvgBase: 'tikz/', // pre-rendered pictures live at <tikzSvgBase><hash>.svg; null skips the lookup
     tikzLive: true,       // compile pictures without an SVG in the browser (TikZJax, ~6 MB on first use)
     tikzErrors: false,    // show TeX errors in place of a failed picture (listens to the console)
@@ -62,7 +64,31 @@
     if (opts.copyButtons) addCopyButtons(root);
     if (opts.zoom) makeZoomable(root);
     loadTikz(root, opts);
+    if (opts.embedImages) embedImages(root, opts);
     return root;
+  }
+
+  // ── Self-contained output (src/embed.js) ──
+  // Puts the \includegraphics files into the document itself. An HTML string
+  // gives a new string; an element is changed in place, and the promise is
+  // fulfilled with it once every image that can be embedded is.
+  function embedImages(target, options) {
+    if (typeof target === 'string' && target.includes('<')) return window.hatexEmbed.embedInHtml(target, options);
+    const root = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!root) return Promise.resolve(target);
+    return window.hatexEmbed.embedInElement(root, Object.assign({}, optionsOf.get(root), options)).then(failed => {
+      root.dispatchEvent(new CustomEvent('hatex:images', { bubbles: true, detail: { failed } }));
+      return root;
+    });
+  }
+
+  // A LaTeX source as the text of one HTML file that needs nothing else.
+  function standalone(source, options) {
+    return window.hatexEmbed.standalone(source, options, {
+      parse, version: HaTeX.version, selfUrl: typeof hatexUrl === 'string' ? hatexUrl : '',
+      tikzDefaults: { tikzSvgBase: DEFAULTS.tikzSvgBase, tikzjaxBase: DEFAULTS.tikzjaxBase },
+      tikzCompiled, fixTikzFontFaces,
+    });
   }
 
   const rootOf = (el) => el.closest('.hatex');
@@ -699,6 +725,7 @@
   function loadTikzFonts(base) {
     if (loaded.fonts) return;
     loaded.fonts = true;
+    if (document.querySelector('style[data-hatex-tikz-fonts]')) return; // a standalone file has them inside
     const link = () => {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
@@ -716,7 +743,7 @@
   }
   function fixTikzFontFaces(css, from) {
     return css
-      .replace(/url\((['"]?)([^'")]+)\1\)/g, (m, q, u) => `url("${new URL(u, from).href}")`)
+      .replace(/url\((['"]?)(?!data:)([^'")]+)\1\)/g, (m, q, u) => `url("${new URL(u, from).href}")`)
       .replace(/@font-face\s*\{/g, '@font-face { ascent-override: 75%; descent-override: 25%; line-gap-override: 0%;');
   }
   function loadTikzJaxScript(base) {
@@ -785,6 +812,14 @@
       box.dataset.tikzState = 'loading';
       const pending = box.querySelector('script[type="text/x-tikz"]');
       const hash = box.dataset.tikzHash;
+      // A standalone file has the picture in place already.
+      const own = [...box.children].find(c => c.localName === 'svg');
+      if (own) {
+        showTikzSvg(own);
+        box.dataset.tikzState = 'static';
+        if (opts.zoom) makeZoomable(box);
+        return;
+      }
       const url = opts.tikzSvgBase != null ? opts.tikzSvgBase + hash + '.svg' : null;
       // Pictures seen before in this session go in synchronously.
       const svg = tikzCompiled.get(hash) || (url && tikzFetched.get(url)) ||
@@ -940,7 +975,7 @@
 
   const HaTeX = {
     version: '__VERSION__',
-    use, parse, render, enhance, layout, lint, images, tikzSvgs,
+    use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: window.Bib,
   };
   window.HaTeX = HaTeX;

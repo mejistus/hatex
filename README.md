@@ -37,7 +37,7 @@ To try the examples, run `npm start` and open <http://localhost:8000/examples/>.
 | [`editor.html`](examples/editor.html) | A live editor: re-renders as you type, lists problems, double-click jumps to the source line, adds a `\bibitem` from a DOI or arXiv id, dark mode || 
 | [`tikz.html`](examples/tikz.html) | TikZ, the built-in `nn` styles and pgfplots; pre-rendered SVGs vs. compiling live (`?live`) || 
 | [`document/`](examples/document/) | A full article (`example.tex`) that uses every feature, with images and TikZ || 
-| [`node/prerender.mjs`](examples/node/prerender.mjs) | Renders a `.tex` file to static HTML in Node (`npm install && npm run prerender`) || 
+| [`node/prerender.mjs`](examples/node/prerender.mjs) | Renders a `.tex` file to one self-contained HTML file in Node (`npm install && npm run prerender`) || 
 
 ## What it renders
 
@@ -46,7 +46,7 @@ This is the subset of LaTeX that articles and blog posts use. **Commands it does
 - **Structure:** `\section`/`\subsection`/`\subsubsection` (numbered; `*` for unnumbered), `\paragraph`, `abstract`, `itemize`/`enumerate`/`description` (nested), `quote`, `center`, footnotes. See [How HaTeX reads a document](docs/manual/documents.md).
 - **Maths:** `$…$`, `\(…\)`, `\[…\]`, `$$…$$`, and `equation`/`align`/`gather`/`multline`/… with numbering, `\label`/`\eqref` and `\nonumber`/`\notag`. `\newcommand` and `\DeclareMathOperator` work inside maths too. See [Maths](docs/manual/maths.md).
 - **Tables:** `tabular` with booktabs rules, `\hline`, `|` column rules, `\multicolumn`, `\multirow`, `\cline`/`\cmidrule(lr)`, `\rowcolor`/`\cellcolor`. `\resizebox{\linewidth}{!}{…}` scales a wide table down to fit the column. See [Tables](docs/manual/tables.md).
-- **Figures:** `\includegraphics[width=0.5\linewidth]`, `subfigure` (numbered (a), (b), …), `minipage` side by side, `\caption` and `\label`. See [Figures](docs/manual/figures.md).
+- **Figures:** `\includegraphics[width=0.5\linewidth]`, `subfigure` (numbered (a), (b), …), `minipage` side by side, `\caption` and `\label`. Image files are put into the page as base64, and `HaTeX.standalone` makes a single HTML file to share. See [Figures](docs/manual/figures.md).
 - **TikZ:** `tikzpicture`, `tikzcd` and pgfplots `axis`, compiled by real TeX in the browser or loaded as pre-rendered SVGs, plus built-in styles for neural-network diagrams. See [TikZ](docs/manual/tikz.md).
 - **Theorems and algorithms:** `theorem`/`lemma`/`definition`/… and `proof` with ∎, `\newtheorem`, and `algorithm` + `algorithmic` (algpseudocode). See [Theorems, proofs and algorithms](docs/manual/theorems.md).
 - **Code:** `lstlisting[language=…]`, `minted{…}`, `verbatim`, `\verb|…|`, `\lstinline`, highlighted by Prism. See [Code](docs/manual/code.md).
@@ -93,11 +93,13 @@ Everything is on `window.HaTeX`. In Node or a bundler it is the default export. 
 | `HaTeX.layout(root)` | Redoes the width-dependent layout when the element changes width without a window resize. |
 | `HaTeX.lint(source, { frontMatter? })` | Lists structural problems: unclosed environments, unbalanced braces or `$`, unknown `\ref`/`\cite`, duplicate labels, wrong cell counts, non-ASCII TikZ text. |
 | `HaTeX.images(source)` | Lists the local image paths the source uses. |
+| `HaTeX.standalone(source, options?)` | LaTeX → one HTML file with images, fonts, styles and TikZ pictures inside, for sharing. Async; works in Node. |
+| `HaTeX.embedImages(target, options?)` | Puts image files into the HTML as base64. `render` and `enhance` already do. |
 | `HaTeX.tikzSvgs(root)` | Lists the TikZ pictures compiled in this session, as files to save for pre-rendering. |
 | `HaTeX.use({ katex, Prism })` | Supplies KaTeX and Prism when they aren't globals. |
 | `HaTeX.Bib` | BibTeX `parse`, `format` → `\bibitem`, and `lookup(doiOrArxiv)`. |
 
-The options are `tikzSvgBase`, `tikzLive`, `tikzErrors`, `tikzjaxBase`, `copyButtons`, `deckBar`, `zoom` and `animate`, and they are described in [Options](docs/manual/api.md#options). Styling is done with `--hx-*` CSS variables and `data-theme="dark"` or `"auto"`; see [Theming](docs/manual/theming.md).
+The options are `embedImages`, `tikzSvgBase`, `tikzLive`, `tikzErrors`, `tikzjaxBase`, `copyButtons`, `deckBar`, `zoom` and `animate`, and they are described in [Options](docs/manual/api.md#options). Styling is done with `--hx-*` CSS variables and `data-theme="dark"` or `"auto"`; see [Theming](docs/manual/theming.md).
 
 ## License
 

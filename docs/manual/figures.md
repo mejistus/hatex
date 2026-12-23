@@ -6,7 +6,7 @@
 \includegraphics[width=0.6\linewidth]{assets/plot.png}
 ```
 
-`\includegraphics` becomes an `<img>` with `loading="lazy"`, and its `alt` text is the file name. The options are:
+`\includegraphics` becomes an `<img>`, and its `alt` text is the file name. On the page, the file itself is then put into the HTML as a base64 `data:` URI ([below](#images-inside-the-html)). The options are:
 
 | Option | Result |
 |---|---|
@@ -25,6 +25,14 @@ Without options, an image is shown at its natural size, but never wider than its
 `HaTeX.images(source)` lists the local image paths in a source, so a build step can check that they exist; see [Checking sources](checking.md#images).
 
 Clicking an image opens it full-size in an overlay, and a click or Esc closes it. The `zoom: false` [option](api.md#options) turns this off.
+
+### Images inside the HTML
+
+You write an ordinary `\includegraphics`; `HaTeX.render` and `HaTeX.enhance` read the file and replace the image's `src` with its content, `data:image/png;base64,…`. The document then no longer depends on the image files.
+
+- To get **one HTML file to share**, with the images, fonts, styles and TikZ pictures all inside, use [`HaTeX.standalone`](api.md#hatexstandalone).
+- An image that can't be read keeps its path, and the console says why: the file is missing, it is a PDF, the page was opened from disk (`file://`, where browsers forbid reading other files), or it is on another site that doesn't allow it (CORS).
+- Base64 is a third larger than the file, and all images are read at once rather than as the reader scrolls. For a page with many large images that nobody needs to save, `embedImages: false` ([option](api.md#options)) keeps ordinary links with lazy loading.
 
 ## Figures
 
