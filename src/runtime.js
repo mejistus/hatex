@@ -455,10 +455,12 @@
   function displayWidth(d) {
     const html = d.querySelector('.katex-html');
     if (!html) return 0;
-    let formula = 0, tag = 0;
+    let formula = 0, line = 0, tag = 0;
     for (const part of html.children) {
       const w = part.getBoundingClientRect().width;
-      if (part.classList.contains('tag')) tag = w; else formula += w;
+      if (part.classList.contains('tag')) tag = w;
+      else if (part.classList.contains('newline')) line = 0; // a \\ in the formula: the widest line counts
+      else formula = Math.max(formula, line += w);
     }
     return formula + (tag ? 2 * (tag + 20) : 0);
   }
