@@ -112,7 +112,7 @@
 
   // embedImages: 'lazy' reads each image when the reader comes near it.
   function embedWhenSeen(root, opts) {
-    const imgs = [...root.querySelectorAll('img.latex-img')].filter(i => !/^data:/i.test(hx.embed.srcOf(i)));
+    const imgs = [...root.querySelectorAll('img.latex-img')].filter(i => !/^data:/i.test(hx.embed.srcOf(i)) && !hx.embed.fromCache(i, opts));
     if (!imgs.length) return;
     if (!window.IntersectionObserver) { embedImages(root, opts); return; }
     // An empty picture of the same size holds the place.

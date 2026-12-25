@@ -3725,6 +3725,16 @@ const hx = {};
     return caches.get(key);
   }
 
+  // For files that change while the page is open.
+  const forget = (read) => caches.delete(read);
+  // Puts an image that was read before in at once; false when it wasn't.
+  function fromCache(img, options) {
+    let hit;
+    try { hit = cacheFor(options).get(resolvePath(srcOf(img), options && options.base)); } catch (_) { /* not a path */ }
+    if (hit && hit.uri) setUri(img, hit.uri);
+    return !!(hit && hit.uri);
+  }
+
   // Nothing is left to load later, and a lazy image could print as a blank.
   // An image that waits to be read has its path in data-src.
   const srcOf = (img) => img.dataset.src || img.getAttribute('src') || '';
@@ -3906,7 +3916,7 @@ ${body}
   // Every image path in an HTML string through `fn`.
   const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
 
-  hx.embed = { embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
+  hx.embed = { forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
 })();
 
 // ── src/archive.js ──
@@ -4447,14 +4457,17 @@ ${body}
     return out;
   }
 
-  // Where each line of the joined source starts.
+  // The file and line of each line of the joined source. An \input at the
+  // start of a line gives that line to its file, `within` the one it is in.
   function lineMap(pieces) {
     const lines = [];
-    let fresh = true;
+    let fresh = true, blank = true;
     for (const { text, file, line, still } of pieces) {
       if (!text) continue;
-      text.split('\n').forEach((_, i) => {
+      text.split('\n').forEach((part, i) => {
         if (i || fresh) lines.push({ file, line: still ? line : line + i });
+        else if (blank && file !== lines[lines.length - 1].file) lines.push({ file, line, within: lines.pop() });
+        blank = (i || fresh || blank) && !part.trim();
       });
       fresh = false;
     }
@@ -4463,9 +4476,14 @@ ${body}
 
   // The lines of the main file that each joined line belongs to: text from
   // an \input file counts as the line of the \input.
-  function mainLines(lines, file) {
+  // For any other file (`linesOf`) only its own lines count.
+  function mainLines(lines, file, main) {
+    if (file !== main) return lines.map(l => (l.file === file ? l.line : 0));
     let last = 1;
-    return lines.map(l => (l.file === file ? (last = l.line) : last));
+    return lines.map(l => {
+      while (l && l.file !== file) l = l.within;
+      return l ? (last = l.line) : last;
+    });
   }
 
   // ── What a source says about itself ──
@@ -4660,8 +4678,8 @@ ${body}
     }
     function toHtml({ source, lines, file, o }) {
       lookIn(source);
-      const to = mainLines(lines, file);
-      return sized(api.parse(source, o)).replace(/ data-line="(\d+)"/g, (m, n) => ` data-line="${to[n - 1] || n}"`);
+      const to = mainLines(lines, o.linesOf || file, file);
+      return sized(api.parse(source, o)).replace(/ data-line="(\d+)"/g, (m, n) => (to[n - 1] === 0 ? '' : ` data-line="${to[n - 1] || n}"`));
     }
 
     async function needKatex(o) {
@@ -4729,10 +4747,18 @@ ${body}
     // Problems, with the file and line each one is in.
     async function lint(latex, options) {
       const { source, lines, o } = await gather(latex, options);
-      return api.lint(source, Object.assign({}, options, { bib: o.bib, bbl: o.bbl })).map(p => Object.assign({}, p, lines[p.line - 1]));
+      const problems = api.lint(source, Object.assign({}, options, { bib: o.bib, bbl: o.bbl }));
+      if (store.names) {
+        lookIn(source);
+        for (const { path, line } of hx.referencedImages(source)) {
+          if (!path.includes('#') && !(await store.pick(candidates(path))).length) problems.push({ line, severity: 'warning', message: `Figure "${path}" is not in the paper` });
+        }
+        problems.sort((a, b) => a.line - b.line);
+      }
+      return problems.map(p => { const { file, line } = lines[p.line - 1] || p; return Object.assign({}, p, { file, line }); });
     }
 
-    return { paper: { read: readFresh, parse, render, standalone, lint }, assemble, toHtml, pageOptions, readAsset, found };
+    return { paper: { read: readFresh, parse, render, standalone, lint }, assemble, toHtml, pageOptions, readAsset, found, forget: () => { hx.embed.forget(readAsset); hx.embed.forget(readOnPage); } };
   }
 
   function librariesOf(defaults) {
@@ -4798,7 +4824,7 @@ ${body}
         return paths.map(p => (all.includes(p) ? p : low.get(p.toLowerCase()))).filter(Boolean);
       },
     };
-    const { paper, assemble, toHtml, pageOptions, readAsset, found } = makePaper(defaults, store, api);
+    const { paper, assemble, toHtml, pageOptions, readAsset, found, forget } = makePaper(defaults, store, api);
     const now = (opts, onProblem) => assemble(lookup(store.main) || '', store.main, opts, new Set(), onProblem || (() => {}));
 
     return Object.assign(paper, {
@@ -4819,12 +4845,14 @@ ${body}
         removed.delete(path);
         if (typeof content === 'string' && hx.archive.isText(path)) text.set(path, content);
         else {
+          forget();
           added.set(path, typeof content === 'string' ? new TextEncoder().encode(content) : content);
           delete store.sizes[path];
         }
       },
       remove(name) {
         found.clear();
+        forget();
         text.delete(name); added.delete(name); removed.add(name);
       },
       // The paper as an item: { bytes, head }.
@@ -4957,7 +4985,7 @@ ${body}
 
   // embedImages: 'lazy' reads each image when the reader comes near it.
   function embedWhenSeen(root, opts) {
-    const imgs = [...root.querySelectorAll('img.latex-img')].filter(i => !/^data:/i.test(hx.embed.srcOf(i)));
+    const imgs = [...root.querySelectorAll('img.latex-img')].filter(i => !/^data:/i.test(hx.embed.srcOf(i)) && !hx.embed.fromCache(i, opts));
     if (!imgs.length) return;
     if (!window.IntersectionObserver) { embedImages(root, opts); return; }
     // An empty picture of the same size holds the place.

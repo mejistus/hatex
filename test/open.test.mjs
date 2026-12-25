@@ -82,6 +82,7 @@ test('an item can be edited and packed again', async () => {
   const paper = await open((await pack(FILES)).bytes);
   assert.equal(paper.meta().title, 'A Title');
   paper.write('main.tex', 'New \\includegraphics{assets/j.png}');
+  assert.deepEqual((await paper.lint()).map(p => `${p.file}:${p.line} ${p.message}`), ['main.tex:1 Figure "assets/j.png" is not in the paper']);
   paper.write('assets/j.png', new Uint8Array(PNG));
   paper.remove('assets/i.png');
   const again = await open((await paper.pack()).bytes);
@@ -121,4 +122,11 @@ test('tables inside table cells, list labels, labels of unnumbered rows', () => 
   assert.equal((cells.match(/<t[dh][ >]/g) || []).length, 6);
   assert.match(text(HaTeX.parse('\\begin{enumerate}[label=(\\roman*)]\\item a\\item b\\end{enumerate}')), /\(i\) a \(ii\) b/);
   assert.match(text(HaTeX.parse('\\begin{align}\\label{e} a \\notag \\\\ b\\end{align} See \\eqref{e}.')), /See \( ?1 ?\)/);
+});
+
+test('linesOf: data-line counts the lines of the file that is open in an editor', async () => {
+  const p = await open(await pack({ 'main.tex': 'One.\n\n\\input{a}\n\nLast.\n', 'a.tex': 'First here.\n\nSecond here.\n' }).then(m => m.bytes), quiet());
+  const lines = (o) => [...new Set([...p.html(o).matchAll(/data-line="(\d+)"/g)].map(m => m[1]))].join(' ');
+  assert.equal(lines(), '1 3 5');
+  assert.equal(lines({ linesOf: 'a.tex' }), '1 3');
 });

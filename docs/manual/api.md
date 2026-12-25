@@ -125,7 +125,7 @@ A `PaperFile` has the methods of a [paper](#hatexcreate). `latex` can be left ou
 | `paper.main` | The name of the main file |
 | `paper.head` | The length of the text part if the file, opened whole, is laid out as an item; otherwise 0 |
 | `paper.meta()` | `{ title, date, tag, … }` from the front matter, or the title and abstract of the paper |
-| `paper.html(options?)` | The HTML at once, not as a promise. Images are still paths; `paper.enhance(el)` loads them |
+| `paper.html(options?)` | The HTML at once, not as a promise. Images are still paths; `paper.enhance(el)` loads them. `linesOf: 'sections/intro.tex'` makes `data-line` count the lines of that file instead of `main.tex`, for an editor that has it open |
 | `paper.enhance(el, options?)` | [`HaTeX.enhance`](#hatexenhance) with this paper's files |
 | `paper.source()` | The whole source, with the `\input` files in place |
 | `paper.text(name?)` | The text of one file; of the main file without a name |

@@ -180,6 +180,16 @@
     return caches.get(key);
   }
 
+  // For files that change while the page is open.
+  const forget = (read) => caches.delete(read);
+  // Puts an image that was read before in at once; false when it wasn't.
+  function fromCache(img, options) {
+    let hit;
+    try { hit = cacheFor(options).get(resolvePath(srcOf(img), options && options.base)); } catch (_) { /* not a path */ }
+    if (hit && hit.uri) setUri(img, hit.uri);
+    return !!(hit && hit.uri);
+  }
+
   // Nothing is left to load later, and a lazy image could print as a blank.
   // An image that waits to be read has its path in data-src.
   const srcOf = (img) => img.dataset.src || img.getAttribute('src') || '';
@@ -361,5 +371,5 @@ ${body}
   // Every image path in an HTML string through `fn`.
   const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
 
-  hx.embed = { embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
+  hx.embed = { forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
 })();
