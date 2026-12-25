@@ -3,8 +3,8 @@
 // live TikZJax), in-document links (\ref, \eqref, \cite, footnotes), copy
 // buttons on code and click-to-zoom figures.
 //
-// window.HaTeX = { version, use, parse, render, enhance, layout, lint, images,
-//                  embedImages, standalone, tikzSvgs, Bib }
+// window.HaTeX = { version, create, use, parse, render, enhance, layout, lint,
+//                  images, embedImages, standalone, tikzSvgs, Bib }
 (function () {
   'use strict';
 
@@ -19,8 +19,15 @@
     zoom: true,
     animate: true,        // false: links jump without scrolling or flashing, zoom has no fade
   };
+  const selfUrl = typeof hatexUrl === 'string' ? hatexUrl : '';
   const hasDOM = typeof document !== 'undefined';
   const optionsOf = new WeakMap(); // root element → options it was enhanced with
+
+  // The easy way in (src/paper.js): a paper that finds its own files.
+  // options: a workdir, or { workdir, ...any other option }.
+  function create(options) {
+    return hx.createPaper(options, { parse, enhance, standalone, lint, selfUrl, version: HaTeX.version });
+  }
 
   // Hand in KaTeX / Prism where they aren't globals (Node, bundlers).
   function use(libs) {
@@ -32,15 +39,14 @@
   // options: { bib, bbl } (the text of a .bib or .bbl file, for
   // \bibliography{…}) and titleBlock (false leaves out \maketitle's block).
   function parse(source, options) {
-    const X = window.hatexExtend;
-    if (!X) return window.parseLatex(source);
+    const X = hx.extend;
     const { source: prepared, info } = X.prepare(source, options);
-    return X.finish(window.parseLatex(prepared), info, inline);
+    return X.finish(hx.parseLatex(prepared), info, inline);
   }
 
   // A fragment (a title, an author line) rendered without its paragraph.
   function inline(tex) {
-    return window.parseLatex(tex).trim()
+    return hx.parseLatex(tex).trim()
       .replace(/<span class="latex-line"[^>]*><\/span>/g, '')
       .replace(/^<p\b[^>]*>([\s\S]*)<\/p>$/, '$1').trim();
   }
@@ -73,10 +79,10 @@
   // gives a new string; an element is changed in place, and the promise is
   // fulfilled with it once every image that can be embedded is.
   function embedImages(target, options) {
-    if (typeof target === 'string' && target.includes('<')) return window.hatexEmbed.embedInHtml(target, options);
+    if (typeof target === 'string' && target.includes('<')) return hx.embed.embedInHtml(target, options);
     const root = typeof target === 'string' ? document.querySelector(target) : target;
     if (!root) return Promise.resolve(target);
-    return window.hatexEmbed.embedInElement(root, Object.assign({}, optionsOf.get(root), options)).then(failed => {
+    return hx.embed.embedInElement(root, Object.assign({}, optionsOf.get(root), options)).then(failed => {
       root.dispatchEvent(new CustomEvent('hatex:images', { bubbles: true, detail: { failed } }));
       return root;
     });
@@ -84,8 +90,8 @@
 
   // A LaTeX source as the text of one HTML file that needs nothing else.
   function standalone(source, options) {
-    return window.hatexEmbed.standalone(source, options, {
-      parse, version: HaTeX.version, selfUrl: typeof hatexUrl === 'string' ? hatexUrl : '',
+    return hx.embed.standalone(source, options, {
+      parse, version: HaTeX.version, selfUrl,
       tikzDefaults: { tikzSvgBase: DEFAULTS.tikzSvgBase, tikzjaxBase: DEFAULTS.tikzjaxBase },
       tikzCompiled, fixTikzFontFaces,
     });
@@ -955,14 +961,13 @@
   // Structural problems in a source: [{ line, severity, message }]. The blog
   // front-matter checks are left out unless asked for.
   function lint(source, options) {
-    if (!window.lintSource) return [];
-    const all = window.lintSource(source);
+    const all = hx.lintSource(source);
     return options && options.frontMatter ? all : all.filter(p => !/front matter/i.test(p.message));
   }
 
   // Local image paths the source refers to: [{ path, line }].
   function images(source) {
-    return window.referencedImages ? window.referencedImages(source) : [];
+    return hx.referencedImages(source);
   }
 
   if (hasDOM) {
@@ -981,8 +986,8 @@
 
   const HaTeX = {
     version: '__VERSION__',
-    use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
-    Bib: window.Bib,
+    create, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
+    Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;
   if (typeof module === 'object' && module && module.exports) module.exports = HaTeX;

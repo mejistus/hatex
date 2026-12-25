@@ -12,6 +12,7 @@
 /* ── Palette ──
    The default look is plain: black on white in a LaTeX-like serif. */
 .hatex {
+  --hatex-css: 1;             /* tells HaTeX.create that this file is loaded */
   --hx-ink: #000;             /* headings, rules, table text */
   --hx-text: #000;            /* paragraphs, lists, captions, table cells */
   --hx-muted: #666;           /* secondary: line numbers, comments, slide footers */

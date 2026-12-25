@@ -76,7 +76,7 @@ As shown by \citet[Thm.~2]{song2021}, …
 
 An entry with a natbib label, `\bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, …]{vaswani2017}` as BibTeX writes into a `.bbl`, is author–year: `\citet` gives "Vaswani et al. (2017)", `\citep` "(Vaswani et al., 2017)", and such entries have no numbers in the list. [Papers](papers.md#citations-and-the-bibliography) lists every form.
 
-A `.bib` or `.bbl` file can be given with the options `bib` and `bbl`: it replaces `\bibliography{…}`; see [Papers](papers.md#citations-and-the-bibliography). Without them, `\bibliography{refs}`, `\addbibresource` and `\printbibliography` are ignored. Write the entries into the document. `HaTeX.Bib` turns BibTeX into `\bibitem` lines, and can look a reference up from its DOI or arXiv id:
+[`HaTeX.create`](api.md#hatexcreate) reads the paper's `.bib` or `.bbl` file; for `render` and `parse` its text is given with the options `bib` and `bbl`. It replaces `\bibliography{…}`; see [Papers](papers.md#citations-and-the-bibliography). Without one, `\bibliography{refs}`, `\addbibresource` and `\printbibliography` are ignored. Write the entries into the document. `HaTeX.Bib` turns BibTeX into `\bibitem` lines, and can look a reference up from its DOI or arXiv id:
 
 ```js
 const [entry] = await HaTeX.Bib.lookup('2006.11239');   // or a DOI, or an arxiv.org URL

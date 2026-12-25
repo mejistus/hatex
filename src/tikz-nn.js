@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  window.TIKZ_NN_PREAMBLE = String.raw`
+  hx.nnPreamble = String.raw`
 \definecolor{nnconvc}{HTML}{8AAA8C}
 \definecolor{nnpoolc}{HTML}{C47C5A}
 \definecolor{nnfcc}{HTML}{6E8CA8}

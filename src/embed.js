@@ -278,5 +278,8 @@ ${body}
 `;
   }
 
-  window.hatexEmbed = { embedInElement, embedInHtml, standalone };
+  // Every image path in an HTML string through `fn`.
+  const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
+
+  hx.embed = { embedInElement, embedInHtml, mapImages, readText, standalone };
 })();

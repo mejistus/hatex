@@ -15,22 +15,15 @@ KaTeX is a peer dependency, used when you render at build time. Prism (`prismjs`
 ## Rendering in Node
 
 ```js
-import { readFileSync, writeFileSync } from 'node:fs';
-import katex from 'katex';
-import HaTeX from 'hatex';                     // dist/hatex.mjs
+import { writeFileSync } from 'node:fs';
+import HaTeX from 'hatex';                     // or: const HaTeX = require('hatex')
 
-HaTeX.use({ katex });                          // before parse
-const html = HaTeX.parse(readFileSync('post.tex', 'utf8'));
+const paper = HaTeX.create({ workdir: 'posts/' });
+const html = await paper.parse('post.tex');    // a file in posts/, or LaTeX source
 writeFileSync('post.html', `<article class="hatex">${html}</article>`);
 ```
 
-CommonJS works the same way:
-
-```js
-const katex = require('katex');
-const HaTeX = require('hatex');                // dist/hatex.js
-HaTeX.use({ katex });
-```
+The paper finds the installed KaTeX by itself. If you'd rather not touch files, `HaTeX.parse(source)` turns a string into HTML synchronously; give it KaTeX first with `HaTeX.use({ katex })`.
 
 With highlighting:
 
@@ -38,22 +31,19 @@ With highlighting:
 import Prism from 'prismjs';
 import loadLanguages from 'prismjs/components/index.js';
 loadLanguages(['python', 'bash']);
-HaTeX.use({ katex, Prism });
+HaTeX.create({ workdir: 'posts/', Prism });
 ```
 
 ## One file to share
 
-[`HaTeX.standalone`](api.md#hatexstandalone) renders a source to a single HTML file with the images, fonts, styles, script and saved TikZ pictures inside:
+`paper.standalone` renders a source to a single HTML file with the images, fonts, styles, script and saved TikZ pictures inside:
 
 ```js
-const html = await HaTeX.standalone(readFileSync('paper/main.tex', 'utf8'), {
-  base: 'paper',                               // image paths and tikz/ are relative to this
-  katexCss: 'node_modules/katex/dist/katex.min.css',
-});
-writeFileSync('paper.html', html);
+const paper = HaTeX.create({ workdir: 'paper/' });
+writeFileSync('paper.html', await paper.standalone('main.tex'));
 ```
 
-Reading files needs Node 20.16 or later (or a `read` option). Without `katexCss`, KaTeX's stylesheet and fonts are downloaded from jsDelivr during the build; the TikZ fonts always are, if there are TikZ pictures.
+Reading files needs Node 20.16 or later (or a `read` option). KaTeX's stylesheet and fonts come from the installed package; the TikZ fonts are downloaded during the build, if there are TikZ pictures.
 
 [`examples/node/prerender.mjs`](../../examples/node/prerender.mjs) is a complete script that does this for a `.tex` file, and prints lint warnings:
 
@@ -77,7 +67,7 @@ node examples/node/prerender.mjs in.tex out.html
 
 - `katex.min.css` and `hatex.css` are always needed. `katex.min.js` is not: the maths is already typeset.
 - `hatex.js` and `enhance` are needed only for what HTML can't do by itself: TikZ pictures, two columns, `\resizebox` fitting, slides, `\jiazhu` in `guji`, smooth reference scrolling, copy buttons and zoom. Without them, the page is a readable single-column document, and TikZ boxes are empty.
-- `parse` leaves images as links. To put them into the HTML at build time, pass it through [`HaTeX.embedImages`](api.md#hatexembedimages); otherwise `enhance` does it in the browser.
+- `HaTeX.parse` leaves images as links (`paper.parse` doesn't). To put them into the HTML at build time, pass it through [`HaTeX.embedImages`](api.md#hatexembedimages); otherwise `enhance` does it in the browser.
 - When enhancing, pass the same options you would pass to `render`, e.g. `{ tikzSvgBase: '/tikz/' }`.
 
 ## TikZ at build time
@@ -104,7 +94,7 @@ HaTeX.use({ katex });
 HaTeX.render(document.querySelector('#post'), source);
 ```
 
-The library is about 177 KB before minification (plus 28 KB of CSS) and has no dependencies of its own. TikZJax is not bundled; it is loaded from `tikzjaxBase` when needed.
+The library is about 190 KB before minification (plus 28 KB of CSS) and has no dependencies of its own. TikZJax is not bundled; it is loaded from `tikzjaxBase` when needed.
 
 A `.tex` file can be imported as a string with your bundler's raw import, e.g. `import source from './post.tex?raw'` in Vite.
 

@@ -7,16 +7,17 @@
 | `<script src="dist/hatex.js">` | `window.HaTeX` |
 | `require('hatex')` (CommonJS) | `HaTeX`, from `dist/hatex.js` |
 | `import HaTeX from 'hatex'` (ES module) | `HaTeX`, from `dist/hatex.mjs` |
-| `import { render, parse } from 'hatex'` | The same functions as named exports: `use`, `parse`, `render`, `enhance`, `layout`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
+| `import { render, parse } from 'hatex'` | The same functions as named exports: `create`, `use`, `parse`, `render`, `enhance`, `layout`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
 
 The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's exports.
 
-In every case, the library also sets a few globals that its modules share: `window.parseLatex`, `window.hatexExtend`, `window.lintSource`, `window.referencedImages`, `window.Bib`, `window.hatexEmbed` and `window.TIKZ_NN_PREAMBLE`. Outside a browser, `window` means `globalThis`.
+`HaTeX` is the only global the library sets (on `globalThis` outside a browser). Version 1 also exposed its internal modules (`window.parseLatex`, `window.Bib`, …); use `HaTeX.parse`, `HaTeX.Bib` and so on instead.
 
 ## Overview
 
 | Function | Needs a DOM | Summary |
 |---|---|---|
+| [`HaTeX.create(options?)`](#hatexcreate) | Only for `paper.render` | A paper that reads its files from a folder |
 | [`HaTeX.render(target, source, options?)`](#hatexrender) | Yes | Parse into an element and enhance it |
 | [`HaTeX.parse(source, options?)`](#hatexparse) | No | LaTeX → HTML string |
 | [`HaTeX.enhance(root, options?)`](#hatexenhance) | Yes | Page behaviour for HTML already on the page |
@@ -28,9 +29,51 @@ In every case, the library also sets a few globals that its modules share: `wind
 | [`HaTeX.tikzSvgs(root)`](#hatextikzsvgs) | Yes | TikZ pictures compiled in this session, as files |
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
-| `HaTeX.version` | No | The version string, e.g. `"1.5.0"` |
+| `HaTeX.version` | No | The version string, e.g. `"2.0.0"` |
 
 ---
+
+## `HaTeX.create`
+
+```ts
+HaTeX.create(options?: string | CreateOptions): Paper
+```
+
+The easy way to use HaTeX: a **paper** that knows its folder and finds its own files.
+
+```js
+const paper = HaTeX.create({ workdir: 'paper/' });
+const latex = await paper.read('demo.tex');
+const html  = await paper.parse(latex);
+```
+
+A string is short for `{ workdir }`. The options are all of the [options](#options) below, used by every call on the paper, and these:
+
+| Option | Default | Description |
+|---|---|---|
+| `workdir` | the page; in Node, the current directory | The folder of the source: a URL, relative to the page, or a directory in Node. |
+| `bib`, `bbl` | found in the source | The name of a file in the workdir, or its text. |
+| `katex`, `Prism` | the globals | The libraries, as for [`use`](#hatexuse). |
+| `katexBase` | KaTeX 0.16.9 on jsDelivr | The folder `katex.min.js` and `katex.min.css` are loaded from when the page has none. `null` loads nothing. |
+| `hatexBase` | where `hatex.js` came from | The folder with `hatex.css` (and `hatex.js`, for `standalone`). |
+
+Every method returns a promise, since the files have to be fetched. `latex` is a source, or just the name of a `.tex` file in the workdir. A last argument, `options`, overrides the paper's options for one call.
+
+| Method | Fulfilled with |
+|---|---|
+| `paper.read(name)` | The text of a file in the workdir. Rejected if it can't be read. |
+| `paper.parse(latex, options?)` | The HTML, with the images inside as base64. Show it in an element with the class `hatex`, with KaTeX's stylesheet and `hatex.css`. |
+| `paper.render(target, latex, options?)` | The element, once the text is on the page. Images and TikZ pictures follow; [`HaTeX.embedImages(el)`](#hatexembedimages) waits for the images. If calls overlap, the last one wins. |
+| `paper.standalone(latex, options?)` | One HTML file as text; see [`HaTeX.standalone`](#hatexstandalone). |
+| `paper.lint(latex, options?)` | The problems as from [`HaTeX.lint`](#hatexlint), with `file` too: the `\input` file each is in, or `null` for a source that didn't come from `read`. |
+
+### Which files are read
+
+- **`\input{…}` and `\include{…}`** are put in place, also inside each other. As in LaTeX, paths are relative to the workdir and `.tex` may be left out.
+- **Images** and **`tikzSvgBase`** (`tikz/`) are relative to the workdir.
+- **The bibliography** is the `.bib` files named by `\bibliography` or `\addbibresource`. If there are none, a paper given by name or by `read` uses the `.bbl` of the same name (`main.tex`, `main.bbl`), as in an arXiv source.
+
+A missing file is reported to `onError(what, error)`, or in the console, and left out; the rest is rendered. The `\input` and bibliography files are read once per paper, so make a new paper to pick up changes. In a joined document, `data-line` counts lines after joining.
 
 ## `HaTeX.render`
 

@@ -20,14 +20,13 @@
 <button id="theme">Dark</button>
 <article id="out">Loading example.tex…</article>
 <script>
-  // A .tex file fetched and rendered on the client. Images resolve relative to
-  // this page (assets/…); TikZ pictures load from tikz/<hash>.svg.
-  fetch('example.tex')
-    .then(r => r.text())
-    .then(tex => {
-      document.title = (/^%\s*title:\s*(.+)$/m.exec(tex) || [, document.title])[1];
-      HaTeX.render('#out', tex, { tikzSvgBase: 'tikz/' });
-    });
+  // Everything the document names is read from the workdir, here the folder
+  // of this page: images (assets/…) and TikZ pictures (tikz/<hash>.svg).
+  const paper = HaTeX.create({ workdir: './' });
+  paper.read('example.tex').then(tex => {
+    document.title = (/^%\s*title:\s*(.+)$/m.exec(tex) || [, document.title])[1];
+    return paper.render('#out', tex);
+  });
   document.getElementById('theme').onclick = (e) => {
     const dark = document.documentElement.dataset.theme !== 'dark';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';

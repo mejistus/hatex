@@ -9,11 +9,13 @@ src/tikz-nn.js    the nn* TikZ styles (a TeX preamble as a string)
 src/lint.js       lintSource(source) and referencedImages(source)
 src/bib.js        BibTeX parse / format / DOI lookup
 src/embed.js      base64 images and standalone HTML files
+src/paper.js      HaTeX.create: a paper and the files in its workdir
 src/runtime.js    the HaTeX API and page behaviour
 src/hatex.css     styles for the output
 dist/             built files, committed
 docs/             syntax.md (cheat sheet) and this manual
 examples/         runnable examples
+test/             tests for Node (node --test)
 scripts/          build.mjs, serve.mjs, docs.mjs (+ docs.css)
 ```
 
@@ -24,6 +26,7 @@ HaTeX was taken out of the blog [mejistus.github.io](https://mejistus.github.io)
 | Command | What it does |
 |---|---|
 | `npm run build` | Builds `dist/` from `src/` |
+| `npm install && npm test` | Runs the tests of `HaTeX.create` against `dist/` |
 | `npm start` | Serves the repository at <http://localhost:8000/examples/> (`node scripts/serve.mjs [port]`) |
 | `npm run docs [-- path/to/out]` | Builds this manual into HTML pages (default `../mejistus.github.io/hatex/docs`) |
 | `npm install && npm run prerender` | Renders `examples/document/example.tex` to `examples/document/static.html`, one self-contained file |
@@ -35,18 +38,18 @@ The build has no dependencies. `npm install` only installs KaTeX, for the preren
 `scripts/build.mjs` concatenates the modules in this order:
 
 ```
-src/tikz-nn.js → src/latex.js → src/extend.js → src/lint.js → src/bib.js → src/embed.js → src/runtime.js
+src/tikz-nn.js → src/latex.js → src/extend.js → src/lint.js → src/bib.js → src/embed.js → src/paper.js → src/runtime.js
 ```
 
 and writes:
 
-- `dist/hatex.js`: the modules inside `(function (window) { … }).call(this, window or globalThis)`. It works as a classic script and from CommonJS (`module.exports` is set by `runtime.js`).
+- `dist/hatex.js`: the modules inside `(function (window, hatexUrl) { const hx = {}; … }).call(this, window or globalThis)`. It works as a classic script and from CommonJS (`module.exports` is set by `runtime.js`).
 - `dist/hatex.mjs`: the same code in an ES module, with `HaTeX` as the default export and its functions as named exports.
 - `dist/hatex.css`: `src/hatex.css` with a banner.
 
 The version in `package.json` goes into the banners and replaces `__VERSION__` in `runtime.js`, which becomes `HaTeX.version`.
 
-Each module is an IIFE that reads its dependencies from `window` and puts its API on `window`. The order matters only for `runtime.js`, which picks up `window.Bib` when it loads. Everything else is looked up when it is called.
+Each module is an IIFE. The modules share one private object, `hx` (`hx.parseLatex`, `hx.Bib`, …), and only `HaTeX` is put on `window`. The order matters only for `runtime.js`, which picks up `hx.Bib` when it loads. Everything else is looked up when it is called.
 
 **`dist/` is committed.** Rebuild and commit it with every change to `src/`, so that the examples, the CDN and `npm install github:…` get the new code.
 
@@ -93,9 +96,9 @@ Every rewrite keeps the number of lines, so `data-line` still points at the righ
 
 ## Testing changes
 
-There is no automated test suite. Before committing:
+`npm test` covers `HaTeX.create` and its files in Node. The look of a page has no automated tests. Before committing:
 
-1. `npm run build`.
+1. `npm run build && npm test`.
 2. `npm start`, and check every page under `examples/`: `basic.html`, `editor.html`, `tikz.html` and `tikz.html?live`, and `document/`, which uses nearly every feature. Resize the window across 50rem to check the columns, and try dark mode in the editor.
 3. For slides and vertical text, use the demos (a slide deck and a Chinese document), or paste them into the editor.
 4. Check at least one other browser engine: Safari (WebKit) is where the column layout and KaTeX differ most.
@@ -107,6 +110,7 @@ There is no automated test suite. Before committing:
 2. `npm run build`.
 3. Update the README, `docs/syntax.md` and this manual for anything a user can see.
 4. Commit `src/`, `dist/` and the docs together, with a message in the form `hatex 1.4.0: vertical Chinese in the manner of old books`, and a body listing the changes.
+   Tag the commit (`git tag -a v2.0.0`) and push the tag.
 5. Publish on the site: in mejistus.github.io, point the `hatex/core` submodule at the new commit (the blog and the project page both load `hatex/core/dist/`), and run `npm run docs` to rebuild the manual pages in its `hatex/docs/`.
 6. Copy `dist/hatex.js` and `dist/hatex.css` to `lib/` in [hatex-demo](https://github.com/mejistus/hatex-demo) too, which keeps its own copy, and point the site's `hatex/demo` submodule at the new commit.
 

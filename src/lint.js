@@ -4,23 +4,15 @@
 // \ref / \cite to something that doesn't exist, duplicate \label, rows whose
 // cell count doesn't match the tabular's column spec, missing front matter.
 //
-// window.lintSource(text) → [{ line, severity: 'error'|'warning', message }]
+// hx.lintSource(text) → [{ line, severity: 'error'|'warning', message }]
 // Image paths are checked separately by the editor (it can look in the repo).
 (function () {
   'use strict';
 
   const lineOf = (text, pos) => text.slice(0, pos).split('\n').length;
 
-  // Blank out verbatim-ish content and comments so the structural checks don't
-  // trip over them, keeping every character position (and line) intact.
-  function mask(text) {
-    let out = text;
-    const blank = (s) => s.replace(/[^\n]/g, ' ');
-    out = out.replace(/\\begin\{(verbatim\*?|lstlisting|minted)\}[\s\S]*?\\end\{\1\}/g, blank);
-    out = out.replace(/\\(?:verb\*?|lstinline)([^a-zA-Z\s{])[\s\S]*?\1/g, blank);
-    out = out.replace(/(^|[^\\])%[^\n]*/g, (m, p) => p + blank(m.slice(p.length)));
-    return out;
-  }
+  // Comments and verbatim content blanked out, positions kept (extend.js).
+  const mask = (text) => hx.mask(text);
 
   function frontMatterProblems(text) {
     const out = [];
@@ -165,14 +157,14 @@
     return problems;
   }
 
-  window.lintSource = function (text) {
+  hx.lintSource = function (text) {
     const problems = lintLatex(text).concat(frontMatterProblems(text));
     problems.sort((a, b) => a.line - b.line || (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
     return problems;
   };
 
   // Image paths a post references, for the editor to look up in the repo.
-  window.referencedImages = function (text) {
+  hx.referencedImages = function (text) {
     const out = [];
     const src = mask(text);
     const re = /\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g;

@@ -10,18 +10,19 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const { version } = JSON.parse(read('package.json'));
 
-// Order matters only for the runtime, which picks up window.Bib when it loads.
-const MODULES = ['src/tikz-nn.js', 'src/latex.js', 'src/extend.js', 'src/lint.js', 'src/bib.js', 'src/embed.js', 'src/runtime.js'];
+// The modules share one private object, `hx`; only HaTeX is public. Order
+// matters only for the runtime, which picks up hx.Bib when it loads.
+const MODULES = ['src/tikz-nn.js', 'src/latex.js', 'src/extend.js', 'src/lint.js', 'src/bib.js', 'src/embed.js', 'src/paper.js', 'src/runtime.js'];
 const banner = `/*! hatex v${version} — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */\n`;
 const body = MODULES.map(p => `// ── ${p} ──\n${read(p).trim()}\n`).join('\n').replace('__VERSION__', version);
 
-// The modules write to `window`; outside a browser that is globalThis.
+// KaTeX, Prism and HaTeX itself are on `window`; outside a browser that is globalThis.
 const host = `typeof window !== 'undefined' ? window : globalThis`;
 // Where this file was loaded from: HaTeX.standalone reads its neighbours.
 const here = `typeof document !== 'undefined' ? (document.currentScript ? document.currentScript.src : '') : typeof __filename === 'string' ? __filename : ''`;
-const script = `${banner}(function (window, hatexUrl) {\n${body}}).call(this, ${host}, ${here});\n`;
-const esm = `${banner}const HaTeX = (function (window, hatexUrl) {\n${body}return window.HaTeX;\n}).call(undefined, ${host}, import.meta.url);\n` +
-  `export default HaTeX;\nexport const { use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs, Bib } = HaTeX;\n`;
+const script = `${banner}(function (window, hatexUrl) {\nconst hx = {};\n${body}}).call(this, ${host}, ${here});\n`;
+const esm = `${banner}const HaTeX = (function (window, hatexUrl) {\nconst hx = {};\n${body}return window.HaTeX;\n}).call(undefined, ${host}, import.meta.url);\n` +
+  `export default HaTeX;\nexport const { create, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs, Bib } = HaTeX;\n`;
 
 mkdirSync(join(root, 'dist'), { recursive: true });
 writeFileSync(join(root, 'dist/hatex.js'), script);

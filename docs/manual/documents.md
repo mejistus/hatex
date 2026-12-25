@@ -239,8 +239,8 @@ These produce nothing, and their arguments are consumed so that they don't appea
 - **Page layout:** `\vspace`, `\hspace`, `\newpage`, `\clearpage`, `\cleardoublepage`, `\pagestyle`, `\thispagestyle`, `\pagenumbering`, `\linespread`, `\bigskip`, `\medskip`, `\smallskip`, `\vfill`
 - **Settings:** `\setlength`, `\addtolength`, `\setcounter`, `\addtocounter`, `\stepcounter`, `\geometry`, `\hypersetup`, `\captionsetup`, `\lstset`, `\setminted`, `\graphicspath`
 - **Structure:** `\tableofcontents` (in articles), `\appendix`, `\frontmatter`, `\mainmatter`, `\backmatter`
-- **Bibliography files:** `\bibliographystyle`, `\addbibresource`, `\nocite`; and `\bibliography`, `\printbibliography` unless a `.bib` or `.bbl` is given ([Papers](papers.md#citations-and-the-bibliography))
-- **Files and packages:** `\input`, `\include`, `\usepackage`, `\documentclass` (after reading its options)
+- **Bibliography files:** `\bibliographystyle`, `\addbibresource`, `\nocite`; and `\bibliography`, `\printbibliography` unless there is a `.bib` or `.bbl` ([Papers](papers.md#citations-and-the-bibliography))
+- **Files and packages:** `\input` and `\include` (except with [`HaTeX.create`](api.md#hatexcreate), which reads them), `\usepackage`, `\documentclass` (after reading its options)
 - **Other:** `\index`, `\phantom`, `\protect`, `\relax`, `\newenvironment`, `\renewenvironment`
 - **Float placement:** `[htbp]`, `[H]` and similar after `\begin{figure}` or `\begin{table}`
 

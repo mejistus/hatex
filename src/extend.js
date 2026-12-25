@@ -10,7 +10,7 @@
 // turned into wrappers. Rewrites keep the line count, so data-line
 // attributes still point at the right source lines.
 //
-// window.hatexExtend = { prepare(source, options) → { source, info }, finish(html, info, inline) → html }
+// hx.extend = { prepare(source, options) → { source, info }, finish(html, info, inline) → html }
 (function () {
   'use strict';
 
@@ -367,8 +367,8 @@
     let bib = '';
     if (options.bbl) {
       bib = String(options.bbl).replace(/(^|[^\\])%[^\n]*/g, '$1');
-    } else if (window.Bib) {
-      const entries = window.Bib.parse(String(options.bib));
+    } else if (hx.Bib) {
+      const entries = hx.Bib.parse(String(options.bib));
       const byKey = new Map(entries.map(e => [e.key, e]));
       const cited = [];
       let all = false;
@@ -385,7 +385,7 @@
       const last = (a) => a.replace(/[{}]/g, '').trim().split(/\s+/).pop() || '';
       const year = (e) => (e.fields.year || (e.fields.date || '').slice(0, 4) || '').replace(/[^\d]/g, '') || 'n.d.';
       const shortOf = (e) => {
-        const a = window.Bib.authorList(e.fields.author || e.fields.editor || '').map(last);
+        const a = hx.Bib.authorList(e.fields.author || e.fields.editor || '').map(last);
         return a.length === 0 ? (e.fields.title || e.key).split(/\s+/).slice(0, 3).join(' ') :
           a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} and ${a[1]}` : `${a[0]} et~al.`;
       };
@@ -395,7 +395,7 @@
       list.forEach(e => { const t = shortOf(e) + '|' + year(e); seen[t] = (seen[t] || 0) + 1; });
       const n = {};
       const items = list.map(e => {
-        const text = window.Bib.format(e).replace(/^\\bibitem\{[^}]*\}\s*/, '');
+        const text = hx.Bib.format(e).replace(/^\\bibitem\{[^}]*\}\s*/, '');
         let label = '';
         if (!numeric) {
           const t = shortOf(e) + '|' + year(e);
@@ -565,5 +565,6 @@
       row('institute') + row('date') + '</div>';
   }
 
-  window.hatexExtend = { prepare, finish };
+  hx.extend = { prepare, finish };
+  hx.mask = masked;
 })();

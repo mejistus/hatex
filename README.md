@@ -11,21 +11,25 @@ The project page, with a playground, is at [mejistus.github.io/hatex](https://me
 
 ## Quick start
 
+```js
+const paper = HaTeX.create({ workdir: 'paper/' });
+const latex = await paper.read('demo.tex');
+const html  = await paper.parse(latex);
+```
+
+`workdir` is the folder your `.tex` lives in: a URL in the browser, a directory in Node. Everything the source names is read from there: `\input` files, images (put into the HTML as base64), the `.bib` or `.bbl`, and saved TikZ pictures.
+
+To put the paper on a page, this is a whole one:
+
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
-<!-- optional: code highlighting (no Prism theme needed; hatex.css colours the tokens) -->
-<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
-
-<link rel="stylesheet" href="dist/hatex.css">
 <script src="dist/hatex.js"></script>
-
 <article id="post"></article>
 <script>
-  fetch('post.tex').then(r => r.text()).then(tex => HaTeX.render('#post', tex));
+  HaTeX.create('paper/').render('#post', 'demo.tex');
 </script>
 ```
+
+`render` loads KaTeX and the stylesheets if the page hasn't. For highlighted code, load [Prism](https://prismjs.com) too (no theme needed).
 
 The source can be any LaTeX body, with or without `\documentclass … \begin{document}`. The preamble is read for `\newcommand`, `\definecolor`, `\newtheorem` and `\usetikzlibrary`, and everything else in it is ignored.
 
@@ -85,6 +89,18 @@ The **[HaTeX manual](docs/manual/README.md)** describes everything in detail:
 
 Everything is on `window.HaTeX`. In Node or a bundler it is the default export. The [API chapter](docs/manual/api.md) has the details, the options and the events.
 
+**The paper object.** `HaTeX.create(workdir or options)` returns it, and all its methods return promises. `latex` is the source, or the name of a `.tex` file in the workdir.
+
+| Call | What it does |
+|---|---|
+| `paper.read(name)` | The text of a file in the workdir. |
+| `paper.parse(latex)` | LaTeX → HTML string, with the images inside. |
+| `paper.render(target, latex)` | Puts the paper on the page, with columns, TikZ, links and zoom. |
+| `paper.standalone(latex)` | One HTML file with everything inside, for sharing. |
+| `paper.lint(latex)` | Lists the problems, each with its file and line. |
+
+**Direct functions.** These take a source string and read no files for it; `parse` and `render` return at once, which suits live editors. They work as in version 1.
+
 | Call | What it does |
 |---|---|
 | `HaTeX.render(target, source, options?)` | Parses `source` into `target` (an element or a selector) and enhances it. |
@@ -110,12 +126,13 @@ Nothing more is required. If HaTeX is useful to you, a ⭐ on [GitHub](https://g
 
 ## Limitations
 
-HaTeX is not a TeX engine: there is no page layout, maths is whatever KaTeX supports, `\input` isn't followed and a `.bib` is read only when passed in, and the input is assumed to be trusted. [Limitations and troubleshooting](docs/manual/troubleshooting.md) has the full list and fixes for common problems.
+HaTeX is not a TeX engine: there is no page layout, maths is whatever KaTeX supports, and the input is assumed to be trusted. [Limitations and troubleshooting](docs/manual/troubleshooting.md) has the full list and fixes for common problems.
 
 ## Development
 
 | Command | |
 |---|---|
+| `npm test` | Runs the tests (after `npm install`). |
 | `npm run build` | Builds `src/` into `dist/hatex.js` (a classic script, also usable from CommonJS), `dist/hatex.mjs` (an ES module) and `dist/hatex.css`. |
 | `npm start` | Serves the repo at <http://localhost:8000/examples/>. |
 | `npm run docs [-- path/to/out]` | Builds the manual into HTML pages for the project site (default `../mejistus.github.io/hatex/docs`). |

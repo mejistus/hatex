@@ -6,7 +6,7 @@
 // \newcommand, verbatim/lstlisting/minted. Math goes to KaTeX, code to Prism.
 // Unknown commands degrade to their argument text instead of failing.
 //
-// Exposes window.parseLatex(source) → HTML string.
+// Exposes hx.parseLatex(source) → HTML string.
 (function () {
   'use strict';
 
@@ -443,8 +443,8 @@
       }
       const libs = new Set([...ctx.tikzLibs, ...tikzLibrariesFor(m)]);
       // Neural-network styles ship with the site; pull them in when used.
-      if (/\\usennstyles|\bnn(?:conv|pool|fc|act|norm|attn|embed|out|data|loss|enc|dec|codec|feat|sum|flow|skip|back|label|group|grouplabel|brace|box|featmap|fm)\b|\[\s*nn\s*[,\]]/.test(m) && window.TIKZ_NN_PREAMBLE) {
-        preamble.unshift(window.TIKZ_NN_PREAMBLE);
+      if (/\\usennstyles|\bnn(?:conv|pool|fc|act|norm|attn|embed|out|data|loss|enc|dec|codec|feat|sum|flow|skip|back|label|group|grouplabel|brace|box|featmap|fm)\b|\[\s*nn\s*[,\]]/.test(m) && hx.nnPreamble) {
+        preamble.unshift(hx.nnPreamble);
         ['positioning', 'arrows.meta', 'calc', 'fit', 'backgrounds', 'shapes.geometric', 'decorations.pathreplacing'].forEach(l => libs.add(l));
       }
       const attrs = [
@@ -1523,5 +1523,5 @@
     return `<img class="latex-img" src="${esc(path)}" alt="${esc(alt)}" loading="lazy"${style.length ? ` style="${style.join(';')}"` : ''}>`;
   }
 
-  window.parseLatex = parseLatex;
+  hx.parseLatex = parseLatex;
 })();

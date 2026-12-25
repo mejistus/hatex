@@ -5,7 +5,7 @@
 // through its 10.48550 DOIs) but not arXiv's own API, so every lookup goes
 // through https://doi.org/<doi> asking for application/x-bibtex.
 //
-// window.Bib = { parse, format, key, lookup, isLookup }
+// hx.Bib = { parse, format, key, lookup, isLookup }
 (function () {
   'use strict';
 
@@ -146,5 +146,5 @@
     return entries;
   }
 
-  window.Bib = { parse, format, key, lookup, isLookup, authorList };
+  hx.Bib = { parse, format, key, lookup, isLookup, authorList };
 })();

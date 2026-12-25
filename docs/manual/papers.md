@@ -3,12 +3,10 @@
 HaTeX is made for putting research papers on the web, in computer science and AI in particular. Hand it the LaTeX source of a paper written with a conference template and it renders the paper as it is: the title block, two columns where the template has them, numbered equations, tables, figures, algorithms, citations and the bibliography, and the appendix.
 
 ```js
-const [tex, bib] = await Promise.all([
-  fetch('paper/main.tex').then(r => r.text()),
-  fetch('paper/refs.bib').then(r => r.text()),
-]);
-HaTeX.render('#paper', tex, { bib });
+HaTeX.create('paper/').render('#paper', 'main.tex');
 ```
+
+The `\input` files, the figures and the bibliography are read from `paper/`; see [`HaTeX.create`](api.md#hatexcreate).
 
 ## Conference templates
 
@@ -47,7 +45,7 @@ HaTeX.render('#paper', tex, { titleBlock: false });
 
 ## Citations and the bibliography
 
-HaTeX reads one file, so the bibliography comes in as an option, as the text of either file:
+[`HaTeX.create`](api.md#hatexcreate) finds the bibliography by itself: the `.bib` files the source names, or else the `.bbl` with the paper's name. To choose, pass one as an option, by file name or as text (`HaTeX.render` and `HaTeX.parse` read no files and take only the text):
 
 | Option | What it is | Where it comes from |
 |---|---|---|
@@ -72,14 +70,13 @@ With natbib labels (from a `.bbl`, or built from a `.bib`), citations are author
 | `\citeauthor{a}`, `\citeyear{a}`, `\citeyearpar{a}` | Vaswani et al., 2017, (2017) |
 | `\cite{a}` | as `\citet` |
 
-Each citation links to its entry. Without either option, `\bibliography{…}` produces nothing and citations show their keys; see [Cross-references, citations and footnotes](references.md).
+Each citation links to its entry. Without a bibliography, `\bibliography{…}` produces nothing and citations show their keys; see [Cross-references, citations and footnotes](references.md).
 
 ## From an arXiv source
 
 1. Download the source ("Other formats" → "Download source") and unpack it.
-2. If the paper is split into files with `\input` / `\include`, join them into one: `latexpand main.tex > paper.tex` (latexpand comes with TeX Live), or paste the parts in by hand. HaTeX doesn't follow `\input`.
-3. Serve `paper.tex`, `main.bbl` and the figures together, and render with `{ bbl }`.
-4. Figures in PDF format don't show in browsers: convert them to PNG or SVG and change the `\includegraphics` paths, or keep the file names and change only the extension.
+2. Put the folder on your site and render the main file: `HaTeX.create('folder/').render('#paper', 'main.tex')`. The `\input` files and the `.bbl` are found by themselves. A `.bbl` with another name can be given as `{ bbl: 'name.bbl' }`.
+3. Figures in PDF format don't show in browsers: convert them to PNG or SVG and change the `\includegraphics` paths, or keep the file names and change only the extension.
 
 ---
 Previous: [Getting started](getting-started.md) · [Contents](README.md) · Next: [How HaTeX reads a document](documents.md)

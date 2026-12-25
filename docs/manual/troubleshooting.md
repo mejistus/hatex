@@ -7,7 +7,7 @@ HaTeX renders the LaTeX that articles, notes and talks use. It is not a TeX engi
 **Document**
 
 - There is no page layout. `\vspace`, `\newpage`, float placement and `\pagestyle` are ignored, and floats stay where they are in the source.
-- One file per document. `\input` and `\include` are ignored: join the files first (`latexpand main.tex`); see [Papers](papers.md#from-an-arxiv-source).
+- `\input`, `\include` and bibliography files are read only by [`HaTeX.create`](api.md#hatexcreate). `HaTeX.render` and `HaTeX.parse` get one string and ignore them.
 - Definitions (`\newcommand`, `\newtheorem`, …) apply to the whole document, even before the line that defines them.
 - An optional default in `\newcommand{\x}[2][d]{…}` is read but not used, and `\def` doesn't take parameters.
 - `\newenvironment` is ignored, so custom environments render as their content.
@@ -29,7 +29,7 @@ HaTeX renders the LaTeX that articles, notes and talks use. It is not a TeX engi
 
 **Bibliography**
 
-- A `.bib` or `.bbl` is read only when given as an option (`bib`, `bbl`). Entries built from a `.bib` have one plain format, not the `.bst`'s; a `.bbl` keeps it.
+- Entries built from a `.bib` have one plain format, not the `.bst`'s; a `.bbl` keeps it.
 - Citations are numeric, or author–year with natbib labels. biblatex styles aren't reproduced.
 
 **Layout**

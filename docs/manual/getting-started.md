@@ -4,8 +4,8 @@
 
 | File | Required | What it does |
 |---|---|---|
-| `katex.min.css` + `katex.min.js` | Yes, for maths | Typesets `$…$` and the equation environments. Without KaTeX, maths is shown as its source in `<code>`. |
-| `dist/hatex.css` | Yes | Styles for the output: typography, tables, theorems, columns, slides, code tokens and dark mode. |
+| `katex.min.css` + `katex.min.js` | For maths; `create` loads it if missing | Typesets `$…$` and the equation environments. Without KaTeX, maths is shown as its source in `<code>`. |
+| `dist/hatex.css` | Yes; `create` loads it if missing | Styles for the output: typography, tables, theorems, columns, slides, code tokens and dark mode. |
 | `dist/hatex.js` | Yes | The renderer and the page runtime. Defines `window.HaTeX`. |
 | `prism.min.js` + language components | No | Highlights code blocks. Without it, code is shown as plain text. |
 | TikZJax | Loaded by HaTeX itself | Compiles TikZ pictures. It is fetched from jsDelivr the first time a picture has no pre-rendered SVG; see [TikZ](tikz.md). |
@@ -20,37 +20,51 @@ HaTeX has no build-time dependencies and bundles none of the libraries above. Ka
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
-<!-- optional: highlighting for Python code blocks -->
-<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
-
-<link rel="stylesheet" href="hatex.css">
 <script src="hatex.js"></script>
 </head>
 <body>
 <article id="post"></article>
 <script>
-  fetch('post.tex')
-    .then(r => r.text())
-    .then(tex => HaTeX.render('#post', tex));
+  HaTeX.create('paper/').render('#post', 'demo.tex');
 </script>
 </body>
 </html>
 ```
 
-`HaTeX.render` parses the source, puts the HTML into `#post`, adds the class `hatex` to it, and then runs the page behaviour: column layout, table fitting, TikZ, link scrolling, copy buttons and image zoom.
+`'paper/'` is the workdir, the folder with `demo.tex` and everything it uses: `\input` files, images, the `.bib` and saved TikZ pictures. `render` puts the document into `#post` and runs the page behaviour: column layout, table fitting, TikZ, link scrolling, copy buttons and image zoom. It also loads KaTeX and `hatex.css` (from the folder of `hatex.js`) if the page hasn't.
 
-**Order matters for KaTeX and Prism:** they must be loaded before `render` runs, because maths and code are typeset while parsing. Loading HaTeX itself with `defer` is fine as long as the call to `render` comes after it.
+To get the HTML instead of showing it:
+
+```js
+const paper = HaTeX.create({ workdir: 'paper/' });
+const latex = await paper.read('demo.tex');
+const html  = await paper.parse(latex);
+```
+
+The methods return promises, so write `await` before them. [`HaTeX.create`](api.md#hatexcreate) has the details.
+
+## Loading the libraries yourself
+
+Pages appear sooner when the stylesheets and KaTeX are in the `<head>`, and highlighted code needs Prism there:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+<link rel="stylesheet" href="hatex.css">
+<script src="hatex.js"></script>
+```
+
+**Order matters for KaTeX and Prism:** load them before `HaTeX.render` or `HaTeX.parse` runs, because maths and code are typeset while parsing. Loading HaTeX itself with `defer` is fine as long as the call to `render` comes after it.
 
 **Don't load a Prism theme.** `hatex.css` colours code tokens from its own palette, and a Prism theme would fight it.
 
 ## Where the source can come from
 
-`render` takes a string, so the source can come from anywhere.
+Besides a file in the workdir, the source can be any string. `HaTeX.render(target, source)` renders one at once, without reading any `.tex` or `.bib` file.
 
-**A `.tex` file next to the page** (as above). The page must be served over HTTP, because browsers refuse `fetch` from `file://`.
+**A `.tex` file on the server** (as above). The page must be served over HTTP, because browsers refuse `fetch` from `file://`.
 
 **A `<script>` block in the page.** A script element of an unknown type is not run, and its content is kept exactly as written: backslashes, `<`, `>` and `&` need no escaping.
 
