@@ -1,4 +1,4 @@
-/*! hatex v3.1.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.1.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 const HaTeX = (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -539,7 +539,9 @@ const hx = {};
           const more = afterTitle;
           afterTitle = '';
           out += '\\maketitle ';
-          again(`\\begin{center}${more}\\end{center}`, at);
+          // Under the title, so across the whole page.
+          const env = /\\begin\s*\{(?:figure|table)/.test(more) ? 'center' : 'figure*';
+          again(`\\begin{${env}}${more}\\end{${env}}`, at);
           continue;
         }
         if (/^(?:acks?|acknowledge?ments?)$/.test(name) && !macros[name]) {
@@ -2660,6 +2662,8 @@ const hx = {};
     let src = String(source || '').replace(/\r\n?/g, '\n');
     // \frame{\titlepage} is the short form of a title frame.
     src = src.replace(/\\frame\s*\{\s*\\(titlepage|maketitle)\s*\}/g, '\\begin{frame}\\$1\\end{frame}');
+    // \renewcommand\twocolumn[1][]{#1}: the usual recipe for a head picture.
+    src = src.replace(/\\(?:re)?newcommand\*?\s*(?:\{\s*\\twocolumn\s*\}|\\twocolumn)\s*\[1\]\s*(?:\[[^\]]*\])?\s*\{\s*#1\s*\}/g, t => '\n'.repeat(lines(t)));
     const m = masked(src);
     const info = { twocolumn: false, beamer: false, meta: {}, sections: [], size: [768, 576], paper: null, titleBlock: options.titleBlock !== false };
     const edits = []; // [start, end, replacement]
@@ -2708,9 +2712,23 @@ const hx = {};
       const b = bracket(m, src, x.index + x[0].length, '[', ']');
       if (b) {
         const open = src.indexOf('[', x.index + x[0].length);
-        edit(x.index, open + 1, '');
-        edit(b.end - 1, b.end, '');
+        // One-column papers have no columns to span.
+        const span = info.twocolumn && x[1] === 'twocolumn';
+        edit(x.index, open + 1, span ? mark('SPAN') + ' ' : '');
+        edit(b.end - 1, b.end, span ? ' ' + mark('SPANEND') : '');
       } else edit(x.index, x.index + x[0].length, '');
+    });
+    // \captionsetup{type=figure} makes the \caption after it, outside a
+    // float, a figure's: the same as \captionof{figure}.
+    each(/\\captionsetup\s*\{[^{}]*\btype\*?\s*=\s*(figure|table)\b[^{}]*\}/g, (x) => {
+      const next = /\\(begin|end)\s*\{([^{}]*)\}|\\caption(?=\s*[\[{])/g;
+      next.lastIndex = x.index + x[0].length;
+      const inside = [];
+      for (let t; (t = next.exec(m));) {
+        if (t[1] === 'begin') inside.push(t[2]);
+        else if (t[1] === 'end') { if (!inside.length) break; inside.pop(); }
+        else if (inside.every(e => /^(?:center|minipage)$/.test(e))) edit(t.index, t.index + t[0].length, `\\captionof{${x[1]}}`);
+      }
     });
     // \vskip 0.3in: the core drops the command; the length goes too.
     each(/\\vskip\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|fil+))*/g,
@@ -2728,8 +2746,8 @@ const hx = {};
     });
     each(/\\end\{multicols\*?\}/g, (x) => edit(x.index, x.index + x[0].length, mark('COLSEND')));
     each(/\\columnbreak(?![a-zA-Z])/g, (x) => edit(x.index, x.index + x[0].length, mark('COLBREAK')));
-    each(/\\begin\{(figure|table)\*\}/g, (x) => edit(x.index, x.index, mark('SPAN') + ' '));
-    each(/\\end\{(figure|table)\*\}/g, (x) => edit(x.index + x[0].length, x.index + x[0].length, ' ' + mark('SPANEND')));
+    each(/\\begin\{(?:(?:figure|table)\*|teaserfigure)\}/g, (x) => edit(x.index, x.index, mark('SPAN') + ' '));
+    each(/\\end\{(?:(?:figure|table)\*|teaserfigure)\}/g, (x) => edit(x.index + x[0].length, x.index + x[0].length, ' ' + mark('SPANEND')));
 
     // In a float that fills one column, \textwidth is still the whole page:
     // two pictures of 0.24\textwidth fill the column, not half of it.
@@ -6073,7 +6091,7 @@ ${body}
   }
 
   const HaTeX = {
-    version: '3.1.1',
+    version: '3.1.2',
     Error: hx.Error,
     toHTML, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,

@@ -1,4 +1,4 @@
-/*! hatex v3.1.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.1.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -963,7 +963,16 @@
 .hatex .latex-box-body { padding: 0.7rem 0.9rem; }
 .hatex .latex-box-body > :first-child { margin-top: 0; }
 .hatex .latex-box-body > :last-child { margin-bottom: 0; }
-.hatex .latex-caption { display: block; }
+.hatex .latex-caption {
+  display: block;
+  max-width: 42rem;
+  margin: 0.6rem auto 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--hx-text);
+}
+.hatex .hatex-span > .latex-center > p > .latex-caption { max-width: none; }
 
 /* A figure whose file is missing */
 .hatex .latex-missing {

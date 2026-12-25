@@ -25,3 +25,18 @@ test('widths are never rounded up', () => {
   assert.match(toHTML('\\includegraphics[width=0.335\\linewidth]{a}'), /width:33\.5%/);
   assert.match(toHTML('\\includegraphics[height=0.2\\textheight]{a}'), /height:1\.8in/);
 });
+
+test('\\twocolumn[…] spans both columns, with its picture numbered', () => {
+  const body = '\\twocolumn[{\\maketitle\n\\begin{center}\n\\captionsetup{type=figure}\n\\includegraphics[width=1.\\linewidth]{head}\n\\caption{Over}\\label{fig:a}\n\\end{center}\n}]\n\\section{S}\nSee \\ref{fig:a}, \\ref{fig:b}.\n\\begin{figure}\\includegraphics{b}\\caption{Next}\\label{fig:b}\\end{figure}';
+  const html = toHTML(doc('\\documentclass[twocolumn]{article}\n\\title{T}', body));
+  const span = html.slice(html.indexOf('<div class="hatex-span">'), html.indexOf('<h2'));
+  assert.match(span, /hatex-titleblock[\s\S]*src="head"[\s\S]*Figure 1:[\s\S]*Over/);
+  assert.match(html, /See <a[^>]*>1<\/a>, <a[^>]*>2<\/a>/);
+  assert.match(html, /Figure 2:<\/span> Next/);
+  const recipe = toHTML(doc('\\documentclass[twocolumn]{article}\n\\title{T}', body.replace('\\maketitle', '\\renewcommand\\twocolumn[1][]{#1}\n\\maketitle')));
+  assert.doesNotMatch(recipe, /#1|\[\]/);
+  const acm = toHTML(doc('\\documentclass[sigconf]{acmart}\n\\title{T}', '\\begin{teaserfigure}\\includegraphics{t}\\caption{C}\\end{teaserfigure}\n\\maketitle\nText.'));
+  assert.match(acm, /<div class="hatex-span">\s*<figure[\s\S]*src="t"/);
+  const hook = toHTML(doc('\\documentclass[twocolumn]{article}\n\\title{T}\n\\apptocmd{\\@maketitle}{\\centering\\includegraphics{h}\\captionof{figure}{C}}{}{}', '\\maketitle\nText.'));
+  assert.match(hook, /<div class="hatex-span">\s*<figure[\s\S]*src="h"[\s\S]*Figure 1:/);
+});

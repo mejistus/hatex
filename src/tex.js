@@ -424,7 +424,9 @@
           const more = afterTitle;
           afterTitle = '';
           out += '\\maketitle ';
-          again(`\\begin{center}${more}\\end{center}`, at);
+          // Under the title, so across the whole page.
+          const env = /\\begin\s*\{(?:figure|table)/.test(more) ? 'center' : 'figure*';
+          again(`\\begin{${env}}${more}\\end{${env}}`, at);
           continue;
         }
         if (/^(?:acks?|acknowledge?ments?)$/.test(name) && !macros[name]) {
