@@ -206,17 +206,30 @@
     const x = new RegExp(`\\\\(?:${names})(?![a-zA-Z])`).exec(m);
     return x ? braced(src, m, x.index + x[0].length) : '';
   }
+  // LaTeX → the words, with formulas as $…$. `first`: only the first paragraph.
+  function plainText(tex, first) {
+    const own = window.katex;
+    window.katex = { renderToString: (t) => `<i>\u0003${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}\u0003</i>` };
+    let html;
+    try { html = hx.parseLatex(tex); } catch (_) { return ''; } finally { window.katex = own; }
+    html = html.replace(/<(style|script|svg)\b[\s\S]*?<\/\1>/g, ' ').replace(/<sup class="latex-fn[\s\S]*?<\/sup>/g, '').split('<div class="latex-footnotes')[0];
+    const words = (h) => hx.embed.unesc(h.replace(/<\/?(?:strong|em|b|i|code|sup|sub|span|a|u|mark)\b[^>]*>/g, '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' '))
+      .replace(/\s+/g, ' ').replace(/ (?=[.,;:!?)\]])/g, '').replace(/\u0003([^\u0003]*)\u0003/g, (m, t) => `$${t.trim()}$`).trim();
+    if (!first) return words(html);
+    return [...html.matchAll(/<p[ >][\s\S]*?<\/p>/g)].map(m => words(m[0])).find(t => t.length > 20) || '';
+  }
+
   // Front matter ("% ---" lines), then \title and the abstract, then item.json.
   function metaOf(raw, item) {
     const meta = {};
     const source = hx.expand(raw);
     const clean = (t) => t.replace(/%[^\n]*\n/g, '\n').replace(/\\(?:thanks|footnote|vspace\*?|label)\s*\{[^{}]*\}/g, '').replace(/\\\\(?:\[[^\]]*\])?|\\(?:newline|centering|bf|large|Large|LARGE)(?![a-zA-Z])|~/g, ' ').replace(/\s+/g, ' ').trim();
     const title = clean(argOf(source, 'title|icmltitle|aistatstitle'));
-    if (title) meta.title = title;
+    if (title) meta.title = plainText(title);
     const m = hx.mask(source);
     const abs = /\\begin\s*\{abstract\}([\s\S]*?)\\end\s*\{abstract\}/.exec(m);
     const abstract = abs ? source.slice(abs.index + abs[0].indexOf('}') + 1, abs.index + abs[0].lastIndexOf('\\end')) : argOf(source, 'abstract');
-    if (abstract) meta.abstract = clean(abstract);
+    if (abstract) meta.abstract = plainText(abstract);
     for (const [k, v] of Object.entries(item || {})) if (!['item', 'main', 'sizes'].includes(k)) meta[k] = v;
     const front = /^%[ \t]*---[ \t]*\n((?:%.*\n)*?)%[ \t]*---/.exec(source.replace(/\r\n?/g, '\n'));
     if (front) {
@@ -224,6 +237,10 @@
         const kv = /^%[ \t]*([\w-]+)[ \t]*:[ \t]*(.*?)[ \t]*$/.exec(l);
         if (kv && kv[2]) meta[kv[1]] = kv[2].replace(/^(["'])(.*)\1$/, '$2');
       }
+    }
+    if (!meta.excerpt) {
+      const text = meta.abstract || plainText(source, true);
+      if (text) meta.excerpt = text.length > 240 ? text.slice(0, 240).replace(/\$[^$]*$/, (t, at, all) => ((all.match(/\$/g) || []).length % 2 ? '' : t)).replace(/\s+\S*$/, (t, at) => (at > 120 ? '' : t)) + '…' : text;
     }
     meta.slides = /\\documentclass\s*(?:\[[^\]]*\])?\s*\{beamer\}/.test(m);
     return meta;
@@ -432,8 +449,8 @@
 
     // Problems, with the file and line each one is in.
     async function lint(latex, options) {
-      const { source, lines } = await gather(latex, options);
-      return api.lint(source, options).map(p => Object.assign({}, p, lines[p.line - 1]));
+      const { source, lines, o } = await gather(latex, options);
+      return api.lint(source, Object.assign({}, options, { bib: o.bib, bbl: o.bbl })).map(p => Object.assign({}, p, lines[p.line - 1]));
     }
 
     return { paper: { read: readFresh, parse, render, standalone, lint }, assemble, toHtml, pageOptions, readAsset, found };
@@ -507,6 +524,7 @@
 
     return Object.assign(paper, {
       main: archive.main,
+      head: archive.head,
       files: names,
       text: (name) => lookup(name || store.main),
       bytes,

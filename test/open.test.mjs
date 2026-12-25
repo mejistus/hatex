@@ -41,6 +41,7 @@ test('open: a zip, a file name and an arXiv tar.gz', async () => {
   const { bytes } = await pack(FILES);
   const path = join(mkdtempSync(join(tmpdir(), 'hatex-')), 'p.zip');
   writeFileSync(path, bytes);
+  assert.ok((await open(bytes)).head > 0);
   const { 'main.tex': main, ...rest } = FILES;
   for (const source of [bytes, path, tar({ 'ms.tex': '\\documentclass{article}\\begin{document}' + main + '\\end{document}', ...rest })]) {
     const o = quiet();

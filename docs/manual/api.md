@@ -123,6 +123,7 @@ A `PaperFile` has the methods of a [paper](#hatexcreate). `latex` can be left ou
 | Member | What it is |
 |---|---|
 | `paper.main` | The name of the main file |
+| `paper.head` | The length of the text part if the file, opened whole, is laid out as an item; otherwise 0 |
 | `paper.meta()` | `{ title, date, tag, … }` from the front matter, or the title and abstract of the paper |
 | `paper.html(options?)` | The HTML at once, not as a promise. Images are still paths; `paper.enhance(el)` loads them |
 | `paper.enhance(el, options?)` | [`HaTeX.enhance`](#hatexenhance) with this paper's files |

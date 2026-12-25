@@ -33,7 +33,7 @@
     return out;
   }
 
-  function lintLatex(text) {
+  function lintLatex(text, known) {
     const problems = [];
     const src = mask(text);
 
@@ -98,12 +98,15 @@
       });
     }
     const bib = new Set();
+    for (const m of String(known.bib || '').matchAll(/@\w+\s*[{(]\s*([^\s,{}]+)\s*,/g)) bib.add(m[1]);
+    for (const m of String(known.bbl || '').matchAll(/\\bibitem\s*(?:\[(?:[^\[\]]|\[[^\]]*\])*\])?\s*(?:%\s*)?\{([^}]*)\}/g)) bib.add(m[1].trim());
+    const elsewhere = !bib.size && /\\(?:bibliography|addbibresource)\s*[[{]/.test(src); // in a file this can't see
     for (let m, re = /\\bibitem\s*(?:\[[^\]]*\])?\{([^}]*)\}/g; (m = re.exec(src));) bib.add(m[1].trim());
     for (let m, re = /\\(?:cite|citep|citet|parencite|textcite|autocite)(?:\[[^\]]*\])*\{([^}]*)\}/g; (m = re.exec(src));) {
       m[1].split(',').map(k => k.trim()).filter(Boolean).forEach(key => {
-        if (!bib.has(key)) {
+        if (!bib.has(key) && !elsewhere) {
           problems.push({ line: lineOf(src, m.index), severity: 'warning',
-            message: bib.size ? `Citation "${key}" has no \\bibitem` : `Citation "${key}" but the post has no thebibliography` });
+            message: bib.size ? `Citation "${key}" is not in the bibliography` : `Citation "${key}" but there is no bibliography` });
         }
       });
     }
@@ -157,8 +160,9 @@
     return problems;
   }
 
-  hx.lintSource = function (text) {
-    const problems = lintLatex(text).concat(frontMatterProblems(text));
+  // known: { bib, bbl }, when the bibliography is in a file of its own.
+  hx.lintSource = function (text, known) {
+    const problems = lintLatex(text, known || {}).concat(frontMatterProblems(text));
     problems.sort((a, b) => a.line - b.line || (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
     return problems;
   };

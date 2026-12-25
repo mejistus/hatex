@@ -78,6 +78,19 @@
     return at === bytes.length && out.size ? out : null;
   }
 
+  // The length of the text part, when a zip is laid out as an item: all text
+  // first, then the assets, stored as they are. Otherwise 0.
+  function headOf(bytes, entries) {
+    const list = entries.slice().sort((a, b) => a.at - b.at);
+    const n = list.findIndex(e => !isText(e.name)), v = view(bytes);
+    const rest = n < 0 ? [] : list.slice(n);
+    if (!list.length || list[0].at || list[0].name !== 'item.json' || n === 0 || rest.some(e => isText(e.name) || e.method)) return 0;
+    if (list.some(e => v.getUint16(e.at + 6, true) & 8)) return 0;
+    if (n > 0) return list[n].at;
+    const last = list[list.length - 1];
+    return last.at + 30 + v.getUint16(last.at + 26, true) + v.getUint16(last.at + 28, true) + last.size;
+  }
+
   // bytes of [from, to) of a file on a server, or the whole file if it
   // doesn't do ranges: { bytes, whole, size }.
   async function fetchRange(url, from, to, init) {
@@ -177,7 +190,7 @@
       const dir = directory(bytes, bytes.length);
       if (!dir || !dir.entries) throw hx.fail('bad-archive', 'the zip file is damaged');
       const files = await Promise.all(dir.entries.filter(e => !isJunk(e.name)).map(async e => [e.name, await unpackEntry(bytes.subarray(e.at), e)]));
-      return fromFiles(new Map(files));
+      return Object.assign(fromFiles(new Map(files)), { head: headOf(bytes, dir.entries) });
     }
     if (isTar(bytes)) return fromFiles(untar(bytes));
     if (String.fromCharCode(...bytes.subarray(0, 4)) === '%PDF') throw hx.fail('no-source', 'this is a PDF; HaTeX needs the LaTeX source');
@@ -239,6 +252,7 @@
     if (!main) throw hx.fail('no-source', 'there is no .tex file in it');
     return {
       text, item, main,
+      head: folder ? 0 : got.head || 0,
       names: async () => (await got.names()).map(n => n.slice(folder.length)),
       read: (name) => got.read(folder + name),
     };

@@ -28,8 +28,8 @@ It needs no DOM and no KaTeX, so it runs in an editor, in a build step, or in a 
 |---|---|
 | `Duplicate \label{key} (first on line n)` | Two labels with the same key; references go to the first one |
 | `Reference to unknown label "key"` | `\ref`, `\eqref`, `\autoref`, `\cref`, `\Cref`, `\pageref` or `\nameref` to a key that has no `\label`; it would show `??` |
-| `Citation "key" has no \bibitem` | A `\cite` (or `\citep`, `\citet`, `\parencite`, `\textcite`, `\autocite`) key missing from `thebibliography` |
-| `Citation "key" but the post has no thebibliography` | Citations without any bibliography |
+| `Citation "key" is not in the bibliography` | A `\cite` (or `\citep`, `\citet`, `\parencite`, `\textcite`, `\autocite`) key missing from `thebibliography`, the `.bib` and the `.bbl` |
+| `Citation "key" but there is no bibliography` | Citations without any bibliography |
 | `TikZ can't typeset "字": pictures are compiled by plain TeX, so labels must be ASCII` | A non-ASCII character in a `tikzpicture` or `tikzcd`; the picture would fail to compile |
 | `Row has n cells, but the table has m columns` | A tabular row with the wrong number of `&`. `\multicolumn{k}` counts as `k` cells, and rule-only rows are skipped. |
 

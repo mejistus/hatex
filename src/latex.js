@@ -678,7 +678,7 @@
       // layout time of a maths-heavy post, so it is dropped and the source is
       // handed to assistive tech as a label instead.
       const draw = (t, strictly) => K.renderToString(t, {
-        displayMode: display, throwOnError: strictly, macros: ctx.katexMacros, output: 'html',
+        displayMode: display, throwOnError: strictly, macros: ctx.katexMacros, output: 'html', strict: 'ignore',
       });
       let html;
       try { html = draw(tex, true); } catch (e) { html = draw(forgive(tex, display), false); }
