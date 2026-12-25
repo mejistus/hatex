@@ -1,6 +1,6 @@
 # Node, bundlers and static sites
 
-`HaTeX.parse` doesn't need a DOM, so documents can be rendered at build time and shipped as plain HTML. Readers then need no JavaScript to read them, and the page appears without waiting for KaTeX or the renderer.
+`HaTeX.toHTML` doesn't need a DOM, so documents can be rendered at build time and shipped as plain HTML. Readers then need no JavaScript to read them, and the page appears without waiting for KaTeX or the renderer.
 
 ## Installing
 
@@ -23,7 +23,7 @@ const html = await paper.parse('post.tex');    // a file in posts/, or LaTeX sou
 writeFileSync('post.html', `<article class="hatex">${html}</article>`);
 ```
 
-The paper finds the installed KaTeX by itself. If you'd rather not touch files, `HaTeX.parse(source)` turns a string into HTML synchronously; give it KaTeX first with `HaTeX.use({ katex })`.
+The paper finds the installed KaTeX by itself. If you'd rather not touch files, `HaTeX.toHTML(source, { files })` turns strings into HTML synchronously; give it KaTeX first with `HaTeX.use({ katex })`.
 
 With highlighting:
 
@@ -88,7 +88,7 @@ node examples/node/prerender.mjs in.tex out.html
 
 - `katex.min.css` and `hatex.css` are always needed. `katex.min.js` is not: the maths is already typeset.
 - `hatex.js` and `enhance` are needed only for what HTML can't do by itself: TikZ pictures, two columns, `\resizebox` fitting, slides, `\jiazhu` in `guji`, smooth reference scrolling, copy buttons and zoom. Without them, the page is a readable single-column document, and TikZ boxes are empty.
-- `HaTeX.parse` leaves images as links (`paper.parse` doesn't). To put them into the HTML at build time, pass it through [`HaTeX.embedImages`](api.md#hatexembedimages); otherwise `enhance` does it in the browser.
+- `HaTeX.toHTML` leaves images as links (`paper.parse` doesn't). To put them into the HTML at build time, pass it through [`HaTeX.embedImages`](api.md#hatexembedimages); otherwise `enhance` does it in the browser.
 - When enhancing, pass the same options you would pass to `render`, e.g. `{ tikzSvgBase: '/tikz/' }`.
 
 ## TikZ at build time

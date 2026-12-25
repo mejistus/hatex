@@ -6,7 +6,7 @@ The output is a sequence of block elements, meant to go inside an element with t
 
 ## Ids
 
-Element ids have the form `<prefix>-<label>`, where the prefix is random for each `parse` call (`tex` and six characters, e.g. `tex3k9f2a`):
+Element ids have the form `<prefix>-<label>`, where the prefix is made from the source (`tex` and six characters, e.g. `tex3k9f2a`) or is `tex` and your [`idPrefix`](api.md#hatextohtml):
 
 | Target | Id |
 |---|---|

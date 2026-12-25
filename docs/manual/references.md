@@ -43,7 +43,7 @@ References, citations and footnote marks are ordinary `<a href="#…">` links, b
 
 With `animate: false`, or when the reader's system asks for reduced motion, the page jumps without scrolling or flashing.
 
-**Target ids are not stable.** Each call to `parse` gives its ids a random prefix (e.g. `tex3k9f2a-fig:loss`), so that two documents on one page can't clash. Don't link to them from outside the document.
+**Target ids change with the source.** They start with a prefix made from the text (e.g. `tex3k9f2a-fig:loss`), so that two documents on one page don't clash. To link to them from outside, set `idPrefix` yourself: with `idPrefix: 'a'` the id is `texa-fig:loss`.
 
 ## Citations
 

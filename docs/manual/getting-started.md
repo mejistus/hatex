@@ -7,6 +7,7 @@
 | `katex.min.css` + `katex.min.js` | For maths; `create` loads it if missing | Typesets `$…$` and the equation environments. Without KaTeX, maths is shown as its source in `<code>`. |
 | `dist/hatex.css` | Yes; `create` loads it if missing | Styles for the output: typography, tables, theorems, columns, slides, code tokens and dark mode. |
 | `dist/hatex.js` | Yes | The renderer and the page runtime. Defines `window.HaTeX`. |
+| `dist/hatex.core.js` | Instead of `hatex.js` | Only [`HaTeX.toHTML`](api.md#hatextohtml): LaTeX in, HTML out. |
 | `prism.min.js` + language components | No | Highlights code blocks. Without it, code is shown as plain text. |
 | TikZJax | Loaded by HaTeX itself | Compiles TikZ pictures. It is fetched from jsDelivr the first time a picture has no pre-rendered SVG; see [TikZ](tikz.md). |
 
@@ -83,7 +84,7 @@ The only thing that can't appear inside it is the literal text `</script>`.
 
 **A `<textarea>` in an editor.** Call `render` again whenever the text changes; see [`examples/editor.html`](../../examples/editor.html) and [Building an editor](api.md#building-an-editor).
 
-**Pre-rendered HTML.** Render at build time with `HaTeX.parse` and call `HaTeX.enhance` on the page instead of `render`; see [Node, bundlers and static sites](node.md).
+**Pre-rendered HTML.** Render at build time with `HaTeX.toHTML` and call `HaTeX.enhance` on the page instead of `render`; see [Node, bundlers and static sites](node.md).
 
 ## What the source may contain
 

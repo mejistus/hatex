@@ -3,7 +3,7 @@
 // live TikZJax), in-document links (\ref, \eqref, \cite, footnotes), copy
 // buttons on code and click-to-zoom figures.
 //
-// window.HaTeX = { version, create, open, pack, use, parse, render, enhance, layout, lint,
+// window.HaTeX = { version, toHTML, create, open, pack, use, parse, render, enhance, layout, lint,
 //                  images, embedImages, standalone, tikzSvgs, Bib }
 (function () {
   'use strict';
@@ -45,31 +45,9 @@
     return HaTeX;
   }
 
-  // options: { bib, bbl } (the text of a .bib or .bbl file, for
-  // \bibliography{…}) and titleBlock (false leaves out \maketitle's block).
-  function parse(source, options) {
-    const X = hx.extend;
-    const before = hx.current;
-    hx.current = options || {};
-    try {
-      const expanded = hx.expand(source, options);
-      try {
-        const { source: prepared, info } = X.prepare(expanded, options);
-        return X.finish(hx.parseLatex(prepared), info, inline);
-      } catch (error) {
-        // The document's own layout failed: the text without it.
-        hx.report(options, 'the document layout', error);
-        return hx.parseLatex(expanded);
-      }
-    } finally { hx.current = before; }
-  }
-
-  // A fragment (a title, an author line) rendered without its paragraph.
-  function inline(tex) {
-    return hx.parseLatex(tex).trim()
-      .replace(/<span class="latex-line"[^>]*><\/span>/g, '')
-      .replace(/^<p\b[^>]*>([\s\S]*)<\/p>$/, '$1').trim();
-  }
+  // LaTeX → HTML: the core, src/html.js. `parse` is its older name.
+  const { toHTML, inline } = hx;
+  const parse = toHTML;
 
   function render(target, source, options) {
     const root = typeof target === 'string' ? document.querySelector(target) : target;
@@ -1035,7 +1013,7 @@
   const HaTeX = {
     version: '__VERSION__',
     Error: hx.Error,
-    create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
+    toHTML, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;

@@ -11,12 +11,11 @@
 
   const inBrowser = typeof document !== 'undefined';
   const KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/';
-  // \input of these is for pdfTeX; no paper ships the file.
-  const TEX_OWN = /^glyphtounicode(?:\.tex)?$/;
 
   const isTexName = (s) => /^[^\n\\{}$%]+\.tex$/i.test(s.trim());
   const isUrlOrRoot = (p) => /^(?:[a-z][a-z0-9+.-]+:|[/#])/i.test(p);
 
+  const { slash, argOf } = hx;
   const warn = (options, what, error) => hx.report(options, what, error);
 
   // ── KaTeX and the stylesheets, when the page hasn't loaded them ──
@@ -58,162 +57,7 @@
     return null;
   }
 
-  // ── \input ──
-  const FILE_COMMANDS = new RegExp([
-    /\\(input|include|subfile|subfileinclude)(?![a-zA-Z])\s*(?:\{([^{}]*)\}|([^\s{}\\]+))/,
-    /\\(import|subimport|includefrom|subincludefrom|inputfrom|subinputfrom)\*?\s*\{([^{}]*)\}\s*\{([^{}]*)\}/,
-    /\\(lstinputlisting|verbatiminput|inputminted)\s*(\[[^\]]*\])?\s*(?:\{([^{}]*)\})\s*(?:\{([^{}]*)\})?/,
-    /\\(usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/,
-  ].map(r => r.source).join('|'), 'g');
-  // Style files that lay out the page: HaTeX has its own way of doing that.
-  const LAYOUT_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|coling|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|interspeech|spconf|icassp|miccai|llncs|splncs|acmart|ieee|conference|natbib|fancyhdr|algorithm|algpseudo|times|subfig|subcaption|booktabs|multirow|hyperref|cleveref|caption|titlesec|geometry|microtype|xcolor|enumitem|tcolorbox|graphicx|ams|math(?:tools|rsfs)|bbm|bm|arxiv|preprint)/i;
-  const slash = (p) => p.replace(/\\/g, '/').split('/').reduce((out, part) => {
-    if (part === '..' && out.length && out[out.length - 1] !== '..') out.pop();
-    else if (part !== '.' && (part || !out.length)) out.push(part);
-    return out;
-  }, []).join('/');
-  const folderOf = (p) => (p || '').replace(/[^/]*$/, '');
-
-  // The definitions in a paper's own style file.
-  function definitionsOf(sty) {
-    const src = sty.replace(/\r\n?/g, '\n').replace(/\\make@?at(?:letter|other)/g, '');
-    const m = hx.mask(src);
-    const out = [];
-    const group = (i) => {
-      while (/\s/.test(m[i] || '')) i++;
-      if (m[i] !== '{') return -1;
-      for (let depth = 0; i < m.length; i++) {
-        if (m[i] === '\\') i++;
-        else if (m[i] === '{') depth++;
-        else if (m[i] === '}' && --depth === 0) return i + 1;
-      }
-      return -1;
-    };
-    const re = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|def|newtheorem|definecolor|colorlet|DeclarePairedDelimiter)\*?(?![a-zA-Z@])/g;
-    for (let x; (x = re.exec(m));) {
-      let i = re.lastIndex;
-      const groups = { definecolor: 3, DeclarePairedDelimiter: 2 }[x[1]] || (x[1] === 'def' ? 1 : 2);
-      let n = 0;
-      const name = /^\s*\\[a-zA-Z@]+/.exec(m.slice(i));
-      if (name) { i += name[0].length; if (x[1] !== 'def') n++; }
-      if (x[1] === 'def') i += /^[^{]*/.exec(m.slice(i))[0].length;
-      while (n < groups && i > 0) {
-        const opt = /^\s*\[[^\]]*\]/.exec(m.slice(i));
-        if (opt) { i += opt[0].length; continue; }
-        i = group(i); n++;
-      }
-      if (i < 0) continue;
-      const text = src.slice(x.index, i);
-      re.lastIndex = i;
-      if (!/\\[a-zA-Z]*@/.test(text)) out.push(text.replace(/%[^\n]*\n\s*/g, '').replace(/\n+/g, ' '));
-    }
-    return out.join(' ');
-  }
-
-  // The source with its \input files in place, as pieces that remember where
-  // they came from: [{ text, file, line }]. `get(path, from)` gives a file's
-  // text, null if there is none, or undefined if it isn't loaded yet.
-  function join(source, file, open, get, onCycle) {
-    let src = source.replace(/\r\n?/g, '\n');
-    if (open.length) {
-      const doc = /\\begin\s*\{document\}([\s\S]*?)\\end\s*\{document\}/.exec(hx.mask(src));
-      if (doc) { // a \subfile: only its body, on its own lines
-        const from = doc.index + doc[0].indexOf('}') + 1;
-        src = src.slice(0, from).replace(/[^\n]/g, '') + src.slice(from, doc.index + doc[0].length - doc[0].length + doc[0].lastIndexOf('\\end'));
-      }
-      const end = /\\endinput(?![a-zA-Z])/.exec(hx.mask(src));
-      if (end) src = src.slice(0, end.index);
-      src = src.replace(/\s+$/, '');
-      // Its last comment must not swallow what follows the \input.
-      if (/%.*$/.test(src)) src += '\n';
-    }
-    const lineAt = (i) => src.slice(0, i).split('\n').length;
-    const piece = (from, to) => ({ text: src.slice(from, to), file, line: lineAt(from) });
-    const out = [];
-    let at = 0;
-    const replace = (m, pieces) => {
-      out.push(piece(at, m.index), ...pieces);
-      at = m.index + m[0].length;
-    };
-    for (const m of hx.mask(src).matchAll(FILE_COMMANDS)) {
-      const line = lineAt(m.index);
-      if (m[1] || m[4]) {
-        const name = (m[1] ? m[2] || m[3] || '' : `${m[5]}/${m[6]}`).trim().replace(/^"(.*)"$/, '$1');
-        if (!name || /[#\\@]/.test(name)) continue; // inside a macro definition
-        if (TEX_OWN.test(name)) { replace(m, []); continue; }
-        const path = slash(/\.[a-z]{2,5}$/i.test(name) ? name : name + '.tex');
-        if (open.includes(path) || (open.length && path === open[0])) { onCycle(path); replace(m, []); continue; }
-        const text = get(path, file);
-        replace(m, text == null ? [] : join(text, path, [...(open.length ? open : [file]), path], get, onCycle));
-      } else if (m[7]) {
-        const minted = m[7] === 'inputminted';
-        const path = (minted ? m[10] : m[9] || '').trim();
-        if (!path || /[#\\]/.test(path)) continue;
-        const text = get(slash(path), file);
-        if (text == null) { replace(m, []); continue; }
-        const [open_, close] = minted ? [`\\begin{minted}{${m[9]}}`, '\\end{minted}']
-          : m[7] === 'verbatiminput' ? ['\\begin{verbatim}', '\\end{verbatim}']
-            : [`\\begin{lstlisting}${src.slice(m.index, m.index + m[0].length).match(/\[[^\]]*\]/) || ''}`, '\\end{lstlisting}'];
-        replace(m, [{ text: `${open_}\n${text.replace(/\s+$/, '')}\n${close}`, file, line, still: true }]);
-      } else {
-        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && !LAYOUT_STYLE.test(n));
-        const defs = own.map(n => get(n + '.sty', file, true)).filter(Boolean).map(definitionsOf).filter(Boolean);
-        if (defs.length) {
-          out.push(piece(at, m.index), { text: defs.join(' '), file, line, still: true });
-          at = m.index;
-        }
-      }
-    }
-    out.push(piece(at, src.length));
-    return out;
-  }
-
-  // The file and line of each line of the joined source. An \input at the
-  // start of a line gives that line to its file, `within` the one it is in.
-  function lineMap(pieces) {
-    const lines = [];
-    let fresh = true, blank = true;
-    for (const { text, file, line, still } of pieces) {
-      if (!text) continue;
-      text.split('\n').forEach((part, i) => {
-        if (i || fresh) lines.push({ file, line: still ? line : line + i });
-        else if (blank && file !== lines[lines.length - 1].file) lines.push({ file, line, within: lines.pop() });
-        blank = (i || fresh || blank) && !part.trim();
-      });
-      fresh = false;
-    }
-    return lines;
-  }
-
-  // The lines of the main file that each joined line belongs to: text from
-  // an \input file counts as the line of the \input.
-  // For any other file (`linesOf`) only its own lines count.
-  function mainLines(lines, file, main) {
-    if (file !== main) return lines.map(l => (l.file === file ? l.line : 0));
-    let last = 1;
-    return lines.map(l => {
-      while (l && l.file !== file) l = l.within;
-      return l ? (last = l.line) : last;
-    });
-  }
-
   // ── What a source says about itself ──
-  function braced(src, m, i) {
-    while (/\s/.test(m[i] || '')) i++;
-    if (m[i] === '[') { i = m.indexOf(']', i) + 1; while (/\s/.test(m[i] || '')) i++; }
-    if (m[i] !== '{') return '';
-    for (let k = i, depth = 0; k < m.length; k++) {
-      if (m[k] === '\\') k++;
-      else if (m[k] === '{') depth++;
-      else if (m[k] === '}' && --depth === 0) return src.slice(i + 1, k);
-    }
-    return '';
-  }
-  function argOf(src, names) {
-    const m = hx.mask(src);
-    const x = new RegExp(`\\\\(?:${names})(?![a-zA-Z])`).exec(m);
-    return x ? braced(src, m, x.index + x[0].length) : '';
-  }
   // LaTeX → the words, with formulas as $…$. `first`: only the first paragraph.
   function plainText(tex, first) {
     const own = window.katex;
@@ -254,8 +98,6 @@
     return meta;
   }
 
-  const FIGURE_TYPES = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'webp', 'gif', 'eps', 'ps'];
-
   // A paper over some files. `store` is where they are:
   //   { load(path) → Promise<text>, bytes(path) → Promise, onPage(path), text?: Map, names?() }
   function makePaper(defaults, store, api) {
@@ -272,64 +114,18 @@
       return text;
     }
 
-    // Joins a source with everything it names, from what is loaded so far.
-    // `wanted` collects the paths that aren't; an empty set means it is done.
+    // The document with the files it names, from what is loaded so far.
+    // `wanted` collects those that aren't; an empty set means it is done.
     function assemble(source, file, options, wanted, onProblem) {
-      const o = Object.assign({}, defaults, options);
-      const said = new Set();
-      const problem = (what, message) => { if (!said.has(what)) { said.add(what); onProblem(what, new Error(message)); } };
-      const get = (path, from, quiet) => {
-        const near = folderOf(from);
-        for (const p of near && !path.startsWith(near) ? [path, slash(near + path)] : [path]) {
-          const text = store.text ? store.lookup(p) : files.get(p);
-          if (text === undefined) { wanted.add(p); return undefined; }
-          if (text !== null) return text;
-        }
-        if (!quiet) problem(path, `${(errors.get(path) || { message: 'not in the paper' }).message}; it is left out`);
-        return null;
-      };
-      const pieces = join(source, file, [], get, path => problem(path, 'it includes itself, so it is left out here'));
-      const joined = pieces.map(p => p.text).join('');
-      bibliography(joined, file, o, get, problem);
-      return { source: joined, lines: lineMap(pieces), file, o };
-    }
-
-    // `bib` and `bbl` may be file names. Without them, the .bib files that
-    // the source names are read, or else the paper's .bbl, as arXiv ships it.
-    function bibliography(source, file, o, get, problem) {
-      for (const kind of ['bib', 'bbl']) {
-        const given = o[kind];
-        if (typeof given === 'string' && new RegExp(`^[^\\n@{}\\\\]+\\.${kind}$`).test(given.trim())) o[kind] = get(given.trim()) || '';
-      }
-      if (o.bib || o.bbl) return;
-      const m = hx.mask(source);
-      const wanted = [];
-      for (const x of m.matchAll(/\\(?:bibliography|addbibresource)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g)) {
-        for (const name of x[1].split(',').map(s => s.trim()).filter(Boolean)) wanted.push(/\.bib$/i.test(name) ? name : name + '.bib');
-      }
-      if (!wanted.length) return;
-      const usable = (t) => t && t.includes('\\begin{thebibliography}');
-      const own = file && file.replace(/\.tex$/i, '') + '.bbl';
-      // In an archive looking is free, and the .bbl has the paper's own style.
-      if (store.text) {
-        const bbls = [own, ...wanted.map(w => w.replace(/bib$/i, 'bbl')), ...[...store.text.keys()].filter(n => /\.bbl$/i.test(n))];
-        const bbl = bbls.map(n => n && store.lookup(n)).find(usable);
-        // An older .bbl can lack a paper that was added to the .bib since.
-        const bib = wanted.map(path => get(path, file, true)).filter(Boolean).join('\n');
-        const has = (text, key) => text.includes(`{${key}`);
-        const late = bbl && [...m.matchAll(/\\[a-zA-Z]*cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/g)]
-          .some(x => x[1].split(',').map(k => k.trim()).some(k => k && !has(bbl, k) && has(bib, k)));
-        if (late) { o.bib = bib; return; }
-        if (bbl) { o.bbl = bbl; return; }
-      }
-      const texts = wanted.map(path => get(path, file, true));
-      if (texts.some(Boolean)) o.bib = texts.filter(Boolean).join('\n');
-      else if (texts.every(t => t === null) && own) {
-        const bbl = get(own, null, true);
-        if (bbl === undefined) return;
-        if (usable(bbl)) { o.bbl = bbl; return; }
-      }
-      wanted.forEach((path, i) => { if (texts[i] === null) problem(path, `the bibliography is missing (${(errors.get(path) || { message: 'not in the paper' }).message})`); });
+      return hx.assemble(source, file, Object.assign({}, defaults, options), {
+        get: (path) => {
+          const text = store.text ? store.lookup(path) : files.get(path);
+          if (text === undefined) wanted.add(path);
+          return text;
+        },
+        names: store.text ? [...store.text.keys()] : null,
+        why: (path) => (errors.get(path) || { message: 'not in the paper' }).message,
+      }, onProblem);
     }
 
     async function gather(latex, options) {
@@ -353,17 +149,9 @@
     // ── Figures ──
     // LaTeX looks for a figure in the folders of \graphicspath and adds the
     // extension itself. `read` does the same for the paths in the HTML.
-    let folders = [''];
-    function lookIn(source) {
-      const list = argOf(source, 'graphicspath').match(/\{([^{}]*)\}/g) || [];
-      folders = ['', ...new Set(list.map(g => slash(g.slice(1, -1).trim()).replace(/\/?$/, '/')))];
-    }
+    let candidates = hx.figureNames('');
+    const lookIn = (source) => { candidates = hx.figureNames(source); };
     const found = new Map(); // path as written → name of the file
-    const candidates = (path) => {
-      const plain = path.replace(/[{}"]/g, '').trim();
-      const exts = new RegExp(`\\.(?:${FIGURE_TYPES.join('|')})$`, 'i').test(plain) ? [''] : FIGURE_TYPES.map(e => '.' + e);
-      return folders.flatMap(f => exts.map(e => slash(f + plain + e)));
-    };
     async function readAsset(path) {
       if (defaults.read) {
         const got = await defaults.read(path);
@@ -384,19 +172,9 @@
     // On a page image paths may carry the workdir.
     const readOnPage = (path) => readAsset(store.prefix && path.startsWith(store.prefix) ? path.slice(store.prefix.length) : path);
 
-    // Known sizes keep the text still while images arrive.
-    function sized(html) {
-      const sizes = store.sizes;
-      if (!sizes) return html;
-      return html.replace(/<img class="latex-img" src="([^"]*)"/g, (tag, src) => {
-        const name = candidates(hx.embed.unesc(src)).find(n => sizes[n]);
-        return name ? `${tag} width="${sizes[name][0]}" height="${sizes[name][1]}"` : tag;
-      });
-    }
-    function toHtml({ source, lines, file, o }) {
-      lookIn(source);
-      const to = mainLines(lines, o.linesOf || file, file);
-      return sized(api.parse(source, o)).replace(/ data-line="(\d+)"/g, (m, n) => (to[n - 1] === 0 ? '' : ` data-line="${to[n - 1] || n}"`));
+    function toHtml(got) {
+      lookIn(got.source);
+      return hx.finish(Object.assign({}, got, { o: Object.assign({}, got.o, { sizes: store.sizes }) }));
     }
 
     async function needKatex(o) {

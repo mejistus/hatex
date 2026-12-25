@@ -9,6 +9,9 @@ src/tikz-nn.js    the nn* TikZ styles (a TeX preamble as a string)
 src/lint.js       lintSource(source) and referencedImages(source)
 src/bib.js        BibTeX parse / format / DOI lookup
 src/embed.js      base64 images and standalone HTML files
+src/html.js       HaTeX.toHTML: files and options in, HTML out (the core)
+src/core.js       the API of dist/hatex.core.js
+src/archive.js    zip and tar.gz: HaTeX.open and HaTeX.pack
 src/paper.js      HaTeX.create: a paper and the files in its workdir
 src/runtime.js    the HaTeX API and page behaviour
 src/hatex.css     styles for the output
@@ -39,13 +42,15 @@ The build has no dependencies. `npm install` only installs KaTeX, for the preren
 `scripts/build.mjs` concatenates the modules in this order:
 
 ```
-src/tikz-nn.js → src/latex.js → src/extend.js → src/lint.js → src/bib.js → src/embed.js → src/paper.js → src/runtime.js
+src/tikz-nn.js → src/tex.js → src/latex.js → src/extend.js → src/bib.js → src/html.js
+  → src/lint.js → src/embed.js → src/archive.js → src/paper.js → src/runtime.js
 ```
 
 and writes:
 
 - `dist/hatex.js`: the modules inside `(function (window, hatexUrl) { const hx = {}; … }).call(this, window or globalThis)`. It works as a classic script and from CommonJS (`module.exports` is set by `runtime.js`).
 - `dist/hatex.mjs`: the same code in an ES module, with `HaTeX` as the default export and its functions as named exports.
+- `dist/hatex.core.js` and `dist/hatex.core.mjs`: the first line of modules and `src/core.js`, nothing else. Code in those modules can't use anything from the second line, the network or the page.
 - `dist/hatex.css`: `src/hatex.css` with a banner.
 
 The version in `package.json` goes into the banners and replaces `__VERSION__` in `runtime.js`, which becomes `HaTeX.version`.

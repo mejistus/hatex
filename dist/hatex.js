@@ -1,4 +1,4 @@
-/*! hatex v3.0.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.1.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -873,9 +873,19 @@ const hx = {};
 
   // ── Renderer ──
 
+  // The ids of a document start with a mark made from its text, so the same
+  // source always gives the same HTML. idPrefix tells two copies apart.
+  function idsFor(source) {
+    const prefix = hx.current && hx.current.idPrefix;
+    if (prefix) return 'tex' + (String(prefix).toLowerCase().replace(/[^a-z0-9]/g, '') || '0');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < source.length; i++) h = Math.imul(h ^ source.charCodeAt(i), 0x01000193);
+    return 'tex' + (h >>> 0).toString(36).padStart(7, '0').slice(-6);
+  }
+
   function parseLatex(source) {
     const ctx = {
-      uid: 'tex' + Math.random().toString(36).slice(2, 8),
+      uid: idsFor(String(source || '')),
       slots: [],
       footnotes: [],
       labels: {},
@@ -3198,6 +3208,515 @@ const hx = {};
   hx.mask = masked;
 })();
 
+// ── src/bib.js ──
+// References: parse BibTeX, fetch it for a DOI or arXiv id, and turn entries
+// into the \bibitem lines the site's renderer shows.
+//
+// Browsers can reach doi.org's content negotiation (which also covers arXiv
+// through its 10.48550 DOIs) but not arXiv's own API, so every lookup goes
+// through https://doi.org/<doi> asking for application/x-bibtex.
+//
+// hx.Bib = { parse, format, key, lookup, isLookup }
+(function () {
+  'use strict';
+
+  // ── BibTeX ──
+  function parse(text) {
+    const entries = [];
+    const re = /@(\w+)\s*\{\s*([^,\s]*)\s*,/g;
+    for (let m; (m = re.exec(text));) {
+      const fields = {};
+      let i = m.index + m[0].length, depth = 1, key = '', value = '', inKey = true, quote = false;
+      for (; i < text.length; i++) {
+        const c = text[i];
+        if (inKey) {
+          if (c === '=') { inKey = false; value = ''; continue; }
+          if (c === '}' && !key.trim()) { depth--; break; }
+          if (c === ',') { key = ''; continue; }
+          key += c;
+          continue;
+        }
+        if (c === '{') { depth++; if (depth === 2) continue; }
+        else if (c === '}') { depth--; if (depth === 1) continue; if (depth === 0) break; }
+        else if (c === '"' && depth === 1) { quote = !quote; continue; }
+        else if (c === ',' && depth === 1 && !quote) {
+          fields[key.trim().toLowerCase()] = clean(value);
+          key = ''; value = ''; inKey = true;
+          continue;
+        }
+        value += c;
+      }
+      if (!inKey && key.trim()) fields[key.trim().toLowerCase()] = clean(value);
+      entries.push({ type: m[1].toLowerCase(), key: m[2], fields });
+      re.lastIndex = i;
+    }
+    return entries;
+  }
+
+  // Accents and ligatures as Unicode, before the braces that hold them go.
+  const MARKS = { "'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', '=': '\u0304', '.': '\u0307', u: '\u0306', v: '\u030c', H: '\u030b', c: '\u0327', r: '\u030a', k: '\u0328', d: '\u0323' };
+  const LETTERS = { ss: 'ß', o: 'ø', O: 'Ø', l: 'ł', L: 'Ł', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', aa: 'å', AA: 'Å', i: 'i', j: 'j' };
+  const unTex = (t) => t
+    .replace(/\\([`'^"~=.])\s*(?:\{\s*\\?([a-zA-Z])\s*\}|\\?([a-zA-Z]))/g, (m, a, x, y) => ((x || y) + MARKS[a]).normalize('NFC'))
+    .replace(/\\([uvHcrkd])\s*(?:\{\s*\\?([a-zA-Z])\s*\}|\s([a-zA-Z]))/g, (m, a, x, y) => ((x || y) + MARKS[a]).normalize('NFC'))
+    .replace(/\\(ss|o|O|l|L|ae|AE|oe|OE|aa|AA|i|j)(?![a-zA-Z])\s?/g, (m, n) => LETTERS[n])
+    .replace(/\\(?:url|emph|textit|textbf|texttt|textsc|textrm|text|mathrm|natexlab|href\s*\{[^{}]*\})\s*\{([^{}]*)\}/g, '$1');
+
+  function clean(v) {
+    // Formulas keep their braces.
+    return String(v).split(/(\$[^$]*\$)/).map((t, i) => (i % 2 ? t : unTex(t).replace(/[{}]/g, ''))).join('').replace(/\s+/g, ' ').trim().replace(/,$/, '');
+  }
+
+  // "Ho, Jonathan and Jain, Ajay" → ["Jonathan Ho", "Ajay Jain"]
+  function authorList(raw) {
+    if (!raw) return [];
+    return raw.split(/\s+and\s+/i).map(a => {
+      a = a.trim();
+      if (a.includes(',')) {
+        const [last, first] = a.split(',', 2);
+        return `${first.trim()} ${last.trim()}`.trim();
+      }
+      return a;
+    }).filter(Boolean);
+  }
+
+  // "Jonathan Ho" → "J. Ho"
+  function abbreviate(name) {
+    const parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length < 2) return name;
+    const last = parts.pop();
+    return parts.map(p => (p.length > 1 && !p.endsWith('.') ? p[0] + '.' : p)).join(' ') + ' ' + last;
+  }
+
+  function venueOf(e) {
+    const f = e.fields;
+    const arxiv = arxivIdOf(e);
+    const venue = f.booktitle || f.journal || f.journaltitle || f.school || f.institution ||
+      (/^arxiv$/i.test(f.publisher || '') ? '' : f.publisher);
+    if (venue) return venue;
+    return arxiv ? `arXiv:${arxiv}` : (f.howpublished || '');
+  }
+
+  function arxivIdOf(e) {
+    const f = e.fields;
+    if (f.eprint && /^\d{4}\.\d{4,5}/.test(f.eprint)) return f.eprint;
+    const doi = f.doi || '';
+    const m = /10\.48550\/arxiv\.(.+)$/i.exec(doi);
+    if (m) return m[1];
+    const url = /arxiv\.org\/(?:abs|pdf)\/([^\s/]+)/i.exec(f.url || '');
+    return url ? url[1].replace(/v\d+$/, '') : '';
+  }
+
+  // A stable, readable citation key: ho2020denoising
+  function key(e) {
+    if (e.key && !/^https?:/i.test(e.key) && !/^10\./.test(e.key)) return e.key;
+    const first = authorList(e.fields.author)[0] || '';
+    const last = (first.split(/\s+/).pop() || 'ref').toLowerCase().replace(/[^a-z]/g, '');
+    const year = (e.fields.year || (e.fields.date || '').slice(0, 4) || '').replace(/\D/g, '');
+    const word = (e.fields.title || '').split(/\s+/)
+      .map(w => w.toLowerCase().replace(/[^a-z]/g, ''))
+      .find(w => w.length > 3 && !['the', 'and', 'for', 'with', 'from', 'into', 'this', 'that', 'towards'].includes(w)) || '';
+    return `${last}${year}${word}` || 'ref';
+  }
+
+  // → "\bibitem{key} J. Ho, A. Jain. Title. In \emph{NeurIPS}, 2020."
+  function format(e) {
+    const f = e.fields;
+    const authors = authorList(f.author).map(abbreviate);
+    const people = authors.length > 6
+      ? authors.slice(0, 3).join(', ') + ' et al.'
+      : authors.join(', ');
+    const title = (f.title || 'Untitled').replace(/\.$/, '');
+    const venue = venueOf(e);
+    const year = (f.year || (f.date || '').slice(0, 4) || '').replace(/\D/g, '');
+    // Join with ". " without doubling a period ("et al." already ends with one).
+    const bits = [people, title].filter(Boolean).map(x => x.replace(/\.$/, ''));
+    let tail = '';
+    // "In" for proceedings only: a journal is named as it is, a publisher plainly.
+    if (venue) tail = /^arXiv:/i.test(venue) ? venue : f.booktitle ? `In \\emph{${venue}}` :
+      (f.journal || f.journaltitle) && venue === (f.journal || f.journaltitle) ? `\\emph{${venue}}` : venue;
+    if (tail && year) tail += `, ${year}`;
+    else if (year) tail = year;
+    return `\\bibitem{${key(e)}} ${bits.join('. ')}${tail ? '. ' + tail : ''}.`;
+  }
+
+  // ── Lookups ──
+  const ARXIV = /(?:arxiv\.org\/(?:abs|pdf)\/|arxiv[:\s]+)?(\d{4}\.\d{4,5})(v\d+)?/i;
+  const DOI = /(10\.\d{4,9}\/[^\s"'<>]+)/;
+
+  function isLookup(text) {
+    const t = text.trim();
+    if (t.includes('@')) return false; // looks like BibTeX already
+    return ARXIV.test(t) || DOI.test(t);
+  }
+
+  async function lookup(text) {
+    const t = text.trim();
+    let doi = (DOI.exec(t) || [])[1];
+    if (!doi) {
+      const a = ARXIV.exec(t);
+      if (!a) throw new Error('Not a DOI or arXiv id');
+      doi = `10.48550/arXiv.${a[1]}`;
+    }
+    doi = doi.replace(/[.,;]+$/, '');
+    const resp = await fetch(`https://doi.org/${doi}`, { headers: { Accept: 'application/x-bibtex' } });
+    if (!resp.ok) throw new Error(resp.status === 404 ? `Nothing found for ${doi}` : `Lookup failed (${resp.status})`);
+    const bibtex = await resp.text();
+    const entries = parse(bibtex);
+    if (!entries.length) throw new Error('Could not read the returned BibTeX');
+    return entries;
+  }
+
+  hx.Bib = { parse, format, key, lookup, isLookup, authorList };
+})();
+
+// ── src/html.js ──
+// The core of HaTeX: LaTeX in, an HTML string out. It reads no files and
+// touches no page; everything it needs is handed in. Finding files (paper.js),
+// unzipping (archive.js) and page behaviour (runtime.js) are built on this.
+// dist/hatex.core.js has this and nothing above it.
+//
+// hx.toHTML(source, options) → string
+// hx.assemble(source, file, options, find, onProblem) → { source, lines, file, o }
+//   find: { get(name) → text, null (there is none) or undefined (not loaded
+//   yet), names: list or null, why(name) → what is wrong with it }
+(function () {
+  'use strict';
+
+  // \input of these is for pdfTeX; no paper ships the file.
+  const TEX_OWN = /^glyphtounicode(?:\.tex)?$/;
+  const FIGURE_TYPES = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'webp', 'gif', 'eps', 'ps'];
+
+  // ── \input ──
+  const FILE_COMMANDS = new RegExp([
+    /\\(input|include|subfile|subfileinclude)(?![a-zA-Z])\s*(?:\{([^{}]*)\}|([^\s{}\\]+))/,
+    /\\(import|subimport|includefrom|subincludefrom|inputfrom|subinputfrom)\*?\s*\{([^{}]*)\}\s*\{([^{}]*)\}/,
+    /\\(lstinputlisting|verbatiminput|inputminted)\s*(\[[^\]]*\])?\s*(?:\{([^{}]*)\})\s*(?:\{([^{}]*)\})?/,
+    /\\(usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/,
+  ].map(r => r.source).join('|'), 'g');
+  // Style files that lay out the page: HaTeX has its own way of doing that.
+  const LAYOUT_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|coling|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|interspeech|spconf|icassp|miccai|llncs|splncs|acmart|ieee|conference|natbib|fancyhdr|algorithm|algpseudo|times|subfig|subcaption|booktabs|multirow|hyperref|cleveref|caption|titlesec|geometry|microtype|xcolor|enumitem|tcolorbox|graphicx|ams|math(?:tools|rsfs)|bbm|bm|arxiv|preprint)/i;
+  const slash = (p) => p.replace(/\\/g, '/').split('/').reduce((out, part) => {
+    if (part === '..' && out.length && out[out.length - 1] !== '..') out.pop();
+    else if (part !== '.' && (part || !out.length)) out.push(part);
+    return out;
+  }, []).join('/');
+  const folderOf = (p) => (p || '').replace(/[^/]*$/, '');
+
+  // The definitions in a paper's own style file.
+  function definitionsOf(sty) {
+    const src = sty.replace(/\r\n?/g, '\n').replace(/\\make@?at(?:letter|other)/g, '');
+    const m = hx.mask(src);
+    const out = [];
+    const group = (i) => {
+      while (/\s/.test(m[i] || '')) i++;
+      if (m[i] !== '{') return -1;
+      for (let depth = 0; i < m.length; i++) {
+        if (m[i] === '\\') i++;
+        else if (m[i] === '{') depth++;
+        else if (m[i] === '}' && --depth === 0) return i + 1;
+      }
+      return -1;
+    };
+    const re = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|def|newtheorem|definecolor|colorlet|DeclarePairedDelimiter)\*?(?![a-zA-Z@])/g;
+    for (let x; (x = re.exec(m));) {
+      let i = re.lastIndex;
+      const groups = { definecolor: 3, DeclarePairedDelimiter: 2 }[x[1]] || (x[1] === 'def' ? 1 : 2);
+      let n = 0;
+      const name = /^\s*\\[a-zA-Z@]+/.exec(m.slice(i));
+      if (name) { i += name[0].length; if (x[1] !== 'def') n++; }
+      if (x[1] === 'def') i += /^[^{]*/.exec(m.slice(i))[0].length;
+      while (n < groups && i > 0) {
+        const opt = /^\s*\[[^\]]*\]/.exec(m.slice(i));
+        if (opt) { i += opt[0].length; continue; }
+        i = group(i); n++;
+      }
+      if (i < 0) continue;
+      const text = src.slice(x.index, i);
+      re.lastIndex = i;
+      if (!/\\[a-zA-Z]*@/.test(text)) out.push(text.replace(/%[^\n]*\n\s*/g, '').replace(/\n+/g, ' '));
+    }
+    return out.join(' ');
+  }
+
+  // The source with its \input files in place, as pieces that remember where
+  // they came from: [{ text, file, line }]. `get(path, from)` gives a file's
+  // text, null if there is none, or undefined if it isn't loaded yet.
+  function join(source, file, open, get, onCycle) {
+    let src = source.replace(/\r\n?/g, '\n');
+    if (open.length) {
+      const doc = /\\begin\s*\{document\}([\s\S]*?)\\end\s*\{document\}/.exec(hx.mask(src));
+      if (doc) { // a \subfile: only its body, on its own lines
+        const from = doc.index + doc[0].indexOf('}') + 1;
+        src = src.slice(0, from).replace(/[^\n]/g, '') + src.slice(from, doc.index + doc[0].length - doc[0].length + doc[0].lastIndexOf('\\end'));
+      }
+      const end = /\\endinput(?![a-zA-Z])/.exec(hx.mask(src));
+      if (end) src = src.slice(0, end.index);
+      src = src.replace(/\s+$/, '');
+      // Its last comment must not swallow what follows the \input.
+      if (/%.*$/.test(src)) src += '\n';
+    }
+    const lineAt = (i) => src.slice(0, i).split('\n').length;
+    const piece = (from, to) => ({ text: src.slice(from, to), file, line: lineAt(from) });
+    const out = [];
+    let at = 0;
+    const replace = (m, pieces) => {
+      out.push(piece(at, m.index), ...pieces);
+      at = m.index + m[0].length;
+    };
+    for (const m of hx.mask(src).matchAll(FILE_COMMANDS)) {
+      const line = lineAt(m.index);
+      if (m[1] || m[4]) {
+        const name = (m[1] ? m[2] || m[3] || '' : `${m[5]}/${m[6]}`).trim().replace(/^"(.*)"$/, '$1');
+        if (!name || /[#\\@]/.test(name)) continue; // inside a macro definition
+        if (TEX_OWN.test(name)) { replace(m, []); continue; }
+        const path = slash(/\.[a-z]{2,5}$/i.test(name) ? name : name + '.tex');
+        if (open.includes(path) || (open.length && path === open[0])) { onCycle(path); replace(m, []); continue; }
+        const text = get(path, file);
+        replace(m, text == null ? [] : join(text, path, [...(open.length ? open : [file]), path], get, onCycle));
+      } else if (m[7]) {
+        const minted = m[7] === 'inputminted';
+        const path = (minted ? m[10] : m[9] || '').trim();
+        if (!path || /[#\\]/.test(path)) continue;
+        const text = get(slash(path), file);
+        if (text == null) { replace(m, []); continue; }
+        const [open_, close] = minted ? [`\\begin{minted}{${m[9]}}`, '\\end{minted}']
+          : m[7] === 'verbatiminput' ? ['\\begin{verbatim}', '\\end{verbatim}']
+            : [`\\begin{lstlisting}${src.slice(m.index, m.index + m[0].length).match(/\[[^\]]*\]/) || ''}`, '\\end{lstlisting}'];
+        replace(m, [{ text: `${open_}\n${text.replace(/\s+$/, '')}\n${close}`, file, line, still: true }]);
+      } else {
+        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && !LAYOUT_STYLE.test(n));
+        const defs = own.map(n => get(n + '.sty', file, true)).filter(Boolean).map(definitionsOf).filter(Boolean);
+        if (defs.length) {
+          out.push(piece(at, m.index), { text: defs.join(' '), file, line, still: true });
+          at = m.index;
+        }
+      }
+    }
+    out.push(piece(at, src.length));
+    return out;
+  }
+
+  // The file and line of each line of the joined source. An \input at the
+  // start of a line gives that line to its file, `within` the one it is in.
+  function lineMap(pieces) {
+    const lines = [];
+    let fresh = true, blank = true;
+    for (const { text, file, line, still } of pieces) {
+      if (!text) continue;
+      text.split('\n').forEach((part, i) => {
+        if (i || fresh) lines.push({ file, line: still ? line : line + i });
+        else if (blank && file !== lines[lines.length - 1].file) lines.push({ file, line, within: lines.pop() });
+        blank = (i || fresh || blank) && !part.trim();
+      });
+      fresh = false;
+    }
+    return lines;
+  }
+
+  // The lines of the main file that each joined line belongs to: text from
+  // an \input file counts as the line of the \input.
+  // For any other file (`linesOf`) only its own lines count.
+  function mainLines(lines, file, main) {
+    if (file !== main) return lines.map(l => (l.file === file ? l.line : 0));
+    let last = 1;
+    return lines.map(l => {
+      while (l && l.file !== file) l = l.within;
+      return l ? (last = l.line) : last;
+    });
+  }
+
+  function braced(src, m, i) {
+    while (/\s/.test(m[i] || '')) i++;
+    if (m[i] === '[') { i = m.indexOf(']', i) + 1; while (/\s/.test(m[i] || '')) i++; }
+    if (m[i] !== '{') return '';
+    for (let k = i, depth = 0; k < m.length; k++) {
+      if (m[k] === '\\') k++;
+      else if (m[k] === '{') depth++;
+      else if (m[k] === '}' && --depth === 0) return src.slice(i + 1, k);
+    }
+    return '';
+  }
+  function argOf(src, names) {
+    const m = hx.mask(src);
+    const x = new RegExp(`\\\\(?:${names})(?![a-zA-Z])`).exec(m);
+    return x ? braced(src, m, x.index + x[0].length) : '';
+  }
+  // ── The document and the files it names, as one source ──
+  function assemble(source, file, options, find, onProblem) {
+    const o = Object.assign({}, options);
+    const said = new Set();
+    const problem = (what, message) => { if (!said.has(what)) { said.add(what); onProblem(what, new Error(message)); } };
+    const get = (path, from, quiet) => {
+      const near = folderOf(from);
+      for (const p of near && !path.startsWith(near) ? [path, slash(near + path)] : [path]) {
+        const text = find.get(p);
+        if (text !== null) return text;
+      }
+      if (!quiet) problem(path, `${find.why(path)}; it is left out`);
+      return null;
+    };
+    const pieces = join(source, file, [], get, path => problem(path, 'it includes itself, so it is left out here'));
+    const joined = pieces.map(p => p.text).join('');
+    bibliography(joined, file, o, find, get, problem);
+    return { source: joined, lines: lineMap(pieces), file, o };
+  }
+
+  // `bib` and `bbl` may be file names. Without them, the .bib files that
+  // the source names are read, or else the paper's .bbl, as arXiv ships it.
+  function bibliography(source, file, o, find, get, problem) {
+    for (const kind of ['bib', 'bbl']) {
+      const given = o[kind];
+      if (typeof given === 'string' && new RegExp(`^[^\\n@{}\\\\]+\\.${kind}$`).test(given.trim())) o[kind] = get(given.trim()) || '';
+    }
+    if (o.bib || o.bbl) return;
+    const m = hx.mask(source);
+    const wanted = [];
+    for (const x of m.matchAll(/\\(?:bibliography|addbibresource)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g)) {
+      for (const name of x[1].split(',').map(s => s.trim()).filter(Boolean)) wanted.push(/\.bib$/i.test(name) ? name : name + '.bib');
+    }
+    if (!wanted.length) return;
+    const usable = (t) => t && t.includes('\\begin{thebibliography}');
+    const own = file && file.replace(/\.tex$/i, '') + '.bbl';
+    // In an archive looking is free, and the .bbl has the paper's own style.
+    if (find.names) {
+      const bbls = [own, ...wanted.map(w => w.replace(/bib$/i, 'bbl')), ...find.names.filter(n => /\.bbl$/i.test(n))];
+      const bbl = bbls.map(n => n && find.get(n)).find(usable);
+      // An older .bbl can lack a paper that was added to the .bib since.
+      const bib = wanted.map(path => get(path, file, true)).filter(Boolean).join('\n');
+      const has = (text, key) => text.includes(`{${key}`);
+      const late = bbl && [...m.matchAll(/\\[a-zA-Z]*cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/g)]
+        .some(x => x[1].split(',').map(k => k.trim()).some(k => k && !has(bbl, k) && has(bib, k)));
+      if (late) { o.bib = bib; return; }
+      if (bbl) { o.bbl = bbl; return; }
+    }
+    const texts = wanted.map(path => get(path, file, true));
+    if (texts.some(Boolean)) o.bib = texts.filter(Boolean).join('\n');
+    else if (texts.every(t => t === null) && own) {
+      const bbl = get(own, null, true);
+      if (bbl === undefined) return;
+      if (usable(bbl)) { o.bbl = bbl; return; }
+    }
+    wanted.forEach((path, i) => { if (texts[i] === null) problem(path, `the bibliography is missing (${find.why(path)})`); });
+  }
+
+  // The paper among several .tex files. text: Map of name → text.
+  function mainOf(text, said) {
+    if (said && text.has(said)) return said;
+    if (text.has('main.tex')) return 'main.tex';
+    const depth = (n) => n.split('/').length;
+    const body = (n) => hx.mask(text.get(n));
+    const all = [...text.keys()].filter(n => /\.(?:tex|ltx)$/i.test(n) || !/\./.test(n))
+      .sort((a, b) => depth(a) - depth(b) || text.get(b).length - text.get(a).length);
+    const whole = all.filter(n => /\\document(?:class|style)\b/.test(body(n)) && /\\begin\s*\{document\}/.test(body(n)));
+    // Several documents: not the supplement, the rebuttal or a template's sample.
+    return whole.find(n => !/supp|rebuttal|response|template|sample|cover|poster|checklist/i.test(n)) || whole[0] ||
+      all.find(n => /\.tex$/i.test(n)) || null;
+  }
+
+  // ── Figures ──
+  // LaTeX looks for a figure in the folders of \graphicspath and adds the
+  // extension itself: the names a path may stand for, best first.
+  function figureNames(source) {
+    const list = argOf(source, 'graphicspath').match(/\{([^{}]*)\}/g) || [];
+    const folders = ['', ...new Set(list.map(g => slash(g.slice(1, -1).trim()).replace(/\/?$/, '/')))];
+    return (path) => {
+      const plain = path.replace(/[{}"]/g, '').trim();
+      const exts = new RegExp(`\\.(?:${FIGURE_TYPES.join('|')})$`, 'i').test(plain) ? [''] : FIGURE_TYPES.map(e => '.' + e);
+      return folders.flatMap(f => exts.map(e => slash(f + plain + e)));
+    };
+  }
+
+  // ── To HTML ──
+  // One source, nothing left to look up.
+  function convert(source, options) {
+    const X = hx.extend;
+    const before = hx.current;
+    hx.current = options || {};
+    try {
+      const expanded = hx.expand(source, options);
+      try {
+        const { source: prepared, info } = X.prepare(expanded, options);
+        return X.finish(hx.parseLatex(prepared), info, inline);
+      } catch (error) {
+        // The document's own layout failed: the text without it.
+        hx.report(options, 'the document layout', error);
+        return hx.parseLatex(expanded);
+      }
+    } finally { hx.current = before; }
+  }
+
+  // A fragment (a title, an author line) rendered without its paragraph.
+  function inline(tex) {
+    return hx.parseLatex(tex).trim()
+      .replace(/<span class="latex-line"[^>]*><\/span>/g, '')
+      .replace(/^<p\b[^>]*>([\s\S]*)<\/p>$/, '$1').trim();
+  }
+
+  // An assembled document → HTML. o.sizes: { figure: [width, height] };
+  // o.figure(name) → the URL to use for it.
+  const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  function finish({ source, lines, file, o }, has) {
+    const to = mainLines(lines, o.linesOf || file, file);
+    const names = figureNames(source);
+    const sizes = Object.fromEntries(Object.entries(o.sizes || {}).map(([n, size]) => [n.toLowerCase(), size]));
+    return convert(source, o)
+      .replace(/(<img class="latex-img" src=")([^"]*)"/g, (tag, start, src) => {
+        const all = names(unesc(src));
+        const size = sizes[(all.find(n => sizes[n.toLowerCase()]) || '').toLowerCase()];
+        const name = o.figure && ((has && all.map(has).find(Boolean)) || unesc(src));
+        const url = name && o.figure(name);
+        return `${url ? `${start}${esc(url)}"` : tag}${size ? ` width="${size[0]}" height="${size[1]}"` : ''}`;
+      })
+      .replace(/ data-line="(\d+)"/g, (m, n) => (to[n - 1] === 0 ? '' : ` data-line="${to[n - 1] || n}"`));
+  }
+
+  // source: LaTeX, or with `files` the name of one of them, or null for the
+  // main one. options:
+  //   files      { name: text } (or a Map): \input files, .bib, .bbl, .sty, and
+  //              tikz/<hash>.svg. Bytes are read as UTF-8 text when needed.
+  //   main       the file to start from, when source is null
+  //   bib, bbl   the bibliography's text, without files
+  //   figure     (name) → URL for a figure; without it the path stays as written
+  //   sizes      { figure: [width, height] }
+  //   titleBlock false leaves out \maketitle's block
+  //   idPrefix   for the same document twice on one page
+  //   linesOf    the file that data-line counts in (the main one)
+  //   onError    (what, error): something was left out
+  function toHTML(source, options) {
+    const o = options || {};
+    if (!o.files) return convert(source == null ? '' : source, o);
+    const files = o.files instanceof Map ? o.files : new Map(Object.entries(o.files));
+    const text = (name) => {
+      const t = files.get(name);
+      return t === undefined ? null : typeof t === 'string' ? t : new TextDecoder().decode(t);
+    };
+    let low = null;
+    const has = (name) => {
+      if (files.has(name)) return name;
+      low = low || new Map([...files.keys()].map(n => [n.toLowerCase(), n]));
+      return low.get(name.toLowerCase()) || null;
+    };
+    const get = (name) => { const n = has(name); return n === null ? null : text(n); };
+    let file = null;
+    if (source == null) {
+      file = o.main && has(o.main);
+      if (!file) file = mainOf(new Map([...files.keys()].filter(n => /\.(?:tex|ltx)$|(?:^|\/)[^.\/]+$/i.test(n)).map(n => [n, text(n)])));
+      if (!file) throw hx.fail('no-source', 'HaTeX: there is no .tex file in it');
+    } else if (/^[^\n\\{}$%]+\.tex$/i.test(source.trim()) && has(source.trim())) file = has(source.trim());
+    const problems = [];
+    const got = assemble(file ? text(file) : source, file, o, { get, names: [...files.keys()], why: () => 'not in the paper' }, (...p) => problems.push(p));
+    problems.forEach(([what, error]) => hx.report(o, what, error));
+    return finish(got, has).replace(/(<div class="latex-tikz" data-tikz-hash="([^"]+)"[^>]*>)<script[\s\S]*?<\/script>/g, (m, open, hash) => {
+      const svg = get(`tikz/${hash}.svg`);
+      return svg && svg.trim().startsWith('<svg') ? open + svg.trim() : m;
+    });
+  }
+
+  Object.assign(hx, { toHTML, assemble, finish, inline, mainOf, figureNames, argOf, slash });
+})();
+
 // ── src/lint.js ──
 // Errors and warnings for a post's source, shown in the editor's Problems list.
 //
@@ -3405,168 +3924,6 @@ const hx = {};
     }
     return out;
   };
-})();
-
-// ── src/bib.js ──
-// References: parse BibTeX, fetch it for a DOI or arXiv id, and turn entries
-// into the \bibitem lines the site's renderer shows.
-//
-// Browsers can reach doi.org's content negotiation (which also covers arXiv
-// through its 10.48550 DOIs) but not arXiv's own API, so every lookup goes
-// through https://doi.org/<doi> asking for application/x-bibtex.
-//
-// hx.Bib = { parse, format, key, lookup, isLookup }
-(function () {
-  'use strict';
-
-  // ── BibTeX ──
-  function parse(text) {
-    const entries = [];
-    const re = /@(\w+)\s*\{\s*([^,\s]*)\s*,/g;
-    for (let m; (m = re.exec(text));) {
-      const fields = {};
-      let i = m.index + m[0].length, depth = 1, key = '', value = '', inKey = true, quote = false;
-      for (; i < text.length; i++) {
-        const c = text[i];
-        if (inKey) {
-          if (c === '=') { inKey = false; value = ''; continue; }
-          if (c === '}' && !key.trim()) { depth--; break; }
-          if (c === ',') { key = ''; continue; }
-          key += c;
-          continue;
-        }
-        if (c === '{') { depth++; if (depth === 2) continue; }
-        else if (c === '}') { depth--; if (depth === 1) continue; if (depth === 0) break; }
-        else if (c === '"' && depth === 1) { quote = !quote; continue; }
-        else if (c === ',' && depth === 1 && !quote) {
-          fields[key.trim().toLowerCase()] = clean(value);
-          key = ''; value = ''; inKey = true;
-          continue;
-        }
-        value += c;
-      }
-      if (!inKey && key.trim()) fields[key.trim().toLowerCase()] = clean(value);
-      entries.push({ type: m[1].toLowerCase(), key: m[2], fields });
-      re.lastIndex = i;
-    }
-    return entries;
-  }
-
-  // Accents and ligatures as Unicode, before the braces that hold them go.
-  const MARKS = { "'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', '=': '\u0304', '.': '\u0307', u: '\u0306', v: '\u030c', H: '\u030b', c: '\u0327', r: '\u030a', k: '\u0328', d: '\u0323' };
-  const LETTERS = { ss: 'ß', o: 'ø', O: 'Ø', l: 'ł', L: 'Ł', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', aa: 'å', AA: 'Å', i: 'i', j: 'j' };
-  const unTex = (t) => t
-    .replace(/\\([`'^"~=.])\s*(?:\{\s*\\?([a-zA-Z])\s*\}|\\?([a-zA-Z]))/g, (m, a, x, y) => ((x || y) + MARKS[a]).normalize('NFC'))
-    .replace(/\\([uvHcrkd])\s*(?:\{\s*\\?([a-zA-Z])\s*\}|\s([a-zA-Z]))/g, (m, a, x, y) => ((x || y) + MARKS[a]).normalize('NFC'))
-    .replace(/\\(ss|o|O|l|L|ae|AE|oe|OE|aa|AA|i|j)(?![a-zA-Z])\s?/g, (m, n) => LETTERS[n])
-    .replace(/\\(?:url|emph|textit|textbf|texttt|textsc|textrm|text|mathrm|natexlab|href\s*\{[^{}]*\})\s*\{([^{}]*)\}/g, '$1');
-
-  function clean(v) {
-    // Formulas keep their braces.
-    return String(v).split(/(\$[^$]*\$)/).map((t, i) => (i % 2 ? t : unTex(t).replace(/[{}]/g, ''))).join('').replace(/\s+/g, ' ').trim().replace(/,$/, '');
-  }
-
-  // "Ho, Jonathan and Jain, Ajay" → ["Jonathan Ho", "Ajay Jain"]
-  function authorList(raw) {
-    if (!raw) return [];
-    return raw.split(/\s+and\s+/i).map(a => {
-      a = a.trim();
-      if (a.includes(',')) {
-        const [last, first] = a.split(',', 2);
-        return `${first.trim()} ${last.trim()}`.trim();
-      }
-      return a;
-    }).filter(Boolean);
-  }
-
-  // "Jonathan Ho" → "J. Ho"
-  function abbreviate(name) {
-    const parts = name.split(/\s+/).filter(Boolean);
-    if (parts.length < 2) return name;
-    const last = parts.pop();
-    return parts.map(p => (p.length > 1 && !p.endsWith('.') ? p[0] + '.' : p)).join(' ') + ' ' + last;
-  }
-
-  function venueOf(e) {
-    const f = e.fields;
-    const arxiv = arxivIdOf(e);
-    const venue = f.booktitle || f.journal || f.journaltitle || f.school || f.institution ||
-      (/^arxiv$/i.test(f.publisher || '') ? '' : f.publisher);
-    if (venue) return venue;
-    return arxiv ? `arXiv:${arxiv}` : (f.howpublished || '');
-  }
-
-  function arxivIdOf(e) {
-    const f = e.fields;
-    if (f.eprint && /^\d{4}\.\d{4,5}/.test(f.eprint)) return f.eprint;
-    const doi = f.doi || '';
-    const m = /10\.48550\/arxiv\.(.+)$/i.exec(doi);
-    if (m) return m[1];
-    const url = /arxiv\.org\/(?:abs|pdf)\/([^\s/]+)/i.exec(f.url || '');
-    return url ? url[1].replace(/v\d+$/, '') : '';
-  }
-
-  // A stable, readable citation key: ho2020denoising
-  function key(e) {
-    if (e.key && !/^https?:/i.test(e.key) && !/^10\./.test(e.key)) return e.key;
-    const first = authorList(e.fields.author)[0] || '';
-    const last = (first.split(/\s+/).pop() || 'ref').toLowerCase().replace(/[^a-z]/g, '');
-    const year = (e.fields.year || (e.fields.date || '').slice(0, 4) || '').replace(/\D/g, '');
-    const word = (e.fields.title || '').split(/\s+/)
-      .map(w => w.toLowerCase().replace(/[^a-z]/g, ''))
-      .find(w => w.length > 3 && !['the', 'and', 'for', 'with', 'from', 'into', 'this', 'that', 'towards'].includes(w)) || '';
-    return `${last}${year}${word}` || 'ref';
-  }
-
-  // → "\bibitem{key} J. Ho, A. Jain. Title. In \emph{NeurIPS}, 2020."
-  function format(e) {
-    const f = e.fields;
-    const authors = authorList(f.author).map(abbreviate);
-    const people = authors.length > 6
-      ? authors.slice(0, 3).join(', ') + ' et al.'
-      : authors.join(', ');
-    const title = (f.title || 'Untitled').replace(/\.$/, '');
-    const venue = venueOf(e);
-    const year = (f.year || (f.date || '').slice(0, 4) || '').replace(/\D/g, '');
-    // Join with ". " without doubling a period ("et al." already ends with one).
-    const bits = [people, title].filter(Boolean).map(x => x.replace(/\.$/, ''));
-    let tail = '';
-    // "In" for proceedings only: a journal is named as it is, a publisher plainly.
-    if (venue) tail = /^arXiv:/i.test(venue) ? venue : f.booktitle ? `In \\emph{${venue}}` :
-      (f.journal || f.journaltitle) && venue === (f.journal || f.journaltitle) ? `\\emph{${venue}}` : venue;
-    if (tail && year) tail += `, ${year}`;
-    else if (year) tail = year;
-    return `\\bibitem{${key(e)}} ${bits.join('. ')}${tail ? '. ' + tail : ''}.`;
-  }
-
-  // ── Lookups ──
-  const ARXIV = /(?:arxiv\.org\/(?:abs|pdf)\/|arxiv[:\s]+)?(\d{4}\.\d{4,5})(v\d+)?/i;
-  const DOI = /(10\.\d{4,9}\/[^\s"'<>]+)/;
-
-  function isLookup(text) {
-    const t = text.trim();
-    if (t.includes('@')) return false; // looks like BibTeX already
-    return ARXIV.test(t) || DOI.test(t);
-  }
-
-  async function lookup(text) {
-    const t = text.trim();
-    let doi = (DOI.exec(t) || [])[1];
-    if (!doi) {
-      const a = ARXIV.exec(t);
-      if (!a) throw new Error('Not a DOI or arXiv id');
-      doi = `10.48550/arXiv.${a[1]}`;
-    }
-    doi = doi.replace(/[.,;]+$/, '');
-    const resp = await fetch(`https://doi.org/${doi}`, { headers: { Accept: 'application/x-bibtex' } });
-    if (!resp.ok) throw new Error(resp.status === 404 ? `Nothing found for ${doi}` : `Lookup failed (${resp.status})`);
-    const bibtex = await resp.text();
-    const entries = parse(bibtex);
-    if (!entries.length) throw new Error('Could not read the returned BibTeX');
-    return entries;
-  }
-
-  hx.Bib = { parse, format, key, lookup, isLookup, authorList };
 })();
 
 // ── src/embed.js ──
@@ -4162,19 +4519,6 @@ ${body}
     const first = /^[^/]+\//.exec(names[0] || '');
     return first && names.every(n => n.startsWith(first[0])) ? first[0] : '';
   }
-  function mainOf(text, said) {
-    if (said && text.has(said)) return said;
-    if (text.has('main.tex')) return 'main.tex';
-    const depth = (n) => n.split('/').length;
-    const body = (n) => hx.mask(text.get(n));
-    const all = [...text.keys()].filter(n => /\.(?:tex|ltx)$/i.test(n) || !/\./.test(n))
-      .sort((a, b) => depth(a) - depth(b) || text.get(b).length - text.get(a).length);
-    const whole = all.filter(n => /\\document(?:class|style)\b/.test(body(n)) && /\\begin\s*\{document\}/.test(body(n)));
-    // Several documents: not the supplement, the rebuttal or a template's sample.
-    return whole.find(n => !/supp|rebuttal|response|template|sample|cover|poster|checklist/i.test(n)) || whole[0] ||
-      all.find(n => /\.tex$/i.test(n)) || null;
-  }
-
   async function open(source, options) {
     try { return await openAny(source, options); }
     catch (error) {
@@ -4197,7 +4541,7 @@ ${body}
     const text = new Map([...got.text].map(([n, t]) => [n.slice(folder.length), t]));
     let item = {};
     try { item = JSON.parse(text.get('item.json') || '{}') || {}; } catch (_) {}
-    const main = mainOf(text, item.main);
+    const main = hx.mainOf(text, item.main);
     if (!main) throw hx.fail('no-source', 'there is no .tex file in it');
     return {
       text, item, main,
@@ -4263,7 +4607,7 @@ ${body}
       }
     }
     const byName = (a, b) => (a[0] < b[0] ? -1 : 1);
-    const main = mainOf(new Map(texts.map(([n, b]) => [n, decode(b)])), options && options.main);
+    const main = hx.mainOf(new Map(texts.map(([n, b]) => [n, decode(b)])), options && options.main);
     if (!main) throw hx.fail('no-source', 'an item needs a .tex file');
     texts.sort((a, b) => (b[0] === main) - (a[0] === main) || byName(a, b));
     assets.sort(byName);
@@ -4327,12 +4671,11 @@ ${body}
 
   const inBrowser = typeof document !== 'undefined';
   const KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/';
-  // \input of these is for pdfTeX; no paper ships the file.
-  const TEX_OWN = /^glyphtounicode(?:\.tex)?$/;
 
   const isTexName = (s) => /^[^\n\\{}$%]+\.tex$/i.test(s.trim());
   const isUrlOrRoot = (p) => /^(?:[a-z][a-z0-9+.-]+:|[/#])/i.test(p);
 
+  const { slash, argOf } = hx;
   const warn = (options, what, error) => hx.report(options, what, error);
 
   // ── KaTeX and the stylesheets, when the page hasn't loaded them ──
@@ -4374,162 +4717,7 @@ ${body}
     return null;
   }
 
-  // ── \input ──
-  const FILE_COMMANDS = new RegExp([
-    /\\(input|include|subfile|subfileinclude)(?![a-zA-Z])\s*(?:\{([^{}]*)\}|([^\s{}\\]+))/,
-    /\\(import|subimport|includefrom|subincludefrom|inputfrom|subinputfrom)\*?\s*\{([^{}]*)\}\s*\{([^{}]*)\}/,
-    /\\(lstinputlisting|verbatiminput|inputminted)\s*(\[[^\]]*\])?\s*(?:\{([^{}]*)\})\s*(?:\{([^{}]*)\})?/,
-    /\\(usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/,
-  ].map(r => r.source).join('|'), 'g');
-  // Style files that lay out the page: HaTeX has its own way of doing that.
-  const LAYOUT_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|coling|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|interspeech|spconf|icassp|miccai|llncs|splncs|acmart|ieee|conference|natbib|fancyhdr|algorithm|algpseudo|times|subfig|subcaption|booktabs|multirow|hyperref|cleveref|caption|titlesec|geometry|microtype|xcolor|enumitem|tcolorbox|graphicx|ams|math(?:tools|rsfs)|bbm|bm|arxiv|preprint)/i;
-  const slash = (p) => p.replace(/\\/g, '/').split('/').reduce((out, part) => {
-    if (part === '..' && out.length && out[out.length - 1] !== '..') out.pop();
-    else if (part !== '.' && (part || !out.length)) out.push(part);
-    return out;
-  }, []).join('/');
-  const folderOf = (p) => (p || '').replace(/[^/]*$/, '');
-
-  // The definitions in a paper's own style file.
-  function definitionsOf(sty) {
-    const src = sty.replace(/\r\n?/g, '\n').replace(/\\make@?at(?:letter|other)/g, '');
-    const m = hx.mask(src);
-    const out = [];
-    const group = (i) => {
-      while (/\s/.test(m[i] || '')) i++;
-      if (m[i] !== '{') return -1;
-      for (let depth = 0; i < m.length; i++) {
-        if (m[i] === '\\') i++;
-        else if (m[i] === '{') depth++;
-        else if (m[i] === '}' && --depth === 0) return i + 1;
-      }
-      return -1;
-    };
-    const re = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|def|newtheorem|definecolor|colorlet|DeclarePairedDelimiter)\*?(?![a-zA-Z@])/g;
-    for (let x; (x = re.exec(m));) {
-      let i = re.lastIndex;
-      const groups = { definecolor: 3, DeclarePairedDelimiter: 2 }[x[1]] || (x[1] === 'def' ? 1 : 2);
-      let n = 0;
-      const name = /^\s*\\[a-zA-Z@]+/.exec(m.slice(i));
-      if (name) { i += name[0].length; if (x[1] !== 'def') n++; }
-      if (x[1] === 'def') i += /^[^{]*/.exec(m.slice(i))[0].length;
-      while (n < groups && i > 0) {
-        const opt = /^\s*\[[^\]]*\]/.exec(m.slice(i));
-        if (opt) { i += opt[0].length; continue; }
-        i = group(i); n++;
-      }
-      if (i < 0) continue;
-      const text = src.slice(x.index, i);
-      re.lastIndex = i;
-      if (!/\\[a-zA-Z]*@/.test(text)) out.push(text.replace(/%[^\n]*\n\s*/g, '').replace(/\n+/g, ' '));
-    }
-    return out.join(' ');
-  }
-
-  // The source with its \input files in place, as pieces that remember where
-  // they came from: [{ text, file, line }]. `get(path, from)` gives a file's
-  // text, null if there is none, or undefined if it isn't loaded yet.
-  function join(source, file, open, get, onCycle) {
-    let src = source.replace(/\r\n?/g, '\n');
-    if (open.length) {
-      const doc = /\\begin\s*\{document\}([\s\S]*?)\\end\s*\{document\}/.exec(hx.mask(src));
-      if (doc) { // a \subfile: only its body, on its own lines
-        const from = doc.index + doc[0].indexOf('}') + 1;
-        src = src.slice(0, from).replace(/[^\n]/g, '') + src.slice(from, doc.index + doc[0].length - doc[0].length + doc[0].lastIndexOf('\\end'));
-      }
-      const end = /\\endinput(?![a-zA-Z])/.exec(hx.mask(src));
-      if (end) src = src.slice(0, end.index);
-      src = src.replace(/\s+$/, '');
-      // Its last comment must not swallow what follows the \input.
-      if (/%.*$/.test(src)) src += '\n';
-    }
-    const lineAt = (i) => src.slice(0, i).split('\n').length;
-    const piece = (from, to) => ({ text: src.slice(from, to), file, line: lineAt(from) });
-    const out = [];
-    let at = 0;
-    const replace = (m, pieces) => {
-      out.push(piece(at, m.index), ...pieces);
-      at = m.index + m[0].length;
-    };
-    for (const m of hx.mask(src).matchAll(FILE_COMMANDS)) {
-      const line = lineAt(m.index);
-      if (m[1] || m[4]) {
-        const name = (m[1] ? m[2] || m[3] || '' : `${m[5]}/${m[6]}`).trim().replace(/^"(.*)"$/, '$1');
-        if (!name || /[#\\@]/.test(name)) continue; // inside a macro definition
-        if (TEX_OWN.test(name)) { replace(m, []); continue; }
-        const path = slash(/\.[a-z]{2,5}$/i.test(name) ? name : name + '.tex');
-        if (open.includes(path) || (open.length && path === open[0])) { onCycle(path); replace(m, []); continue; }
-        const text = get(path, file);
-        replace(m, text == null ? [] : join(text, path, [...(open.length ? open : [file]), path], get, onCycle));
-      } else if (m[7]) {
-        const minted = m[7] === 'inputminted';
-        const path = (minted ? m[10] : m[9] || '').trim();
-        if (!path || /[#\\]/.test(path)) continue;
-        const text = get(slash(path), file);
-        if (text == null) { replace(m, []); continue; }
-        const [open_, close] = minted ? [`\\begin{minted}{${m[9]}}`, '\\end{minted}']
-          : m[7] === 'verbatiminput' ? ['\\begin{verbatim}', '\\end{verbatim}']
-            : [`\\begin{lstlisting}${src.slice(m.index, m.index + m[0].length).match(/\[[^\]]*\]/) || ''}`, '\\end{lstlisting}'];
-        replace(m, [{ text: `${open_}\n${text.replace(/\s+$/, '')}\n${close}`, file, line, still: true }]);
-      } else {
-        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && !LAYOUT_STYLE.test(n));
-        const defs = own.map(n => get(n + '.sty', file, true)).filter(Boolean).map(definitionsOf).filter(Boolean);
-        if (defs.length) {
-          out.push(piece(at, m.index), { text: defs.join(' '), file, line, still: true });
-          at = m.index;
-        }
-      }
-    }
-    out.push(piece(at, src.length));
-    return out;
-  }
-
-  // The file and line of each line of the joined source. An \input at the
-  // start of a line gives that line to its file, `within` the one it is in.
-  function lineMap(pieces) {
-    const lines = [];
-    let fresh = true, blank = true;
-    for (const { text, file, line, still } of pieces) {
-      if (!text) continue;
-      text.split('\n').forEach((part, i) => {
-        if (i || fresh) lines.push({ file, line: still ? line : line + i });
-        else if (blank && file !== lines[lines.length - 1].file) lines.push({ file, line, within: lines.pop() });
-        blank = (i || fresh || blank) && !part.trim();
-      });
-      fresh = false;
-    }
-    return lines;
-  }
-
-  // The lines of the main file that each joined line belongs to: text from
-  // an \input file counts as the line of the \input.
-  // For any other file (`linesOf`) only its own lines count.
-  function mainLines(lines, file, main) {
-    if (file !== main) return lines.map(l => (l.file === file ? l.line : 0));
-    let last = 1;
-    return lines.map(l => {
-      while (l && l.file !== file) l = l.within;
-      return l ? (last = l.line) : last;
-    });
-  }
-
   // ── What a source says about itself ──
-  function braced(src, m, i) {
-    while (/\s/.test(m[i] || '')) i++;
-    if (m[i] === '[') { i = m.indexOf(']', i) + 1; while (/\s/.test(m[i] || '')) i++; }
-    if (m[i] !== '{') return '';
-    for (let k = i, depth = 0; k < m.length; k++) {
-      if (m[k] === '\\') k++;
-      else if (m[k] === '{') depth++;
-      else if (m[k] === '}' && --depth === 0) return src.slice(i + 1, k);
-    }
-    return '';
-  }
-  function argOf(src, names) {
-    const m = hx.mask(src);
-    const x = new RegExp(`\\\\(?:${names})(?![a-zA-Z])`).exec(m);
-    return x ? braced(src, m, x.index + x[0].length) : '';
-  }
   // LaTeX → the words, with formulas as $…$. `first`: only the first paragraph.
   function plainText(tex, first) {
     const own = window.katex;
@@ -4570,8 +4758,6 @@ ${body}
     return meta;
   }
 
-  const FIGURE_TYPES = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'webp', 'gif', 'eps', 'ps'];
-
   // A paper over some files. `store` is where they are:
   //   { load(path) → Promise<text>, bytes(path) → Promise, onPage(path), text?: Map, names?() }
   function makePaper(defaults, store, api) {
@@ -4588,64 +4774,18 @@ ${body}
       return text;
     }
 
-    // Joins a source with everything it names, from what is loaded so far.
-    // `wanted` collects the paths that aren't; an empty set means it is done.
+    // The document with the files it names, from what is loaded so far.
+    // `wanted` collects those that aren't; an empty set means it is done.
     function assemble(source, file, options, wanted, onProblem) {
-      const o = Object.assign({}, defaults, options);
-      const said = new Set();
-      const problem = (what, message) => { if (!said.has(what)) { said.add(what); onProblem(what, new Error(message)); } };
-      const get = (path, from, quiet) => {
-        const near = folderOf(from);
-        for (const p of near && !path.startsWith(near) ? [path, slash(near + path)] : [path]) {
-          const text = store.text ? store.lookup(p) : files.get(p);
-          if (text === undefined) { wanted.add(p); return undefined; }
-          if (text !== null) return text;
-        }
-        if (!quiet) problem(path, `${(errors.get(path) || { message: 'not in the paper' }).message}; it is left out`);
-        return null;
-      };
-      const pieces = join(source, file, [], get, path => problem(path, 'it includes itself, so it is left out here'));
-      const joined = pieces.map(p => p.text).join('');
-      bibliography(joined, file, o, get, problem);
-      return { source: joined, lines: lineMap(pieces), file, o };
-    }
-
-    // `bib` and `bbl` may be file names. Without them, the .bib files that
-    // the source names are read, or else the paper's .bbl, as arXiv ships it.
-    function bibliography(source, file, o, get, problem) {
-      for (const kind of ['bib', 'bbl']) {
-        const given = o[kind];
-        if (typeof given === 'string' && new RegExp(`^[^\\n@{}\\\\]+\\.${kind}$`).test(given.trim())) o[kind] = get(given.trim()) || '';
-      }
-      if (o.bib || o.bbl) return;
-      const m = hx.mask(source);
-      const wanted = [];
-      for (const x of m.matchAll(/\\(?:bibliography|addbibresource)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g)) {
-        for (const name of x[1].split(',').map(s => s.trim()).filter(Boolean)) wanted.push(/\.bib$/i.test(name) ? name : name + '.bib');
-      }
-      if (!wanted.length) return;
-      const usable = (t) => t && t.includes('\\begin{thebibliography}');
-      const own = file && file.replace(/\.tex$/i, '') + '.bbl';
-      // In an archive looking is free, and the .bbl has the paper's own style.
-      if (store.text) {
-        const bbls = [own, ...wanted.map(w => w.replace(/bib$/i, 'bbl')), ...[...store.text.keys()].filter(n => /\.bbl$/i.test(n))];
-        const bbl = bbls.map(n => n && store.lookup(n)).find(usable);
-        // An older .bbl can lack a paper that was added to the .bib since.
-        const bib = wanted.map(path => get(path, file, true)).filter(Boolean).join('\n');
-        const has = (text, key) => text.includes(`{${key}`);
-        const late = bbl && [...m.matchAll(/\\[a-zA-Z]*cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/g)]
-          .some(x => x[1].split(',').map(k => k.trim()).some(k => k && !has(bbl, k) && has(bib, k)));
-        if (late) { o.bib = bib; return; }
-        if (bbl) { o.bbl = bbl; return; }
-      }
-      const texts = wanted.map(path => get(path, file, true));
-      if (texts.some(Boolean)) o.bib = texts.filter(Boolean).join('\n');
-      else if (texts.every(t => t === null) && own) {
-        const bbl = get(own, null, true);
-        if (bbl === undefined) return;
-        if (usable(bbl)) { o.bbl = bbl; return; }
-      }
-      wanted.forEach((path, i) => { if (texts[i] === null) problem(path, `the bibliography is missing (${(errors.get(path) || { message: 'not in the paper' }).message})`); });
+      return hx.assemble(source, file, Object.assign({}, defaults, options), {
+        get: (path) => {
+          const text = store.text ? store.lookup(path) : files.get(path);
+          if (text === undefined) wanted.add(path);
+          return text;
+        },
+        names: store.text ? [...store.text.keys()] : null,
+        why: (path) => (errors.get(path) || { message: 'not in the paper' }).message,
+      }, onProblem);
     }
 
     async function gather(latex, options) {
@@ -4669,17 +4809,9 @@ ${body}
     // ── Figures ──
     // LaTeX looks for a figure in the folders of \graphicspath and adds the
     // extension itself. `read` does the same for the paths in the HTML.
-    let folders = [''];
-    function lookIn(source) {
-      const list = argOf(source, 'graphicspath').match(/\{([^{}]*)\}/g) || [];
-      folders = ['', ...new Set(list.map(g => slash(g.slice(1, -1).trim()).replace(/\/?$/, '/')))];
-    }
+    let candidates = hx.figureNames('');
+    const lookIn = (source) => { candidates = hx.figureNames(source); };
     const found = new Map(); // path as written → name of the file
-    const candidates = (path) => {
-      const plain = path.replace(/[{}"]/g, '').trim();
-      const exts = new RegExp(`\\.(?:${FIGURE_TYPES.join('|')})$`, 'i').test(plain) ? [''] : FIGURE_TYPES.map(e => '.' + e);
-      return folders.flatMap(f => exts.map(e => slash(f + plain + e)));
-    };
     async function readAsset(path) {
       if (defaults.read) {
         const got = await defaults.read(path);
@@ -4700,19 +4832,9 @@ ${body}
     // On a page image paths may carry the workdir.
     const readOnPage = (path) => readAsset(store.prefix && path.startsWith(store.prefix) ? path.slice(store.prefix.length) : path);
 
-    // Known sizes keep the text still while images arrive.
-    function sized(html) {
-      const sizes = store.sizes;
-      if (!sizes) return html;
-      return html.replace(/<img class="latex-img" src="([^"]*)"/g, (tag, src) => {
-        const name = candidates(hx.embed.unesc(src)).find(n => sizes[n]);
-        return name ? `${tag} width="${sizes[name][0]}" height="${sizes[name][1]}"` : tag;
-      });
-    }
-    function toHtml({ source, lines, file, o }) {
-      lookIn(source);
-      const to = mainLines(lines, o.linesOf || file, file);
-      return sized(api.parse(source, o)).replace(/ data-line="(\d+)"/g, (m, n) => (to[n - 1] === 0 ? '' : ` data-line="${to[n - 1] || n}"`));
+    function toHtml(got) {
+      lookIn(got.source);
+      return hx.finish(Object.assign({}, got, { o: Object.assign({}, got.o, { sizes: store.sizes }) }));
     }
 
     async function needKatex(o) {
@@ -4909,7 +5031,7 @@ ${body}
 // live TikZJax), in-document links (\ref, \eqref, \cite, footnotes), copy
 // buttons on code and click-to-zoom figures.
 //
-// window.HaTeX = { version, create, open, pack, use, parse, render, enhance, layout, lint,
+// window.HaTeX = { version, toHTML, create, open, pack, use, parse, render, enhance, layout, lint,
 //                  images, embedImages, standalone, tikzSvgs, Bib }
 (function () {
   'use strict';
@@ -4951,31 +5073,9 @@ ${body}
     return HaTeX;
   }
 
-  // options: { bib, bbl } (the text of a .bib or .bbl file, for
-  // \bibliography{…}) and titleBlock (false leaves out \maketitle's block).
-  function parse(source, options) {
-    const X = hx.extend;
-    const before = hx.current;
-    hx.current = options || {};
-    try {
-      const expanded = hx.expand(source, options);
-      try {
-        const { source: prepared, info } = X.prepare(expanded, options);
-        return X.finish(hx.parseLatex(prepared), info, inline);
-      } catch (error) {
-        // The document's own layout failed: the text without it.
-        hx.report(options, 'the document layout', error);
-        return hx.parseLatex(expanded);
-      }
-    } finally { hx.current = before; }
-  }
-
-  // A fragment (a title, an author line) rendered without its paragraph.
-  function inline(tex) {
-    return hx.parseLatex(tex).trim()
-      .replace(/<span class="latex-line"[^>]*><\/span>/g, '')
-      .replace(/^<p\b[^>]*>([\s\S]*)<\/p>$/, '$1').trim();
-  }
+  // LaTeX → HTML: the core, src/html.js. `parse` is its older name.
+  const { toHTML, inline } = hx;
+  const parse = toHTML;
 
   function render(target, source, options) {
     const root = typeof target === 'string' ? document.querySelector(target) : target;
@@ -5939,9 +6039,9 @@ ${body}
   }
 
   const HaTeX = {
-    version: '3.0.0',
+    version: '3.1.0',
     Error: hx.Error,
-    create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
+    toHTML, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;

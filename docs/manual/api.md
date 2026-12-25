@@ -7,7 +7,8 @@
 | `<script src="dist/hatex.js">` | `window.HaTeX` |
 | `require('hatex')` (CommonJS) | `HaTeX`, from `dist/hatex.js` |
 | `import HaTeX from 'hatex'` (ES module) | `HaTeX`, from `dist/hatex.mjs` |
-| `import { render, parse } from 'hatex'` | The same functions as named exports: `create`, `open`, `pack`, `use`, `parse`, `render`, `enhance`, `layout`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
+| `<script src="dist/hatex.core.js">`, `require('hatex/core')`, `import HaTeX from 'hatex/core'` | `HaTeX` with only `toHTML`, `use`, `Error` and `version` |
+| `import { render, toHTML } from 'hatex'` | The same functions as named exports: `toHTML`, `create`, `open`, `pack`, `use`, `parse`, `render`, `enhance`, `layout`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
 
 The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's exports.
 
@@ -17,11 +18,12 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 
 | Function | Needs a DOM | Summary |
 |---|---|---|
+| [`HaTeX.toHTML(source, options?)`](#hatextohtml) | No | LaTeX → HTML string: the core |
 | [`HaTeX.create(options?)`](#hatexcreate) | Only for `paper.render` | A paper that reads its files from a folder |
 | [`HaTeX.open(source, options?)`](#hatexopen) | Only for `paper.render` | A paper in one file: a zip or an arXiv source |
 | [`HaTeX.pack(files, options?)`](#hatexpack) | No | Files → one zip that `open` reads quickly |
 | [`HaTeX.render(target, source, options?)`](#hatexrender) | Yes | Parse into an element and enhance it |
-| [`HaTeX.parse(source, options?)`](#hatexparse) | No | LaTeX → HTML string |
+| [`HaTeX.parse(source, options?)`](#hatextohtml) | No | Another name of `toHTML` |
 | [`HaTeX.enhance(root, options?)`](#hatexenhance) | Yes | Page behaviour for HTML already on the page |
 | [`HaTeX.layout(root)`](#hatexlayout) | Yes | Redo the width-dependent layout |
 | [`HaTeX.lint(source, options?)`](#hatexlint) | No | Problems in a source |
@@ -32,7 +34,7 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
 | [`HaTeX.Error`](#errors) | No | What HaTeX throws when there is nothing to render |
-| `HaTeX.version` | No | The version string, e.g. `"3.0.0"` |
+| `HaTeX.version` | No | The version string, e.g. `"3.1.0"` |
 
 ---
 
@@ -170,7 +172,7 @@ Renders `source` into `target` and returns the element.
 
 - `target` is an element or a CSS selector; a selector uses the first match. The element's content is replaced.
 - The element gets the class `hatex`, which the stylesheet is scoped to.
-- It is equivalent to `el.innerHTML = HaTeX.parse(source, options); HaTeX.enhance(el, options)`.
+- It is equivalent to `el.innerHTML = HaTeX.toHTML(source, options); HaTeX.enhance(el, options)`.
 
 Calling `render` again on the same element replaces the document and is cheap: an editor can call it on every keystroke (debounced). TikZ pictures that were already compiled come back from the session cache without compiling again.
 
@@ -178,25 +180,53 @@ Calling `render` again on the same element replaces the document and is cheap: a
 const el = HaTeX.render('#post', tex, { zoom: false });
 ```
 
-## `HaTeX.parse`
+## `HaTeX.toHTML`
 
 ```ts
-HaTeX.parse(source: string, options?: { bib?, bbl?, titleBlock? }): string
+HaTeX.toHTML(source: string | null, options?): string
 ```
 
-Converts a LaTeX source to an HTML string. It is pure: no DOM, no network, and it works in Node and in workers. KaTeX must be available (as a global, or through `use`) for maths, and Prism for highlighting; otherwise formulas come out as their source in `<code>` and code as plain text.
+Converts a LaTeX source to an HTML string. It is pure: no DOM, no network, the same input always gives the same HTML, and it works in Node and in workers. `create`, `open` and `render` all go through it. `HaTeX.parse` is the same function under its older name.
+
+| Option | What it is |
+|---|---|
+| `files` | The paper's files, `{ name: content }` or a `Map`: `\input` files, `.sty`, `.bib` or `.bbl`, and `tikz/<hash>.svg` pictures. Content is text or bytes. Names are found without regard to case. |
+| `main` | With `files` and `source` `null`: the file to start from. Without it, HaTeX finds the main file. |
+| `bib`, `bbl` | The bibliography as text, or the name of one of the files. |
+| `figure` | `(name) => url`: the address to use for a figure. `name` is the file's name in `files` if it is there, and the path as written if not. Without it the path stays as written. |
+| `sizes` | `{ name: [width, height] }`, so that the text doesn't move when figures load. |
+| `titleBlock` | `false` leaves out the block of `\maketitle`. |
+| `idPrefix` | Letters and digits for the element ids, for showing one source twice on a page. |
+| `linesOf` | The file whose lines `data-line` counts. By default the main one. |
+| `onError` | `(what, error)`: a part was left out, such as an `\input` that isn't in `files`. By default a console warning. |
+
+With `files`, `source` may also be the name of one of them. If there is no `.tex` file at all, it throws a [`HaTeX.Error`](#errors) with the code `no-source`.
+
+A paper that arrives as a zip, unzipped by your own code:
+
+```js
+const files = await unzip(blob);               // { 'main.tex': Uint8Array, … }
+const html = HaTeX.toHTML(null, {
+  files,
+  figure: (name) => files[name] && URL.createObjectURL(new Blob([files[name]])),
+});
+```
+
+[`HaTeX.open`](#hatexopen) does the unzipping too, reads arXiv's `.tar.gz`, and shows figures that browsers can't, such as PDF.
+
+ KaTeX must be available (as a global, or through `use`) for maths, and Prism for highlighting; otherwise formulas come out as their source in `<code>` and code as plain text.
 
 The HTML is the document body only. Put it in an element with the class `hatex`:
 
 ```js
 article.className = 'hatex';
-article.innerHTML = HaTeX.parse(tex);
+article.innerHTML = HaTeX.toHTML(tex);
 HaTeX.enhance(article);        // optional: see below
 ```
 
-Each call gives its element ids a new random prefix, so two documents on one page never clash; see [Target ids](references.md#clicking-a-reference).
+Element ids start with a prefix made from the source, so two different documents on one page don't clash. For the same source twice, set `idPrefix`; see [Target ids](references.md#clicking-a-reference).
 
-What `parse` alone does not do is listed under `enhance`. Without `enhance`, the HTML is a complete, readable document in one column, with no TikZ pictures (their boxes stay empty), and in-document links work as plain anchor jumps.
+What `toHTML` alone does not do is listed under `enhance`. Without `enhance`, the HTML is a complete, readable document in one column, with no TikZ pictures (their boxes stay empty), and in-document links work as plain anchor jumps.
 
 ## `HaTeX.enhance`
 

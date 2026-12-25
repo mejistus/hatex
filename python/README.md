@@ -22,10 +22,17 @@ print(paper.meta["title"])
 html = paper.standalone()
 ```
 
-`\input` files, images, the `.bib` (or `.bbl`) and saved TikZ pictures are read from `workdir`. A missing file gives a Python warning, and the rest is rendered.
+Only the conversion, with the paper's files handed in as text:
+
+```python
+html = hatex.to_html(latex, files={"intro.tex": intro, "refs.bib": bib})
+```
+
+With `create` and `open`, `\input` files, images, the `.bib` (or `.bbl`) and saved TikZ pictures are read from `workdir`. A missing file gives a Python warning, and the rest is rendered.
 
 | Call | Returns |
 |---|---|
+| `hatex.to_html(latex, files=None)` | HTML from strings; reads no files, and images stay links |
 | `paper.read(name)` | The text of a file in the workdir |
 | `hatex.open(path)` | A paper in one file. `latex` can be left out below, and it has `main`, `meta` and `files` |
 | `paper.parse(latex)` | The HTML of the document, images inside, for a page that has KaTeX's stylesheet and `hatex.css` |

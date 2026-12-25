@@ -1,6 +1,6 @@
 {
   "name": "hatex",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "hatex = html + latex: LaTeX articles and beamer slides rendered in the browser. Maths, tables, figures, TikZ, theorems, algorithms, citations, two-column layouts.",
   "main": "dist/hatex.js",
@@ -9,6 +9,10 @@
     ".": {
       "import": "./dist/hatex.mjs",
       "require": "./dist/hatex.js"
+    },
+    "./core": {
+      "import": "./dist/hatex.core.mjs",
+      "require": "./dist/hatex.core.js"
     },
     "./hatex.css": "./dist/hatex.css"
   },

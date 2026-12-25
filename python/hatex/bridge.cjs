@@ -14,6 +14,11 @@ const { join } = require('node:path');
     katex: require(join(katexDir, 'katex.min.js')),
     onError: (what, error) => problems.push(`${what}: ${error.message}`),
   };
+  if (method === 'toHTML') {
+    const lib = require(hatex);
+    lib.use({ katex: settings.katex });
+    return { result: lib.toHTML(latex, settings), problems };
+  }
   if (file) { // the whole paper is in one file
     const paper = await require(hatex).open(file, settings);
     if (method === 'about') return { result: { main: paper.main, meta: paper.meta(), files: await paper.files() }, problems };

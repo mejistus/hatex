@@ -213,19 +213,6 @@
     const first = /^[^/]+\//.exec(names[0] || '');
     return first && names.every(n => n.startsWith(first[0])) ? first[0] : '';
   }
-  function mainOf(text, said) {
-    if (said && text.has(said)) return said;
-    if (text.has('main.tex')) return 'main.tex';
-    const depth = (n) => n.split('/').length;
-    const body = (n) => hx.mask(text.get(n));
-    const all = [...text.keys()].filter(n => /\.(?:tex|ltx)$/i.test(n) || !/\./.test(n))
-      .sort((a, b) => depth(a) - depth(b) || text.get(b).length - text.get(a).length);
-    const whole = all.filter(n => /\\document(?:class|style)\b/.test(body(n)) && /\\begin\s*\{document\}/.test(body(n)));
-    // Several documents: not the supplement, the rebuttal or a template's sample.
-    return whole.find(n => !/supp|rebuttal|response|template|sample|cover|poster|checklist/i.test(n)) || whole[0] ||
-      all.find(n => /\.tex$/i.test(n)) || null;
-  }
-
   async function open(source, options) {
     try { return await openAny(source, options); }
     catch (error) {
@@ -248,7 +235,7 @@
     const text = new Map([...got.text].map(([n, t]) => [n.slice(folder.length), t]));
     let item = {};
     try { item = JSON.parse(text.get('item.json') || '{}') || {}; } catch (_) {}
-    const main = mainOf(text, item.main);
+    const main = hx.mainOf(text, item.main);
     if (!main) throw hx.fail('no-source', 'there is no .tex file in it');
     return {
       text, item, main,
@@ -314,7 +301,7 @@
       }
     }
     const byName = (a, b) => (a[0] < b[0] ? -1 : 1);
-    const main = mainOf(new Map(texts.map(([n, b]) => [n, decode(b)])), options && options.main);
+    const main = hx.mainOf(new Map(texts.map(([n, b]) => [n, decode(b)])), options && options.main);
     if (!main) throw hx.fail('no-source', 'an item needs a .tex file');
     texts.sort((a, b) => (b[0] === main) - (a[0] === main) || byName(a, b));
     assets.sort(byName);

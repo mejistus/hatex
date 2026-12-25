@@ -236,9 +236,19 @@
 
   // ── Renderer ──
 
+  // The ids of a document start with a mark made from its text, so the same
+  // source always gives the same HTML. idPrefix tells two copies apart.
+  function idsFor(source) {
+    const prefix = hx.current && hx.current.idPrefix;
+    if (prefix) return 'tex' + (String(prefix).toLowerCase().replace(/[^a-z0-9]/g, '') || '0');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < source.length; i++) h = Math.imul(h ^ source.charCodeAt(i), 0x01000193);
+    return 'tex' + (h >>> 0).toString(36).padStart(7, '0').slice(-6);
+  }
+
   function parseLatex(source) {
     const ctx = {
-      uid: 'tex' + Math.random().toString(36).slice(2, 8),
+      uid: idsFor(String(source || '')),
       slots: [],
       footnotes: [],
       labels: {},

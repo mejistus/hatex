@@ -5,9 +5,26 @@
 The project page, with a playground, is at [mejistus.github.io/hatex](https://mejistus.github.io/hatex/). The demos are at [mejistus.github.io/hatex/demo](https://mejistus.github.io/hatex/demo/): a two-column paper, a Chinese document and a slide deck, each typeset from a single `.tex` file. It has no build-time dependencies. [KaTeX](https://katex.org) typesets the maths, [Prism](https://prismjs.com) highlights code (optional), and [TikZJax](https://github.com/drgrice1/tikzjax) compiles TikZ pictures (loaded only when a picture needs it).
 
 ```
-.tex source ──parse()──▶ HTML string ──render()/enhance()──▶ live page
-                         (runs in Node too)   (TikZ, \ref links, fitting, zoom)
+.tex source ──toHTML()──▶ HTML string ──render()/enhance()──▶ live page
+                          (runs in Node too)   (TikZ, \ref links, fitting, zoom)
 ```
+
+## The core: LaTeX in, HTML out
+
+```js
+const html = HaTeX.toHTML(latex);
+```
+
+`toHTML` is the one thing everything else is built on. It fetches nothing and touches no page, and the same input always gives the same HTML. A paper of several files is handed in as data, for example what you got from unzipping an arXiv source:
+
+```js
+const html = HaTeX.toHTML(null, {               // null: find the main .tex file
+  files: { 'main.tex': '…', 'sections/intro.tex': '…', 'refs.bib': '…' },
+  figure: (name) => urlOf(name),                // optional: where a figure is
+});
+```
+
+If this is all you need, load `dist/hatex.core.js` (about 190 KB instead of 300), which has only `toHTML` and `use`. `dist/hatex.js` adds two layers: finding a paper's files (`create`, `open`) and page behaviour (`enhance`, `render`).
 
 ## Quick start
 
@@ -118,12 +135,12 @@ Everything is on `window.HaTeX`. In Node or a bundler it is the default export. 
 | `paper.standalone(latex)` | One HTML file with everything inside, for sharing. |
 | `paper.lint(latex)` | Lists the problems, each with its file and line. |
 
-**Direct functions.** These take a source string and read no files for it; `parse` and `render` return at once, which suits live editors. They work as in version 1.
+**Direct functions.** These take a source string and read no files for it; `toHTML` and `render` return at once, which suits live editors. They work as in version 1.
 
 | Call | What it does |
 |---|---|
 | `HaTeX.render(target, source, options?)` | Parses `source` into `target` (an element or a selector) and enhances it. |
-| `HaTeX.parse(source, options?)` | LaTeX → HTML string. Pure: no DOM, works in Node. `options.bib` / `options.bbl` give the bibliography. |
+| `HaTeX.toHTML(source, options?)` | LaTeX → HTML string. Pure: no DOM, no network, works in Node. `options.files` holds the paper's other files; `options.bib` / `options.bbl` give the bibliography. `HaTeX.parse` is the same function. |
 | `HaTeX.enhance(root, options?)` | Page behaviour for HTML already on the page: columns, TikZ, `\resizebox` fitting, slides, copy buttons, zoom. |
 | `HaTeX.layout(root)` | Redoes the width-dependent layout when the element changes width without a window resize. |
 | `HaTeX.lint(source, { frontMatter? })` | Lists structural problems: unclosed environments, unbalanced braces or `$`, unknown `\ref`/`\cite`, duplicate labels, wrong cell counts, non-ASCII TikZ text. |
@@ -153,7 +170,7 @@ HaTeX is not a TeX engine: there is no page layout, maths is whatever KaTeX supp
 |---|---|
 | `npm test` | Runs the tests (after `npm install`). |
 | `python -m unittest discover python/tests` | Tests the Python package (after `pip install .`). |
-| `npm run build` | Builds `src/` into `dist/hatex.js` (a classic script, also usable from CommonJS), `dist/hatex.mjs` (an ES module) and `dist/hatex.css`. |
+| `npm run build` | Builds `src/` into `dist/hatex.js` (a classic script, also usable from CommonJS), `dist/hatex.mjs` (an ES module), `dist/hatex.core.js` and `.mjs` (only `toHTML`) and `dist/hatex.css`. |
 | `npm start` | Serves the repo at <http://localhost:8000/examples/>. |
 | `npm run docs [-- path/to/out]` | Builds the manual into HTML pages for the project site (default `../mejistus.github.io/hatex/docs`). |
 | `npm run prerender` | Renders `examples/document/example.tex` to `static.html` (after `npm install`). |

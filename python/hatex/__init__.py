@@ -6,6 +6,7 @@
     latex = paper.read("demo.tex")
     html = paper.parse(latex)
 
+    html = hatex.to_html(latex)                 # only the conversion, no files
     html = hatex.open("paper.zip").parse()      # or an arXiv source, .tar.gz
 
 HaTeX itself is JavaScript; each call runs it with Node.js (20.16 or later).
@@ -21,7 +22,7 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-__all__ = ["create", "open", "Paper", "PaperFile", "HatexError"]
+__all__ = ["to_html", "create", "open", "Paper", "PaperFile", "HatexError"]
 
 _HERE = Path(__file__).resolve().parent
 
@@ -57,6 +58,22 @@ def _run(node: str | None, request: dict[str, Any]) -> Any:
     for problem in answer["problems"]:
         warnings.warn(f"HaTeX: {problem}", stacklevel=4)
     return answer["result"]
+
+
+def to_html(
+    latex: str | None,
+    files: dict[str, str] | None = None,
+    *,
+    node: str | None = None,
+    **options: Any,
+) -> str:
+    """LaTeX to HTML and nothing else: no file is read, images stay links.
+
+    `files` maps names to the text of the paper's other files. With
+    latex=None the main one is found among them.
+    """
+    options = {_camel(k): v for k, v in options.items()}
+    return _run(node, {"method": "toHTML", "latex": latex, "options": {**options, **({"files": files} if files is not None else {})}})
 
 
 class Paper:

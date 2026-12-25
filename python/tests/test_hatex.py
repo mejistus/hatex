@@ -24,6 +24,16 @@ class HatexTest(unittest.TestCase):
     def write(self, name, text):
         (self.dir / name).write_text(text, encoding="utf-8")
 
+    def test_to_html(self):
+        files = {"main.tex": "\\input{part} \\includegraphics{a}", "part.tex": "你好 $x^2$"}
+        html = hatex.to_html(None, files)
+        self.assertIn("你好", html)
+        self.assertIn('class="katex"', html)
+        self.assertIn('src="a"', html)
+        self.assertEqual(html, hatex.to_html("main.tex", files=files))
+        with self.assertWarnsRegex(UserWarning, "part.tex"):
+            hatex.to_html("\\input{part}", files={})
+
     def test_three_lines(self):
         with warnings.catch_warnings():
             warnings.simplefilter("error")

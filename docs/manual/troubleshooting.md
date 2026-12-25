@@ -7,7 +7,7 @@ HaTeX renders the LaTeX that articles, notes and talks use. It is not a TeX engi
 **Document**
 
 - There is no page layout. `\vspace`, `\newpage`, float placement and `\pagestyle` are ignored, and floats stay where they are in the source.
-- `\input`, `\include` and bibliography files are read only by [`HaTeX.create`](api.md#hatexcreate) and [`HaTeX.open`](api.md#hatexopen). `HaTeX.render` and `HaTeX.parse` get one string and ignore them.
+- `\input`, `\include` and bibliography files are read only by [`HaTeX.create`](api.md#hatexcreate) and [`HaTeX.open`](api.md#hatexopen). [`HaTeX.toHTML`](api.md#hatextohtml) takes them from its `files` option and never fetches any.
 - Definitions (`\newcommand`, `\newtheorem`, …) apply to the whole document, even before the line that defines them.
 - Macros that program TeX (`\expandafter`, `\csname`, names with `@`) are not run.
 
