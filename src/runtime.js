@@ -3,7 +3,7 @@
 // live TikZJax), in-document links (\ref, \eqref, \cite, footnotes), copy
 // buttons on code and click-to-zoom figures.
 //
-// window.HaTeX = { version, create, use, parse, render, enhance, layout, lint,
+// window.HaTeX = { version, create, open, pack, use, parse, render, enhance, layout, lint,
 //                  images, embedImages, standalone, tikzSvgs, Bib }
 (function () {
   'use strict';
@@ -29,6 +29,15 @@
     return hx.createPaper(options, { parse, enhance, standalone, lint, selfUrl, version: HaTeX.version });
   }
 
+  // A paper in one file: an item, a zip or an arXiv source (src/archive.js).
+  // source: a URL (a path in Node), or a File, Blob or bytes.
+  function open(source, options) {
+    return hx.openPaper(source, options, { parse, enhance, standalone, lint, selfUrl, version: HaTeX.version });
+  }
+
+  // Files → an item. files: { name: text or bytes }; gives { bytes, head }.
+  const pack = (files, options) => hx.archive.pack(files, options);
+
   // Hand in KaTeX / Prism where they aren't globals (Node, bundlers).
   function use(libs) {
     if (libs && libs.katex) window.katex = libs.katex;
@@ -40,8 +49,19 @@
   // \bibliography{…}) and titleBlock (false leaves out \maketitle's block).
   function parse(source, options) {
     const X = hx.extend;
-    const { source: prepared, info } = X.prepare(source, options);
-    return X.finish(hx.parseLatex(prepared), info, inline);
+    const before = hx.current;
+    hx.current = options || {};
+    try {
+      const expanded = hx.expand(source, options);
+      try {
+        const { source: prepared, info } = X.prepare(expanded, options);
+        return X.finish(hx.parseLatex(prepared), info, inline);
+      } catch (error) {
+        // The document's own layout failed: the text without it.
+        hx.report(options, 'the document layout', error);
+        return hx.parseLatex(expanded);
+      }
+    } finally { hx.current = before; }
   }
 
   // A fragment (a title, an author line) rendered without its paragraph.
@@ -53,6 +73,7 @@
 
   function render(target, source, options) {
     const root = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!root) throw hx.fail('no-target', `no element matches ${target}`);
     root.classList.add('hatex');
     root.innerHTML = parse(source, options);
     return enhance(root, options);
@@ -70,7 +91,8 @@
     if (opts.copyButtons) addCopyButtons(root);
     if (opts.zoom) makeZoomable(root);
     loadTikz(root, opts);
-    if (opts.embedImages) embedImages(root, opts);
+    if (opts.embedImages === 'lazy') embedWhenSeen(root, opts);
+    else if (opts.embedImages) embedImages(root, opts);
     return root;
   }
 
@@ -86,6 +108,31 @@
       root.dispatchEvent(new CustomEvent('hatex:images', { bubbles: true, detail: { failed } }));
       return root;
     });
+  }
+
+  // embedImages: 'lazy' reads each image when the reader comes near it.
+  function embedWhenSeen(root, opts) {
+    const imgs = [...root.querySelectorAll('img.latex-img')].filter(i => !/^data:/i.test(hx.embed.srcOf(i)));
+    if (!imgs.length) return;
+    if (!window.IntersectionObserver) { embedImages(root, opts); return; }
+    // An empty picture of the same size holds the place.
+    imgs.forEach(img => {
+      const [w, h] = [img.getAttribute('width') || 320, img.getAttribute('height') || 180];
+      img.dataset.src = hx.embed.srcOf(img);
+      img.src = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`;
+      img.classList.add('hatex-waiting');
+    });
+    const seen = new IntersectionObserver((entries) => {
+      const only = entries.filter(e => e.isIntersecting).map(e => e.target);
+      if (!only.length) return;
+      only.forEach(img => seen.unobserve(img));
+      hx.embed.embedInElement(root, Object.assign({}, opts, { only })).then(() => {
+        const moved = only.some(img => !img.hasAttribute('height'));
+        only.forEach(img => img.classList.remove('hatex-waiting'));
+        if (moved) Promise.all(only.map(img => img.decode().catch(() => {}))).then(() => layout(root));
+      });
+    }, { rootMargin: '800px 0px' });
+    imgs.forEach(img => seen.observe(img));
   }
 
   // A LaTeX source as the text of one HTML file that needs nothing else.
@@ -835,7 +882,8 @@
       const url = opts.tikzSvgBase != null ? opts.tikzSvgBase + hash + '.svg' : null;
       // Pictures seen before in this session go in synchronously.
       const svg = tikzCompiled.get(hash) || (url && tikzFetched.get(url)) ||
-        (url ? await prerenderedTikz(url) : null);
+        (url ? await prerenderedTikz(url) : null) ||
+        (opts.tikzRead ? await opts.tikzRead(hash).catch(() => null) : null);
       if (!box.isConnected) return;
       if (svg) {
         loadTikzFonts(opts.tikzjaxBase);
@@ -986,7 +1034,8 @@
 
   const HaTeX = {
     version: '__VERSION__',
-    create, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
+    Error: hx.Error,
+    create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;

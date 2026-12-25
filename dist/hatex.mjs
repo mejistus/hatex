@@ -1,4 +1,4 @@
-/*! hatex v2.1.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.0.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 const HaTeX = (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -112,6 +112,528 @@ const hx = {};
 `;
 })();
 
+// ── src/tex.js ──
+// What TeX does before typesetting, as far as papers rely on it: macros in
+// running text (with optional arguments), environments made with
+// \newenvironment, \iffalse … \fi and \newif, acronyms, and package commands
+// that are another way of writing something the renderer knows.
+//
+// Formulas and TikZ pictures are left alone: KaTeX and TeX expand their own
+// macros. The number of lines never changes, so data-line stays right.
+//
+// hx.expand(source) → source
+(function () {
+  'use strict';
+
+  // ── What goes wrong ──
+  // HaTeX renders what it can. Something missing or broken is left out (a
+  // figure leaves a placeholder) and reported to `onError(what, error)`, or
+  // in the console. Only when there is nothing to render does a call throw,
+  // and then always a HaTeXError, with a `code`:
+  //   'not-found'    the paper itself can't be read
+  //   'bad-archive'  the file is damaged, or not a zip or tar
+  //   'no-source'    there is no .tex file in it
+  //   'no-target'    render() found no element
+  class HaTeXError extends Error {
+    constructor(code, message, cause) {
+      super(message);
+      this.name = 'HaTeXError';
+      this.code = code;
+      if (cause) this.cause = cause;
+    }
+  }
+  hx.Error = HaTeXError;
+  hx.fail = (code, message, cause) => (cause instanceof HaTeXError ? cause : new HaTeXError(code, message, cause));
+  // An onError that throws must not stop the rendering either.
+  hx.report = (options, what, error) => {
+    if (options && options.onError) { try { options.onError(what, error); } catch (e) { console.error(e); } }
+    else console.warn(`HaTeX: ${what}: ${error.message}`);
+  };
+  hx.current = null; // the options of the parse that is running
+
+  const VERBATIM = /^(?:verbatim\*?|Verbatim\*?|lstlisting|minted)$/;
+  const PICTURE = /^(?:tikzpicture|tikzcd)$/;
+  const MATH = /^(?:equation|align|gather|multline|eqnarray|alignat|flalign|displaymath|math)\*?$/;
+  // Redefining these changes TeX's page, not the text.
+  const KEEP = /^(?:the[a-zA-Z]+|(?:sub)*(?:section|paragraph)|cite[a-z]*|(?:eq|auto|c|C|page)?ref|label|caption|footnote|includegraphics|item|begin|end|maketitle|title|author|date|and|thanks|(?:abstract|ref|bib|figure|table|contents|appendix|algorithm|proof|section|equation)name|arraystretch|baselinestretch|(?:top|bottom|text|floatpage|dbltop)fraction|(?:head|foot)rulewidth|qedsymbol|label(?:item|enum)[iv]+|input|include|bibliography|url|href|algorithmic[a-z]+|bibfont|topfraction|UrlFont|do|par|footnoterule|normalsize|small|footnotesize|vec|\W)$/;
+  const lines = (s) => (s.match(/\n/g) || []).length;
+
+  function groupAt(s, i, open = '{', close = '}') {
+    while (/\s/.test(s[i] || '')) i++;
+    if (s[i] !== open) return null;
+    for (let k = i, depth = 0, braces = 0; k < s.length; k++) {
+      const c = s[k];
+      if (c === '\\') { k++; continue; }
+      if (c === '%' && open === '{') { const n = s.indexOf('\n', k); if (n < 0) break; k = n; continue; }
+      if (open !== '{') {
+        if (c === '{') { braces++; continue; }
+        if (c === '}') { if (--braces < 0) return null; continue; }
+        if (braces) continue;
+      }
+      if (c === open) depth++;
+      else if (c === close && --depth === 0) return { text: s.slice(i + 1, k), end: k + 1 };
+    }
+    return null;
+  }
+  const optAt = (s, i) => {
+    const ws = /^[ \t]*\n?[ \t]*/.exec(s.slice(i, i + 80))[0].length;
+    return s[i + ws] === '[' ? groupAt(s, i + ws, '[', ']') : null;
+  };
+  function argAt(s, i) {
+    const g = groupAt(s, i);
+    if (g) return g;
+    while (/\s/.test(s[i] || '')) i++;
+    const m = /^\\(?:[a-zA-Z]+|[\s\S])|^[^{}\\$%&]/.exec(s.slice(i, i + 60));
+    return m ? { text: m[0], end: i + m[0].length } : null;
+  }
+
+  // Where the formula opened by `mark` ends: \text{$x$} inside it doesn't.
+  hx.mathEnd = (s, i, mark) => {
+    let first = -1;
+    for (let k = i, depth = 0; k < s.length; k++) {
+      const c = s[k];
+      if (c === '\\') { k++; continue; }
+      if (c === '{') depth++;
+      else if (c === '}') depth--;
+      else if (c === '$' && s.startsWith(mark, k)) {
+        if (depth <= 0) return k;
+        if (first < 0) first = k;
+      } else if (c === '\n' && first >= 0 && /^\n[ \t]*\n/.test(s.slice(k, k + 40))) return first; // braces that never close
+    }
+    return first;
+  };
+
+  // A macro's body on one line: a blank line is \par, any other a space.
+  const flat = (body) => body.replace(/\\[\s\S]|%[^\n]*(?:\n[ \t]*|$)/g, (m) => (m[0] === '%' ? '' : m)).replace(/\n[ \t]*\n\s*/g, '\\par ').replace(/\n[ \t]*/g, ' ');
+
+  function fill(body, args) {
+    const used = new Set();
+    return body.replace(/##|#(\d)/g, (m, n, at) => {
+      if (!n) return '#';
+      let a = args[n - 1] == null ? '' : args[n - 1];
+      if (/^[a-zA-Z]/.test(a) && /\\[a-zA-Z]+$/.test(body.slice(Math.max(0, at - 30), at))) a = `{${a}}`; // \selectfont#1
+      if (used.has(n)) return flat(a);
+      used.add(n);
+      return a;
+    });
+  }
+
+  function expand(source) {
+    const src = String(source || '').replace(/\r\n?/g, '\n');
+    const macros = Object.create(null), envs = Object.create(null), flags = Object.create(null);
+    const restated = Object.create(null), toggles = Object.create(null);
+    const acronyms = Object.create(null), acroUsed = new Set();
+    let steps = 0, afterTitle = '';
+
+    // Same number of lines as before; "%" keeps the break from being a space.
+    const even = (made, was) => made + '%\n'.repeat(Math.max(0, lines(was) - lines(made)));
+
+    function define(name, nargs, dflt, body, renew) {
+      if (renew && KEEP.test(name)) return;
+      if (/\\[a-zA-Z]*@|\\(?:csname|expandafter|futurelet|catcode|noexpand)(?![a-zA-Z])/.test(body)) return;
+      if (new RegExp(`\\\\${name}(?![a-zA-Z])`).test(body)) return; // \let-style wrappers
+      macros[name] = { nargs, dflt, body: flat(body) };
+    }
+
+    // The branch of \if… … \else … \fi to keep, from just after the condition.
+    function branches(s, i) {
+      const re = /\\(if[a-zA-Z@]*|else|fi)(?![a-zA-Z@])/g;
+      re.lastIndex = i;
+      const m = hx.mask(s);
+      let depth = 0, mid = -1;
+      for (let x; (x = re.exec(m));) {
+        if (x[1] === 'fi') {
+          if (depth-- === 0) return { yes: [i, mid < 0 ? x.index : mid], no: mid < 0 ? null : [mid + 5, x.index], end: re.lastIndex };
+        } else if (x[1] === 'else') { if (!depth) mid = x.index; }
+        else if (!/^(?:iff|ifthenelse|ifstrequal|ifblank|ifstrempty)$/.test(x[1])) depth++;
+      }
+      return null;
+    }
+
+    function run(s, depth) {
+      let out = '';
+      const openEnvs = [];
+      for (let i = 0; i < s.length;) {
+        const c = s[i];
+        if (c === '%') { // to the end of the line, as it is
+          const n = s.indexOf('\n', i);
+          const end = n < 0 ? s.length : n;
+          out += s.slice(i, end); i = end;
+          continue;
+        }
+        if (c === '$') {
+          const mark = s[i + 1] === '$' ? '$$' : '$';
+          const at = hx.mathEnd(s, i + mark.length, mark);
+          const k = at < 0 ? i + mark.length : at + mark.length;
+          out += s.slice(i, k); i = k;
+          continue;
+        }
+        if (c !== '\\') {
+          const n = /[\\$%]/.exec(s.slice(i + 1));
+          const end = n ? i + 1 + n.index : s.length;
+          out += s.slice(i, end); i = end;
+          continue;
+        }
+        const x = /^\\([a-zA-Z]+|[\s\S])/.exec(s.slice(i, i + 80));
+        if (!x) { out += c; i++; continue; }
+        const name = x[1], from = i;
+        let at = i + x[0].length;
+        const copy = (end) => { out += s.slice(from, end); i = end; };
+        const put = (text, end) => { out += even(text, s.slice(from, end)); i = end; };
+        // A letter must not join the command before it: \selectfont\ours.
+        const glue = (t) => (/^[a-zA-Z]/.test(t) && /\\[a-zA-Z]+$/.test(out) ? `{${t}}` : t);
+        const again = (text, end) => put(glue(depth < 24 && steps++ < 50000 ? run(text, depth + 1) : text), end);
+
+        if (name === '(' || name === '[') {
+          const end = s.indexOf(name === '(' ? '\\)' : '\\]', at);
+          copy(end < 0 ? at : end + 2);
+          continue;
+        }
+
+        // ── Environments ──
+        if (name === 'begin' || name === 'end') {
+          const g = groupAt(s, at);
+          if (!g) { copy(at); continue; }
+          const env = g.text.trim();
+          if (name === 'begin' && (VERBATIM.test(env) || PICTURE.test(env) || MATH.test(env))) {
+            const close = s.indexOf(`\\end{${env}}`, g.end);
+            // The end may be a macro: \newcommand{\ee}{\end{equation}}.
+            if (close >= 0) copy(close + env.length + 6);
+            else {
+              const by = Object.keys(macros).find(k => macros[k].body.includes(`\\end{${env}}`) && new RegExp(`\\\\${k}(?![a-zA-Z])`).test(s.slice(g.end)));
+              copy(by ? g.end + new RegExp(`\\\\${by}(?![a-zA-Z])`).exec(s.slice(g.end)).index : g.end);
+            }
+            continue;
+          }
+          if (env === 'comment' && name === 'begin') {
+            const close = s.indexOf('\\end{comment}', g.end);
+            const end = close < 0 ? s.length : close + 13;
+            put('', end);
+            continue;
+          }
+          // thm-restate: the theorem here, and again, unnumbered, at \Name*.
+          if (name === 'begin' && /^restatable\*?$/.test(env)) {
+            const o = optAt(s, g.end), kind = groupAt(s, o ? o.end : g.end), id = kind && groupAt(s, kind.end);
+            const close = id ? s.indexOf(`\\end{${env}}`, id.end) : -1;
+            if (close > 0) {
+              const title = o ? `[${o.text}]` : '', body = s.slice(id.end, close);
+              restated[id.text.trim()] = flat(`\\begin{${kind.text}*}${title}${body.replace(/\\label\s*\{[^{}]*\}/g, '')}\\end{${kind.text}*}`);
+              again(`\\begin{${kind.text}}${title}${body}\\end{${kind.text}}`, close + env.length + 6);
+              continue;
+            }
+          }
+          const own = envs[env];
+          if (own && name === 'begin') {
+            const [args, end] = argsOf(s, g.end, own);
+            openEnvs.push({ env, args });
+            again(fill(own.begin, args), end);
+            continue;
+          }
+          if (own) {
+            const last = openEnvs.map(e => e.env).lastIndexOf(env);
+            const args = last < 0 ? [] : openEnvs.splice(last, 1)[0].args;
+            again(fill(own.end, args), g.end);
+            continue;
+          }
+          copy(g.end);
+          continue;
+        }
+
+        // ── Definitions: noted, and left for KaTeX and TikZ ──
+        if (/^(?:newcommand|renewcommand|providecommand|DeclareRobustCommand)$/.test(name)) {
+          if (s[at] === '*') at++;
+          const n = argAt(s, at);
+          const count = n && optAt(s, n.end), dflt = count && optAt(s, count.end);
+          const body = n && groupAt(s, (dflt || count || n).end);
+          if (!body) { copy(at); continue; }
+          const id = n.text.trim().replace(/^\\/, '');
+          if (/^[a-zA-Z]+$/.test(id)) define(id, count ? parseInt(count.text, 10) || 0 : 0, dflt ? dflt.text : null, body.text, name === 'renewcommand' || name === 'providecommand');
+          copy(body.end);
+          continue;
+        }
+        if (/^(?:def|gdef|edef|xdef)$/.test(name)) {
+          // \def\ba#1\ea{…}: the argument runs up to \ea.
+          const until = /^\s*\\([a-zA-Z]+)\s*#1\s*(\\[a-zA-Z]+)\s*(?=\{)/.exec(s.slice(at));
+          if (until) {
+            const b = groupAt(s, at + until[0].length);
+            if (b) { macros[until[1]] = { nargs: 1, dflt: null, until: until[2], body: flat(b.text) }; put('', b.end); continue; }
+          }
+          const inner = /^\s*\\[a-zA-Z]*@[a-zA-Z@]*[^{}\n]*(?=\{)/.exec(s.slice(at)); // \def\@captype{table}
+          const own = inner && groupAt(s, at + inner[0].length);
+          if (own) { put('', own.end); continue; }
+          const h = /^\s*\\([a-zA-Z]+)((?:#\d)*)\s*(?=\{)/.exec(s.slice(at));
+          const body = h && groupAt(s, at + h[0].length);
+          if (!body) { copy(at); continue; }
+          define(h[1], h[2].length / 2, null, body.text, true);
+          copy(body.end);
+          continue;
+        }
+        if (name === 'let') {
+          const h = /^\s*\\([a-zA-Z@]+)\s*=?\s*(\\(?:[a-zA-Z@]+|[^a-zA-Z])|.)/.exec(s.slice(at));
+          if (!h) { copy(at); continue; }
+          const to = h[2].slice(1);
+          if (macros[to]) macros[h[1]] = macros[to];
+          else if (/^\\[a-zA-Z]+$/.test(h[2]) && !KEEP.test(h[1]) && h[1] !== to && !/^(?:old|orig|save)/i.test(h[1])) macros[h[1]] = { nargs: 0, dflt: null, body: h[2] };
+          put('', at + h[0].length);
+          continue;
+        }
+        if (name === 'newenvironment' || name === 'renewenvironment') {
+          if (s[at] === '*') at++;
+          const n = groupAt(s, at);
+          const count = n && optAt(s, n.end), dflt = count && optAt(s, count.end);
+          const b = n && groupAt(s, (dflt || count || n).end), e = b && groupAt(s, b.end);
+          if (!e) { copy(at); continue; }
+          if (!/\\[a-zA-Z]*@/.test(b.text + e.text) && !/^(?:abstract|thebibliography|figure|table|itemize|enumerate|proof)\*?$/.test(n.text)) {
+            envs[n.text.trim()] = { nargs: count ? parseInt(count.text, 10) || 0 : 0, dflt: dflt ? dflt.text : null, begin: flat(b.text), end: flat(e.text) };
+          }
+          put('', e.end);
+          continue;
+        }
+        if (/^(?:re)?newtcolorbox$/.test(name)) {
+          const pre = optAt(s, at);
+          const n = groupAt(s, pre ? pre.end : at);
+          const count = n && optAt(s, n.end), dflt = count && optAt(s, count.end);
+          const o = n && groupAt(s, (dflt || count || n).end);
+          if (!o) { copy(at); continue; }
+          envs[n.text.trim()] = { nargs: count ? parseInt(count.text, 10) || 0 : 0, dflt: dflt ? dflt.text : null, begin: `\\begin{tcolorbox}[hxbox=${n.text.trim()},${flat(o.text)}]`, end: '\\end{tcolorbox}' };
+          put('', o.end);
+          continue;
+        }
+
+        if (/^(?:re)?newtcbtheorem$/.test(name)) { // \begin{thm}{title}{label}
+          const pre = optAt(s, at);
+          const g = [];
+          for (let e = pre ? pre.end : at, k = 0; k < 4; k++) { const a = groupAt(s, e); if (!a) break; g.push(a); e = a.end; }
+          if (g.length < 4) { copy(at); continue; }
+          const env = g[0].text.trim(), pfx = g[3].text.trim();
+          envs[env] = { nargs: 2, dflt: null, begin: `\\begin{tcolorbox}[hxbox=${env},title={${flat(g[1].text)} \\thetcbcounter: #1},label={${pfx}:#2}]`, end: '\\end{tcolorbox}' };
+          put('', g[3].end);
+          continue;
+        }
+
+        // ── Conditionals ──
+        if (name === 'newif') {
+          const h = /^\s*\\if([a-zA-Z]+)/.exec(s.slice(at));
+          if (h) { flags[h[1]] = false; put('', at + h[0].length); } else copy(at);
+          continue;
+        }
+        const flag = /^([a-zA-Z]+)(true|false)$/.exec(name);
+        if (flag && flag[1] in flags) { flags[flag[1]] = flag[2] === 'true'; put('', at); continue; }
+        if (/^if/.test(name) && name !== 'iff') {
+          let value = null;
+          if (name === 'iffalse') value = false;
+          else if (name === 'iftrue') value = true;
+          else if (name.slice(2) in flags) value = flags[name.slice(2)];
+          else if (name === 'ifdefined') {
+            const h = /^\s*\\([a-zA-Z@]+)/.exec(s.slice(at));
+            if (h) { value = h[1] in macros; at += h[0].length; }
+          } else if (/^if(?:[a-z]*submission|latexml|draft|review|CLASSOPTION[a-z]+|anonymous|arxiv)$/i.test(name)) {
+            value = /arxiv/i.test(name); // set by the paper's class: not a draft
+          } else if (name === 'ifx') {
+            const h = /^\s*(\\[a-zA-Z@]+|\S)\s*(\\[a-zA-Z@]+|\S)/.exec(s.slice(at));
+            if (h) { value = h[1] === h[2]; at += h[0].length; }
+          }
+          const b = value === null ? null : branches(s, at);
+          if (!b) { copy(at); continue; }
+          const keep = value ? b.yes : b.no;
+          // The lines of what is left out stay, before and after what is kept.
+          const kept = keep ? run(s.slice(keep[0], keep[1]), depth + 1) : '';
+          const blank = (t) => '%\n'.repeat(lines(t));
+          out += keep ? blank(s.slice(from, keep[0])) + kept + blank(s.slice(keep[1], b.end)) : blank(s.slice(from, b.end));
+          i = b.end;
+          continue;
+        }
+
+        // ── Acronyms (acronym, acro, glossaries) ──
+        if (/^(?:DeclareAcronym|newacronym|acrodef|newacro|acro)$/.test(name)) {
+          const pre = optAt(s, at);
+          const key = groupAt(s, pre ? pre.end : at);
+          const short = key && optAt(s, key.end);
+          const a = key && groupAt(s, (short || key).end);
+          if (!a) { copy(at); continue; }
+          let end = a.end;
+          if (name === 'DeclareAcronym') {
+            const f = (k) => { const h = new RegExp(`(?:^|,)\\s*${k}\\s*=\\s*`).exec(a.text); if (!h) return ''; const r = a.text.slice(h.index + h[0].length); const g = groupAt(r, 0); return (g && r[0] === '{' ? g.text : r.split(',')[0]).trim(); };
+            acronyms[key.text.trim()] = [f('short') || key.text, f('long')];
+          } else if (name === 'newacronym') {
+            const long = groupAt(s, a.end);
+            if (long) end = long.end;
+            acronyms[key.text.trim()] = [a.text, long ? long.text : ''];
+          } else acronyms[key.text.trim()] = [short ? short.text : key.text, a.text];
+          put('', end);
+          continue;
+        }
+        const ac = /^(?:([Aa]c|[Gg]ls)(p|pl|s|l|f|lp|fp|sp|short|long|full|xtrshort|xtrlong|xtrfull)?|(?:acrshort|acrlong|acrfull)(?:pl)?)$/.exec(name);
+        if (ac && Object.keys(acronyms).length) {
+          if (s[at] === '*') at++;
+          const key = groupAt(s, at), got = key && acronyms[key.text.trim()];
+          if (!got) { copy(at); continue; }
+          const kind = ac[2] || name.replace(/^acr/, '');
+          const plural = /^(?:p|pl|lp|fp|sp)$|pl$/.test(kind) ? 's' : '';
+          const first = !acroUsed.has(key.text) && !/^(?:s|l|sp|lp)$|short|long/.test(kind);
+          if (!/^(?:s|l|sp|lp)$|short|long/.test(kind)) acroUsed.add(key.text);
+          const [short, long] = got;
+          again(/^(?:l|lp)$|long/.test(kind) ? long + plural : (first || /^f|full/.test(kind)) && long ? `${long}${plural} (${short}${plural})` : short + plural, key.end);
+          continue;
+        }
+
+        // ── Other ways of writing what the renderer knows ──
+        if (name === 'xspace') { put('', at); continue; }
+        if (name === 'penalty') { // "45\penalty0 (9)", as BibTeX styles write it
+          const h = /^\s*=?\s*-?\d+/.exec(s.slice(at));
+          if (h) { put('', at + h[0].length); continue; }
+        }
+        // The .bbl of ACM papers: \bibinfo{person}{…} and its like.
+        if ((name === 'bibfield' || name === 'bibinfo') && !macros[name]) {
+          const a = groupAt(s, at), b = a && groupAt(s, a.end);
+          if (b) { again(b.text, b.end); continue; }
+        }
+        const show = /^show(?:(articletitle|eprint|URL|DOI|note)|CODEN|ISBNx|ISBNxiii|ISSN|LCCN)$/.exec(name);
+        if (show) {
+          const o = optAt(s, at), g = groupAt(s, o ? o.end : at);
+          if (g) { again(show[1] ? g.text : '', g.end); continue; }
+        }
+        if (name === 'ensuremath') {
+          const g = argAt(s, at);
+          if (g) put(`$${g.text}$`, g.end); else copy(at);
+          continue;
+        }
+        if (name === 'url' || name === 'nolinkurl' || name === 'href' || name === 'path') {
+          const h = /^\s*(?:\[[^\]]*\])?\s*\{((?:[^{}\\]|\\.)*)\}/.exec(s.slice(at));
+          if (!h) { copy(at); continue; }
+          // A bare % in an address is not a comment.
+          const by = /^\s*\\([a-zA-Z]+)\s*$/.exec(h[1]); // \url{\projectpage}
+          if (by && macros[by[1]] && !macros[by[1]].nargs) h[1] = macros[by[1]].body.replace(/^\s*\\(?:url|nolinkurl)\s*\{([^{}]*)\}\s*$/, '$1');
+          put(`\\${name === 'href' ? 'href' : 'url'}{${h[1].replace(/(^|[^\\])%/g, '$1\\%')}}`, at + h[0].length);
+          continue;
+        }
+        if (/^(?:subfloat|subfigure|subtable|subcaptionbox)$/.test(name)) {
+          // subfig's \subfloat[caption]{content}, as the environment.
+          let cap = null, body = null;
+          if (name === 'subcaptionbox') {
+            if (s[at] === '*') at++;
+            cap = groupAt(s, at);
+            const w = cap && optAt(s, cap.end);
+            body = cap && groupAt(s, (w || cap).end);
+          } else {
+            const a = optAt(s, at), b = a && optAt(s, a.end);
+            cap = b || a;
+            body = groupAt(s, cap ? cap.end : at);
+          }
+          if (!body) { copy(at); continue; }
+          const w = /\\includegraphics\*?\s*\[[^\]]*?width\s*=\s*([\d.]*\s*\\(?:linewidth|textwidth|columnwidth|hsize))/.exec(body.text);
+          again(`\\begin{${name === 'subtable' ? 'subtable' : 'subfigure'}}{${w ? w[1] : ''}}${body.text}${cap ? `\\caption{${cap.text}}` : ''}\\end{${name === 'subtable' ? 'subtable' : 'subfigure'}}`, body.end);
+          continue;
+        }
+        // A teaser hung on the title: \apptocmd{\@maketitle}{…}{}{}.
+        if (name === 'apptocmd' ) {
+          const g = [];
+          for (let e = at, k = 0; k < 4; k++) { const b = groupAt(s, e); if (!b) break; g.push(b); e = b.end; }
+          if (name === 'apptocmd' && g.length === 4) {
+            if (/^\s*\\@?maketitle\s*$/.test(g[0].text)) afterTitle += flat(g[1].text);
+            put('', g[3].end);
+            continue;
+          }
+        }
+        if (name === 'maketitle' && afterTitle) {
+          const more = afterTitle;
+          afterTitle = '';
+          out += '\\maketitle ';
+          again(`\\begin{center}${more}\\end{center}`, at);
+          continue;
+        }
+        if (/^(?:acks?|acknowledge?ments?)$/.test(name) && !macros[name]) {
+          const g = groupAt(s, at);
+          again(`\\section*{Acknowledgments} ${g ? g.text : ''}`, g ? g.end : at);
+          continue;
+        }
+        if (name === 'maketitlesupplementary') { put('\\section*{Supplementary Material}', at); continue; }
+        if (name === 'link') { // AAAI's \link{Code}{https://…}
+          const a = groupAt(s, at), b = a && groupAt(s, a.end);
+          if (b && /^\s*(?:https?:|www\.)/.test(b.text)) { put(`\\par\\textbf{${a.text}} --- \\url{${b.text.trim()}}\\par `, b.end); continue; }
+        }
+        if (name === 'centerline') {
+          const g = groupAt(s, at);
+          if (g) { again(`\\begin{center}${g.text}\\end{center}`, g.end); continue; }
+        }
+        if (name === 'verb' || name === 'lstinline') {
+          const h = /^\*?(?:\[[^\]]*\])?([^a-zA-Z\s])/.exec(s.slice(at));
+          if (h) {
+            const end = s.indexOf(h[1] === '{' ? '}' : h[1], at + h[0].length);
+            if (end > 0) { copy(end + 1); continue; }
+          }
+        }
+        // Lengths and page settings carry nothing to show.
+        const len = /^(?:tabcolsep|arraycolsep|parindent|parskip|baselineskip|lineskip|topsep|itemsep|parsep|partopsep|leftmargin|floatsep|textfloatsep|intextsep|dblfloatsep|dbltextfloatsep|abovecaptionskip|belowcaptionskip|abovedisplayskip|belowdisplayskip|abovedisplayshortskip|belowdisplayshortskip|fboxsep|fboxrule|arrayrulewidth|aboverulesep|belowrulesep|cmidrulekern|heavyrulewidth|lightrulewidth|spaceskip|xspaceskip|columnsep|hsize|looseness|tolerance|emergencystretch|hbadness|vbadness|interfootnotelinepenalty|clubpenalty|widowpenalty|hskip|kern|penalty|vskip|jot)$/.test(name) &&
+          /^\s*=?\s*(?:-?[\d.]+\s*\\?[a-zA-Z@]*(?:\s*(?:plus|minus)\s*-?[\d.]+\s*[a-z]+)*|\\[a-zA-Z]+)/.exec(s.slice(at));
+        if (len) {
+          const v = /^[ \t]*=?[ \t]*(?:-?[\d.]+[ \t]*(?:(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?![a-zA-Z])|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))?(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp|fil+))*|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))/.exec(s.slice(at));
+          if (v) { put(name === 'hskip' ? ' ' : '', at + v[0].length); continue; }
+        }
+        if (name === 'setlength' || name === 'addtolength' || name === 'settowidth') {
+          const h = /^\s*(?:\{\s*\\[a-zA-Z@]+\s*\}|\\[a-zA-Z@]+)\s*/.exec(s.slice(at));
+          const v = h && groupAt(s, at + h[0].length);
+          if (v) { put('', v.end); continue; }
+        }
+
+        if (restated[name]) { again(restated[name], s[at] === '*' ? at + 1 : at); continue; }
+        if (name === 'urldef') {
+          const h = /^\s*\\([a-zA-Z]+)\s*(?:%[^\n]*\n\s*)?\\url\s*(?:\{([^{}]*)\}|(\S)(.*?)\3)/.exec(s.slice(at, at + 600));
+          if (h) { macros[h[1]] = { nargs: 0, dflt: null, body: `\\url{${h[2] || h[4]}}` }; put('', at + h[0].length); continue; }
+        }
+        // etoolbox and ifthen
+        if (/^(?:newtoggle|newboolean|provideboolean|toggletrue|togglefalse|settoggle|setboolean|iftoggle|ifthenelse|ifbool)$/.test(name)) {
+          const a = groupAt(s, at), b = a && groupAt(s, a.end), c2 = b && groupAt(s, b.end);
+          if (a) {
+            const key = a.text.replace(/^\s*\\(?:boolean|toggle)\s*\{([^{}]*)\}\s*$/, '$1').trim();
+            if (/^new|^provide|^toggle/.test(name)) { toggles[key] = name === 'toggletrue'; put('', a.end); continue; }
+            if (/^set/.test(name) && b) { toggles[key] = b.text.trim() === 'true'; put('', b.end); continue; }
+            if (c2) { again((toggles[key] ? b : c2).text, c2.end); continue; }
+          }
+        }
+
+        // ── A macro of the paper ──
+        const macro = macros[name];
+        if (macro) {
+          const [args, end] = argsOf(s, at, macro);
+          again(fill(macro.body, args), end);
+          continue;
+        }
+        copy(at);
+      }
+      return out;
+    }
+
+    function argsOf(s, at, def) {
+      const args = [];
+      if (def.until) {
+        const end = s.indexOf(def.until, at);
+        return end < 0 ? [[''], at] : [[s.slice(at, end)], end + def.until.length];
+      }
+      if (def.dflt !== null) {
+        const o = optAt(s, at);
+        args.push(o ? o.text : def.dflt);
+        if (o) at = o.end;
+      }
+      while (args.length < def.nargs) {
+        const a = argAt(s, at);
+        if (!a) break;
+        args.push(a.text);
+        at = a.end;
+      }
+      return [args, at];
+    }
+
+    return run(src, 0);
+  }
+
+  hx.expand = (source, options) => {
+    try { return expand(source); }
+    catch (error) { hx.report(options, 'the macros are not expanded', error); return String(source || ''); }
+  };
+  hx.groupAt = groupAt;
+})();
+
 // ── src/latex.js ──
 // LaTeX → HTML renderer for blog posts.
 //
@@ -128,15 +650,15 @@ const hx = {};
   const MATH_ENVS = [
     'equation', 'equation*', 'align', 'align*', 'gather', 'gather*',
     'multline', 'multline*', 'eqnarray', 'eqnarray*', 'alignat', 'alignat*',
-    'flalign', 'flalign*', 'displaymath', 'math',
+    'flalign', 'flalign*', 'displaymath', 'math', 'IEEEeqnarray', 'IEEEeqnarray*',
   ];
   const TABULAR_ENVS = ['tabular', 'tabular*', 'tabularx', 'tabulary', 'longtable', 'longtable*'];
   const FLOAT_ENVS = {
-    figure: 'figure', 'figure*': 'figure', wrapfigure: 'figure',
-    table: 'table', 'table*': 'table',
-    algorithm: 'algorithm', 'algorithm*': 'algorithm',
+    figure: 'figure', 'figure*': 'figure', wrapfigure: 'figure', teaserfigure: 'figure', sidewaysfigure: 'figure', SCfigure: 'figure',
+    table: 'table', 'table*': 'table', wraptable: 'table', sidewaystable: 'table', 'sidewaystable*': 'table',
+    algorithm: 'algorithm', 'algorithm*': 'algorithm', algorithm2e: 'algorithm', 'algorithm2e*': 'algorithm',
   };
-  const LIST_ENVS = { itemize: 'ul', enumerate: 'ol', description: 'dl' };
+  const LIST_ENVS = { itemize: 'ul', enumerate: 'ol', description: 'dl', tablenotes: 'ul', compactitem: 'ul', compactenum: 'ol', inparaenum: 'ol', 'enumerate*': 'ol', 'itemize*': 'ul' };
   const QUOTE_ENVS = ['quote', 'quotation', 'verse'];
 
   const NAMES = {
@@ -144,13 +666,13 @@ const hx = {};
       figure: 'Figure', table: 'Table', abstract: 'Abstract', proof: 'Proof',
       theorem: 'Theorem', lemma: 'Lemma', corollary: 'Corollary', proposition: 'Proposition',
       definition: 'Definition', remark: 'Remark', example: 'Example', section: 'Section', equation: 'Equation',
-      references: 'References', algorithm: 'Algorithm',
+      references: 'References', algorithm: 'Algorithm', appendix: 'Appendix', listing: 'Listing', above: 'above',
     },
     zh: {
       figure: '图', table: '表', abstract: '摘要', proof: '证明',
       theorem: '定理', lemma: '引理', corollary: '推论', proposition: '命题',
       definition: '定义', remark: '注', example: '例', section: '节', equation: '式',
-      references: '参考文献', algorithm: '算法',
+      references: '参考文献', algorithm: '算法', appendix: '附录', listing: '代码', above: '上文',
     },
   };
 
@@ -169,12 +691,17 @@ const hx = {};
   };
   const WRAPPERS = {
     textbf: ['<strong>', '</strong>'], textit: ['<em>', '</em>'], emph: ['<em>', '</em>'],
-    textsl: ['<em>', '</em>'], underline: ['<u>', '</u>'], uline: ['<u>', '</u>'],
+    textsl: ['<em>', '</em>'], underline: ['<u>', '</u>'], underbar: ['<u>', '</u>'], ul: ['<u>', '</u>'], uline: ['<u>', '</u>'],
     texttt: ['<code class="latex-tt">', '</code>'], textsc: ['<span class="latex-sc">', '</span>'],
     textsf: ['<span class="latex-sf">', '</span>'], sout: ['<s>', '</s>'], st: ['<s>', '</s>'],
     hl: ['<mark>', '</mark>'], textsuperscript: ['<sup>', '</sup>'], textsubscript: ['<sub>', '</sub>'],
     natexlab: ['', ''], textrm: ['', ''], textup: ['', ''], textmd: ['', ''], textnormal: ['', ''],
     mbox: ['', ''], hbox: ['', ''], text: ['', ''], fbox: ['<span class="latex-fbox">', '</span>'],
+    smash: ['', ''], makecell: ['<span class="latex-stack">', '</span>'], shortstack: ['<span class="latex-stack">', '</span>'],
+    thead: ['<strong class="latex-stack">', '</strong>'], Centerstack: ['<span class="latex-stack">', '</span>'],
+    textls: ['', ''], uppercase: ['', ''], MakeUppercase: ['<span style="text-transform:uppercase">', '</span>'], MakeLowercase: ['<span style="text-transform:lowercase">', '</span>'],
+    IEEEmembership: ['', ''], inst: ['<sup>', '</sup>'], textnumero: ['', ''], uwave: ['<u>', '</u>'], dashuline: ['<u>', '</u>'],
+    IEEEtitleabstractindextext: ['', ''], IEEEraisesectionheading: ['', ''], num: ['', ''], textquote: ['“', '”'], enquote: ['“', '”'],
   };
   const SYMBOLS = {
     ldots: '…', dots: '…', textellipsis: '…', textbackslash: '\\', textasciitilde: '~',
@@ -188,6 +715,16 @@ const hx = {};
     noindent: '', centering: '', raggedright: '', raggedleft: '', nolinebreak: '',
     maketitle: '', tableofcontents: '', newpage: '', clearpage: '', cleardoublepage: '',
     bigskip: '', medskip: '', smallskip: '', protect: '', relax: '', null: '',
+    checkmark: '✓', cmark: '✓', xmark: '✗', dagger: '†', ddagger: '‡', degree: '°', space: ' ', textdagger: '†', textdaggerdbl: '‡',
+    textminus: '−', textrightarrow: '→', textleftarrow: '←', textuparrow: '↑', textdownarrow: '↓', textasteriskcentered: '*',
+    textquotesingle: "'", textquotedbl: '"', textunderscore: '_', textbraceleft: '{', textbraceright: '}', textdollar: '$', textpercent: '%',
+    textalpha: 'α', textbeta: 'β', textmu: 'µ', texttimes: '×', textpm: '±', textonehalf: '½', textordfeminine: 'ª', i: 'ı', j: 'ȷ', DH: 'Ð', dh: 'ð', TH: 'Þ', th: 'þ',
+    XSolidBrush: '✗', Checkmark: '✓', CheckmarkBold: '✔', Letter: '✉', faGithub: '', faEnvelope: '✉', Envelope: '✉', bigstar: '★',
+    begingroup: '', endgroup: '', bgroup: '', egroup: '', selectfont: '', boldmath: '', unboldmath: '', global: '', ignorespaces: '', unskip: '',
+    hss: '', vfil: '', vfill: '', strut: '', break: ' ', allowbreak: '', sloppy: '', fussy: '', flushbottom: '', raggedbottom: '', xspace: '', hrulefill: '',
+    onecolumn: '', balance: '', IEEEpeerreviewmaketitle: '', IEEEdisplaynontitleabstractindextext: '', IEEEoverridecommandlockouts: '', makeatletter: '', makeatother: '',
+    singlespacing: '', doublespacing: '', onehalfspacing: '', justifying: '', landscape: '', footnoterule: '', FloatBarrier: '', listoffigures: '', listoftables: '',
+    slash: '/', leavevmode: '', qed: '<span class="latex-qed">∎</span>', unskip: '', pubidadjcol: '', BIBentryALTinterwordspacing: '', BIBentrySTDinterwordspacing: '', pagebreak: '', nopagebreak: '', begingroup: '', endgroup: '', rlap: '', sep: ', ',
     appendix: '', frontmatter: '', mainmatter: '', backmatter: '', item: '',
     o: 'ø', O: 'Ø', aa: 'å', AA: 'Å', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', ss: 'ß', l: 'ł', L: 'Ł',
     TeX: '<span class="latex-logo">T<span class="e">e</span>X</span>',
@@ -197,6 +734,8 @@ const hx = {};
   };
   // Commands whose arguments are consumed and dropped (preamble / layout noise).
   const DROP_ARGS = {
+    crefformat: 2, Crefformat: 2, crefrangeformat: 2, Crefrangeformat: 2, crefmultiformat: 4, Crefmultiformat: 4, crefalias: 2, pdfbookmark: 2, refstepcounter: 1, addvspace: 1,
+    Description: 1, ead: 1, twemoji: 1, copyrightclause: 1, conference: 1, cormark: 0, iftoggle: 1, authormark: 1, doparttoc: 0, faketableofcontents: 0, etocdepthtag: 1, etocsettagdepth: 2,
     title: 1, author: 1, date: 1, thanks: 1, vspace: 1, 'vspace*': 1, hspace: 1, 'hspace*': 1,
     pagestyle: 1, thispagestyle: 1, pagenumbering: 1, setlength: 2, addtolength: 2,
     setcounter: 2, addtocounter: 2, stepcounter: 1, bibliographystyle: 1, bibliography: 1,
@@ -204,6 +743,12 @@ const hx = {};
     usetikzlibrary: 1, addbibresource: 1, printbibliography: 0, phantom: 1,
     vskip: 0, kern: 0, index: 1, nocite: 1, input: 1, include: 1, usepackage: 1,
     documentclass: 1, newenvironment: 3, renewenvironment: 3, linespread: 1, color: 1,
+    fontsize: 2, fontseries: 1, fontfamily: 1, fontshape: 1, fontencoding: 1, usefont: 4, hphantom: 1, vphantom: 1, captionsetup: 1, markboth: 2, markright: 1,
+    authorrunning: 1, titlerunning: 1, orcidlink: 1, orcidID: 1, orcid: 1, institute: 1, affil: 1, definecolor: 3, colorlet: 2, rowcolors: 3, arrayrulecolor: 1,
+    addcontentsline: 3, addtocontents: 2, etocsettocstyle: 4, phantomsection: 0, enlargethispage: 1, looseness: 0, noalign: 1, vadjust: 1, crefname: 3, Crefname: 3,
+    theoremstyle: 1, newcolumntype: 2, titleformat: 5, titlespacing: 4, sisetup: 1, tcbset: 1, tcbuselibrary: 1, urlstyle: 1, floatname: 2, algsetup: 1, setlist: 1,
+    newlength: 1, newcounter: 1, numberwithin: 2, counterwithin: 2, DeclareGraphicsExtensions: 1, DeclareUnicodeCharacter: 2, hyphenation: 1, bibliographyunit: 0, minitoc: 0,
+    printacronyms: 0, printglossary: 0, acresetall: 0, balance: 0, lstdefinestyle: 2, lstdefinelanguage: 3, setcitestyle: 1, bibpunct: 6, etoctocstyle: 2, tag: 1,
   };
   const ACCENTS = {
     "'": '́', '`': '̀', '^': '̂', '"': '̈', '~': '̃',
@@ -239,7 +784,10 @@ const hx = {};
   // Read a balanced {...} group starting at or after i (skipping whitespace).
   function readGroup(s, i) {
     let j = i;
-    while (j < s.length && /[ \t\n]/.test(s[j])) j++;
+    for (; j < s.length; j++) {
+      if (s[j] === '\u0005') j = s.indexOf('\u0005', j + 1); // a line marker
+      else if (!/[ \t\n]/.test(s[j])) break;
+    }
     if (s[j] !== '{') return null;
     let depth = 0;
     for (let k = j; k < s.length; k++) {
@@ -305,8 +853,8 @@ const hx = {};
       if (c === '{') { depth++; continue; }
       if (c === '}') { depth--; continue; }
       if (c === '\\') {
-        if (s.startsWith('\\begin{', k)) { envDepth++; k += 6; continue; }
-        if (s.startsWith('\\end{', k)) { envDepth--; k += 4; continue; }
+        if (s.startsWith('\\begin{', k)) { envDepth++; k += 5; continue; }
+        if (s.startsWith('\\end{', k)) { envDepth--; k += 3; continue; }
       }
       if (depth === 0 && envDepth === 0) {
         const len = matchAt(s, k);
@@ -332,16 +880,17 @@ const hx = {};
       footnotes: [],
       labels: {},
       macros: {},
-      katexMacros: {},
+      katexMacros: Object.assign({}, MATH_MACROS),
       theorems: {
         theorem: { name: 'theorem', counter: 'theorem' }, lemma: { name: 'lemma', counter: 'lemma' },
         corollary: { name: 'corollary', counter: 'corollary' }, proposition: { name: 'proposition', counter: 'proposition' },
         definition: { name: 'definition', counter: 'definition' }, remark: { name: 'remark', counter: 'remark' },
         example: { name: 'example', counter: 'example' }, proof: { name: 'proof', counter: null },
       },
-      counters: { section: 0, subsection: 0, subsubsection: 0, figure: 0, table: 0, equation: 0, algorithm: 0 },
+      counters: { section: 0, subsection: 0, subsubsection: 0, figure: 0, table: 0, equation: 0, algorithm: 0, listing: 0 },
       bib: {},
       bibAY: {},  // key → { short, year } for natbib author-year entries
+      inMath: [],
       tikzLibs: new Set(),
       tikzPreamble: [],
       tikzPgfplots: false,
@@ -351,25 +900,35 @@ const hx = {};
     };
 
     let s = String(source || '').replace(/\r\n?/g, '\n');
-    if (CJK.test(s)) ctx.names = NAMES.zh;
+    // Chinese words for "Figure" and the like when the text is Chinese, not
+    // for a Chinese comment or an author's name in an English paper.
+    const words = s.replace(/(^|[^\\])%[^\n]*/g, '$1');
+    const cjk = (words.match(/[\u3400-\u9fff]/g) || []).length;
+    if (cjk && cjk * 40 > (words.match(/[a-zA-Z]/g) || []).length) ctx.names = NAMES.zh;
     s = s.split('\n').map((line, i) => line.trim() ? line.replace(/^[ \t]*/, (ws) => `${ws}\u0005${i + 1}\u0005`) : line).join('\n');
 
     // 1. Verbatim-like content first, before comments or math touch it.
-    s = s.replace(/\\begin\{(verbatim\*?|lstlisting|minted)\}([\s\S]*?)\\end\{\1\}/g, (m, env, body) => {
-      let lang = '';
+    s = s.replace(/\\begin\{([vV]erbatim\*?|lstlisting|minted)\}([\s\S]*?)\\end\{\1\}/g, (m, env, body) => {
+      let lang = '', caption = '', label = '';
       if (env === 'lstlisting') {
-        const opt = /^\s*\[([^\]]*)\]/.exec(body);
+        const opt = readOptional(body, 0);
         if (opt) {
-          body = body.slice(opt[0].length);
-          const l = /language\s*=\s*\{?([\w+#-]+)/i.exec(opt[1]);
+          body = body.slice(opt.end);
+          const l = /language\s*=\s*(?:\[[^\]]*\])?\s*\{?([\w+#-]+)/i.exec(opt.content);
           if (l) lang = l[1];
+          caption = optionOf(opt.content, 'caption');
+          label = optionOf(opt.content, 'label');
         }
-      } else if (env === 'minted') {
+      } else if (/^V/.test(env)) body = body.replace(/^\s*\[[^\]]*\]/, '');
+      else if (env === 'minted') {
         const opt = /^\s*(\[[^\]]*\])?\s*\{([^}]*)\}/.exec(body);
         if (opt) { body = body.slice(opt[0].length); lang = opt[2]; }
       }
       body = stripMarks(body);
-      return slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang), true);
+      const code = slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang), true);
+      if (!caption && !label) return code;
+      // A listing with a caption: numbered like a figure, once macros are known.
+      return `\\begin{hxlisting}{${stripMarks(caption)}}{${stripMarks(label)}}${code}\\end{hxlisting}`;
     });
     s = s.replace(/\\(?:verb\*?|lstinline)([^a-zA-Z\s{])([\s\S]*?)\1/g, (m, d, code) =>
       slot(ctx, '<code>' + esc(stripMarks(code)) + '</code>', false));
@@ -459,6 +1018,7 @@ const hx = {};
     for (let pass = 0; pass < 4 && html.includes(SLOT); pass++) {
       html = html.replace(/\u0001(\d+)\u0001/g, (m, n) => ctx.slots[+n].html);
     }
+    html = html.replace(IN_MATH, (m, n) => ctx.inMath[inMathIndex(n)] || m);
     html = html.replace(/\u0002([^\u0002]*)\u0002/g, (m, key) => {
       // \autoref / \cref put "@type:key" in front of the number for the type word.
       if (key.startsWith('@type:')) {
@@ -467,7 +1027,7 @@ const hx = {};
         return word ? esc(word) + '&nbsp;' : '';
       }
       const l = ctx.labels[key];
-      return l ? esc(l.num) : '??';
+      return l ? esc(l.num || ctx.names.above) : '??';
     });
     return html;
   }
@@ -598,6 +1158,42 @@ const hx = {};
     return `<pre class="${cls}"><code class="${cls}">${body}</code></pre>`;
   }
 
+  // A KaTeX macro whose first argument is optional.
+  function withDefault(body, dflt) {
+    return (context) => {
+      let first = dflt;
+      context.consumeSpaces();
+      if (context.future().text === '[') {
+        context.popToken();
+        first = context.consumeArg([']']).tokens.map(t => t.text).reverse().map(t => (/^\\[a-zA-Z]+$/.test(t) ? t + ' ' : t)).join('');
+      }
+      // The rest are KaTeX's to read: #2 is its #1.
+      return body.replace(/#(\d)/g, (m, n) => (n === '1' ? first : '#' + (n - 1)));
+    };
+  }
+
+  // Commands of common packages that KaTeX lacks.
+  const MATH_MACROS = {
+    '\\mbox': '\\text{#1}', '\\emph': '\\textit{#1}', '\\mathlarger': '#1', '\\larger': '', '\\smaller': '', '\\textglotstop': 'ʔ', '\\Bar': '\\bar',
+    '\\milli': 'm', '\\micro': 'µ', '\\nano': 'n', '\\kilo': 'k', '\\mega': 'M', '\\giga': 'G', '\\tera': 'T', '\\centi': 'c', '\\second': 's', '\\metre': 'm', '\\meter': 'm', '\\hertz': 'Hz',
+    '\\ohm': 'Ω', '\\volt': 'V', '\\ampere': 'A', '\\watt': 'W', '\\byte': 'B', '\\bit': 'bit', '\\gram': 'g', '\\minute': 'min', '\\hour': 'h', '\\kelvin': 'K', '\\celsius': '°C', '\\decibel': 'dB', '\\newton': 'N', '\\joule': 'J', '\\radian': 'rad', '\\Hat': '\\hat', '\\Tilde': '\\tilde', '\\Vec': '\\vec', '\\Dot': '\\dot', '\\Ddot': '\\ddot', '\\Check': '\\check',
+    '\\ensuremath': '#1', '\\xspace': '', '\\mathds': '\\mathbb{#1}', '\\mathbbm': '\\mathbb{#1}', '\\mathbbmss': '\\mathbb{#1}',
+    '\\nicefrac': '{#1}/{#2}', '\\sfrac': '{#1}/{#2}', '\\textsc': '\\text{#1}', '\\textsl': '\\textit{#1}', '\\boldmath': '', '\\unboldmath': '',
+    '\\num': '#1', '\\si': '\\mathrm{#1}', '\\SI': '#1\\,\\mathrm{#2}', '\\qty': '#1\\,\\mathrm{#2}', '\\mathpzc': '\\mathcal{#1}', '\\mathbold': '\\boldsymbol{#1}',
+    '\\intertext': '\\text{#1}', '\\eqdef': '\\stackrel{\\text{def}}{=}', '\\triangleq': '\\mathrel{\\stackrel{\\tiny\\triangle}{=}}',
+    '\\protect': '', '\\relax': '', '\\displaylimits': '', '\\hfill': '\\quad', '\\allowdisplaybreaks': '', '\\linebreak': '', '\\medspace': '\\:', '\\checkmark': '✓', '\\mathsmaller': '#1',
+    '\\scaleobj': '#2', '\\hdots': '\\ldots',
+  };
+
+  // The value of `name` in "a=1, name={x, y}".
+  function optionOf(opts, name) {
+    const h = new RegExp(`(?:^|,)\\s*${name}\\s*=\\s*`).exec(opts);
+    if (!h) return '';
+    const rest = opts.slice(h.index + h[0].length);
+    const g = rest[0] === '{' ? readGroup(rest, 0) : null;
+    return (g ? g.content : rest.split(',')[0]).trim();
+  }
+
   // \newcommand / \def / \DeclareMathOperator / \newtheorem → registries.
   function collectDefinitions(ctx, s) {
     const re = /\\(newcommand|renewcommand|providecommand|DeclareMathOperator|def|newtheorem)(\*?)/g;
@@ -617,16 +1213,18 @@ const hx = {};
           counter: m[2] ? null : (shared ? shared.content.trim() : env.content.trim()),
         };
       } else {
-        let name;
+        let name, defArgs = 0;
         if (kind === 'def') {
           const nm = /^\s*\\([a-zA-Z]+)/.exec(s.slice(i)); if (!nm) continue;
           name = nm[1]; i += nm[0].length;
+          const from = i;
           while (s[i] && s[i] !== '{') i++;
+          defArgs = (s.slice(from, i).match(/#\d/g) || []).length;
         } else {
           const g = readArg(s, i); if (!g) continue;
           name = g.content.trim().replace(/^\\/, ''); i = g.end;
         }
-        let nargs = 0;
+        let nargs = defArgs;
         const n = readOptional(s, i);
         if (n && /^\d$/.test(n.content.trim())) { nargs = +n.content.trim(); i = n.end; }
         const dflt = readOptional(s, i); if (dflt) i = dflt.end;
@@ -634,8 +1232,12 @@ const hx = {};
         i = body.end;
         const expansion = stripMarks(kind === 'DeclareMathOperator'
           ? `\\operatorname${m[2] ? '*' : ''}{${body.content}}` : body.content);
-        ctx.macros[name] = { nargs, body: expansion };
-        ctx.katexMacros['\\' + name] = expansion;
+        // The usual "independent of" sign is drawn with \mathpalette.
+        if (/\\mathpalette/.test(body.content)) { ctx.katexMacros['\\' + name] = /\\perp|\\bot/.test(body.content) ? '\\mathrel{\\perp\\!\\!\\!\\perp}' : ''; out += s.slice(last, m.index); last = i; re.lastIndex = i; continue; }
+        // Redefining a sectioning or reference command must not undo it here.
+        if (kind === 'newcommand' || kind === 'DeclareMathOperator' || !/^(?:the[a-zA-Z]+|arraystretch|baselinestretch|(?:sub)*(?:section|paragraph)|cite[a-z]*|ref|label|caption|footnote)$/.test(name)) ctx.macros[name] = { nargs, body: expansion };
+        // \let\old\x \renewcommand{\x}{…\x…} would never end.
+        if (!new RegExp(`\\\\${name}(?![a-zA-Z])`).test(expansion)) ctx.katexMacros['\\' + name] = dflt ? withDefault(expansion, stripMarks(dflt.content)) : expansion;
         if (kind !== 'DeclareMathOperator') ctx.tikzPreamble.push({ text: stripMarks(s.slice(m.index, i)), macro: name });
       }
       out += s.slice(last, m.index);
@@ -645,20 +1247,80 @@ const hx = {};
     return out + s.slice(last);
   }
 
+  // Marks for them that KaTeX takes in text mode: Armenian letters as digits.
+  const IN_MATH = /\u0553([\u0531-\u053a]+)\u0554/g;
+  const inMathMark = (n) => '\u0553' + String(n).replace(/\d/g, (d) => String.fromCharCode(0x531 + +d)) + '\u0554';
+  const inMathIndex = (t) => +t.replace(/[\s\S]/g, (c) => c.charCodeAt(0) - 0x531);
+
+  // What TeX would stop at and a reader wouldn't mind: "$" inside a formula,
+  // and "&" with no alignment around it.
+  function forgive(tex, display) {
+    let out = '', depth = 0, env = 0, loose = false;
+    const text = [];
+    for (let i = 0; i < tex.length; i++) {
+      const c = tex[i];
+      if (c === '\\') {
+        const m = /^\\(?:([a-zA-Z]+)|[\s\S])/.exec(tex.slice(i, i + 40)) || [c];
+        if (m[1] === 'tag' && depth) { // a \tag that got inside a \substack
+          const g = readGroup(tex, i + 4);
+          if (g) { i = g.end - 1; continue; }
+        }
+        if (m[1] === 'begin') env++;
+        else if (m[1] === 'end') env--;
+        else if (m[1] && /^(?:text[a-z]*|mbox|hbox|fbox|intertext|tag|mathrlap|[rlc]lap)$/.test(m[1])) {
+          const g = readGroup(tex, i + m[0].length);
+          if (g) { out += tex.slice(i, g.end); i = g.end - 1; continue; }
+        }
+        out += m[0]; i += m[0].length - 1;
+        continue;
+      }
+      if (c === '$') continue;
+      if (c === '{') depth++;
+      else if (c === '}') depth--;
+      else if (c === '&' && !env && !depth) loose = true;
+      out += c;
+    }
+    return loose ? (display ? `\\begin{align*}${out}\\end{align*}` : out.replace(/(^|[^\\])&/g, '$1')) : out;
+  }
+
   function renderMath(ctx, tex, display) {
     const K = window.katex;
     if (!K) return '<code>' + esc(tex) + '</code>';
+    // References inside \text{…} travel as one private character each, and
+    // become links when the formula is done.
+    tex = tex.replace(/\\(?:eq|auto|c|C|page)?ref\*?\s*\{[^{}]*\}|\\[cC]ite[a-z]*\*?\s*(?:\[[^\]]*\]\s*){0,2}\{[^{}]*\}/g, (m) => {
+      ctx.inMath.push(renderInline(ctx, m));
+      return `\\text{${inMathMark(ctx.inMath.length - 1)}}`;
+    });
+    // What only matters on paper, and boxes around a formula.
+    tex = tex.replace(/\\(?:setlength|addtolength)\s*(?:\{[^{}]*\}|\\[a-zA-Z]+)\s*\{[^{}]*\}|\\(?:vspace|vskip|label|MoveEqLeft(?:\[[^\]]*\])?|belowdisplayskip|abovedisplayskip)\*?(?:\s*\{[^{}]*\})?(?![a-zA-Z])/g, (m) => (m.startsWith('\\MoveEqLeft') ? '&' : ''));
+    for (let k = 0, x; k < 20 && (x = /\\(resizebox|scalebox)\*?(?![a-zA-Z])/.exec(tex)); k++) {
+      let at = x.index + x[0].length;
+      for (let n = x[1] === 'resizebox' ? 2 : 1; n > 0; n--) { const g = readGroup(tex, at); if (g) at = g.end; }
+      const g = readGroup(tex, at);
+      tex = tex.slice(0, x.index) + (g ? g.content.replace(/^\s*\$+|\$+\s*$/g, '').replace(/^\s*\\displaystyle/, '') + tex.slice(g.end) : tex.slice(at));
+    }
+    tex = tex.replace(/\\(begin|end)\{flalign(\*?)\}/g, '\\$1{align$2}');
+    // KaTeX knows CSS colours, not the paper's own.
+    tex = tex.replace(/\\(textcolor|mathcolor|color|colorbox|cellcolor)\s*(\[[^\]]*\])?\s*\{([^{}]*)\}/g, (m, cmd, model, col) => {
+      if (cmd === 'cellcolor') return '';
+      if (cmd === 'mathcolor') cmd = 'textcolor';
+      const css = safeColor(col, model && model.slice(1, -1));
+      const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(css);
+      return `\\${cmd}{${rgb ? '#' + rgb.slice(1).map(n => (+n).toString(16).padStart(2, '0')).join('') : /^(?:#[0-9a-f]{3,8}|[a-z]+)$/i.test(css) ? css : 'black'}}`;
+    });
     try {
       // KaTeX writes every formula twice: the visual HTML and a hidden MathML
       // copy for screen readers. The MathML costs about three quarters of the
       // layout time of a maths-heavy post, so it is dropped and the source is
       // handed to assistive tech as a label instead.
-      const html = K.renderToString(tex, {
-        displayMode: display, throwOnError: false, macros: ctx.katexMacros, output: 'html',
+      const draw = (t, strictly) => K.renderToString(t, {
+        displayMode: display, throwOnError: strictly, macros: ctx.katexMacros, output: 'html',
       });
-      const label = esc(tex.replace(/\s+/g, ' ').trim());
-      return html.replace('<span class="katex">',
-        `<span class="katex" role="math" aria-label="${label}">`);
+      let html;
+      try { html = draw(tex, true); } catch (e) { html = draw(forgive(tex, display), false); }
+      const label = esc(tex.replace(IN_MATH, '').replace(/\s+/g, ' ').trim());
+      return html.replace('<span class="katex">', () => `<span class="katex" role="math" aria-label="${label}">`);
     } catch (e) {
       return '<code>' + esc(tex) + '</code>';
     }
@@ -687,29 +1349,45 @@ const hx = {};
     const envRe = new RegExp('\\\\begin\\{(' + MATH_ENVS.map(e => e.replace('*', '\\*')).join('|') + ')\\}([\\s\\S]*?)\\\\end\\{\\1\\}', 'g');
     s = s.replace(envRe, (m, env, body) => {
       body = stripMarks(body);
+      const name = (key, num) => {
+        ctx.labels[key] = { num, type: 'equation' };
+        anchors += `<span class="latex-anchor" id="${esc(ctx.uid + '-' + key)}"></span>`;
+      };
       const numbered = !env.endsWith('*') && env !== 'displaymath' && env !== 'math';
       const rows = /^(multline|equation)$/.test(env) ? [body] : splitRows(body);
       let anchors = '';
+      const waiting = [];
       const numbers = rows.map(row => {
         const isNumbered = numbered && row.trim() && !/\\(nonumber|notag)\b/.test(row);
-        if (!isNumbered) return null;
+        if (!isNumbered) { // its label goes to the next number there is
+          for (const l of row.matchAll(/\\label\{([^}]*)\}/g)) waiting.push(l[1].trim());
+          return null;
+        }
         ctx.counters.equation++;
         const lbl = /\\label\{([^}]*)\}/.exec(row);
         if (lbl) {
-          const key = lbl[1].trim();
-          ctx.labels[key] = { num: String(ctx.counters.equation), type: 'equation' };
-          anchors += `<span class="latex-anchor" id="${esc(ctx.uid + '-' + key)}"></span>`;
+          name(lbl[1].trim(), String(ctx.counters.equation));
         }
+        for (const key of waiting.splice(0)) name(key, String(ctx.counters.equation));
         return ctx.counters.equation;
       });
+      for (const key of waiting) name(key, numbered && ctx.counters.equation ? String(ctx.counters.equation) : '');
       // Show the number the way LaTeX does; KaTeX takes \tag per row.
       body = rows.map((row, i) => (numbers[i] && !/\\tag\b/.test(row) ? `${row}\\tag{${numbers[i]}}` : row))
         .join('\\\\');
       body = body.replace(/\\label\{[^}]*\}/g, '');
       let tex;
+      if (/^multline/.test(env)) {
+        const n = /\\tag\{[^{}]*\}/.exec(body);
+        const parts = splitRows(n ? body.replace(n[0], '') : body);
+        return slot(ctx, anchors + renderMath(ctx, `\\begin{aligned}${parts.map((p, k) => (k ? '&\\qquad ' : '&') + p).join('\\\\')}\\end{aligned}${n ? n[0] : ''}`, true), false);
+      }
       if (env === 'math') return slot(ctx, renderMath(ctx, body, false), false);
       if (env === 'displaymath') tex = body;
-      else if (env.startsWith('eqnarray')) tex = `\\begin{array}{rcl}${body}\\end{array}`;
+      else if (env.startsWith('IEEEeqnarray')) {
+        const g = readGroup(body, 0);
+        tex = `\\begin{aligned}${(g ? body.slice(g.end) : body).replace(/&\s*(=|\\[a-zA-Z]+|[<>])\s*&/g, '&$1')}\\end{aligned}`;
+      } else if (env.startsWith('eqnarray')) tex = `\\begin{array}{rcl}${body}\\end{array}`;
       else tex = `\\begin{${env}}${body}\\end{${env}}`;
       return slot(ctx, anchors + renderMath(ctx, tex, true), false);
     });
@@ -732,13 +1410,8 @@ const hx = {};
       if (c === '$') {
         const display = s[i + 1] === '$';
         const open = display ? 2 : 1;
-        let j = i + open;
-        while (j < s.length) {
-          if (s[j] === '\\') { j += 2; continue; }
-          if (s[j] === '$' && (!display || s[j + 1] === '$')) break;
-          j++;
-        }
-        if (j < s.length) {
+        const j = hx.mathEnd(s, i + open, display ? '$$' : '$');
+        if (j >= 0) {
           out += slot(ctx, renderMath(ctx, stripMarks(s.slice(i + open, j)), display), false);
           i = j + open - 1;
           continue;
@@ -751,7 +1424,7 @@ const hx = {};
 
   // ── Block level ──
 
-  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage)\b|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
+  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\appendix(?![a-zA-Z])|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage)\b|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
 
   const LAYOUT_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|par|medskip|bigskip|smallskip|vfill|noindent)(?![a-zA-Z])|\\[hv]space\*?\s*\{[^}]*\}|~|\\\\/g;
 
@@ -815,6 +1488,10 @@ const hx = {};
       } else if (/^\\(hrule|rule)/.test(tok)) {
         flush();
         out += tagLine('<hr class="latex-rule">', line);
+      } else if (tok === '\\appendix') {
+        flush();
+        ctx.appendix = true;
+        Object.assign(ctx.counters, { section: 0, subsection: 0, subsubsection: 0 });
       } else if (/^\n|^\\par/.test(tok)) {
         flush();
       }
@@ -826,14 +1503,18 @@ const hx = {};
     return out;
   }
 
+  const plainText = (ctx, tex) => renderInline(ctx, tex).replace(/<[^>]*>|[\u0001\u0002\u0005][^\u0001\u0002\u0005]*[\u0001\u0002\u0005]/g, '')
+    .replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" })[k]).trim();
+
   function renderHeading(ctx, kind, starred, title, rest) {
     const level = { part: 2, chapter: 2, section: 2, subsection: 3, subsubsection: 4 }[kind];
     let num = '';
     if (!starred && /section$/.test(kind)) {
       const c = ctx.counters;
-      if (kind === 'section') { c.section++; c.subsection = 0; c.subsubsection = 0; num = `${c.section}`; }
-      if (kind === 'subsection') { c.subsection++; c.subsubsection = 0; num = `${c.section}.${c.subsection}`; }
-      if (kind === 'subsubsection') { c.subsubsection++; num = `${c.section}.${c.subsection}.${c.subsubsection}`; }
+      const top = (n) => (ctx.appendix ? String.fromCharCode(64 + Math.min(26, Math.max(1, n))) : n);
+      if (kind === 'section') { c.section++; c.subsection = 0; c.subsubsection = 0; num = `${top(c.section)}`; }
+      if (kind === 'subsection') { c.subsection++; c.subsubsection = 0; num = `${top(c.section)}.${c.subsection}`; }
+      if (kind === 'subsubsection') { c.subsubsection++; num = `${top(c.section)}.${c.subsection}.${c.subsubsection}`; }
     }
     // A \label right after the heading names it.
     const lbl = /^\s*\\label\{([^}]*)\}/.exec(rest);
@@ -841,14 +1522,25 @@ const hx = {};
     // The heading carries the id itself, so the same \label must not also
     // render its own anchor further down — that would be a duplicate id.
     if (lbl) (ctx.headingLabels || (ctx.headingLabels = new Set())).add(lbl[1].trim());
-    if (lbl && num) ctx.labels[lbl[1].trim()] = { num, type: 'section' };
+    // Without a number, a reference to it shows its title.
+    if (lbl) ctx.labels[lbl[1].trim()] = num ? { num, type: 'section' } : { num: plainText(ctx, title), type: 'title' };
     ctx.currentRef = num ? { num, type: 'section' } : null;
     return `<h${level}${id ? ` id="${esc(id)}"` : ''}>` +
       (num ? `<span class="latex-secnum">${num}</span>` : '') +
       renderInline(ctx, title) + `</h${level}>`;
   }
 
+  // One environment that can't be rendered must not take the page with it:
+  // its words are shown instead.
   function renderEnvironment(ctx, env, body) {
+    try { return environment(ctx, env, body); }
+    catch (error) {
+      hx.report(hx.current, `the environment ${env}`, error);
+      return `<p>${esc(stripMarks(body).replace(/\u0001\d+\u0001/g, ' ').replace(/\\[a-zA-Z]+\*?|[{}]/g, ' ').replace(/\s+/g, ' ').trim())}</p>`;
+    }
+  }
+
+  function environment(ctx, env, body) {
     const base = env.replace(/\*$/, '');
     if (LIST_ENVS[env]) return renderList(ctx, env, body);
     if (TABULAR_ENVS.includes(env)) return renderTabular(ctx, env, body, null);
@@ -863,6 +1555,29 @@ const hx = {};
     if (env === 'abstract') {
       return '<div class="latex-abstract"><p class="latex-abstract-title">' + ctx.names.abstract + '</p>' +
         renderBlocks(ctx, body) + '</div>';
+    }
+    if (env === 'hxlisting') {
+      const c = readGroup(body, 0), l = readGroup(body, c.end), key = l.content.trim();
+      const num = String(++ctx.counters.listing);
+      if (key) ctx.labels[key] = { num, type: 'listing' };
+      return `<figure class="latex-float latex-listing"${key ? ` id="${esc(ctx.uid + '-' + key)}"` : ''}>` +
+        (c.content.trim() ? `<figcaption><span class="latex-cap-label">${ctx.names.listing} ${num}${ctx.names === NAMES.zh ? '' : ':'}</span> ${renderInline(ctx, c.content)}</figcaption>` : '') +
+        `${body.slice(l.end).trim()}</figure>`;
+    }
+    if (env === 'appendices') return renderBlocks(ctx, '\\appendix ' + body);
+    if (/^(?:acks?|acknowledg(?:e)?ments?)$/i.test(env)) return `<h2>${esc(ctx.names === NAMES.zh ? '致谢' : 'Acknowledgments')}</h2>` + renderBlocks(ctx, body);
+    if (/^(?:IEEEkeywords|keywords?|CCSdesc)$/i.test(env)) return renderBlocks(ctx, `\\textbf{${ctx.names === NAMES.zh ? '关键词：' : 'Keywords:'}} ` + body.trim().replace(/\s*\\(?:sep|and|quad|qquad)(?![a-zA-Z])\s*/g, ', '));
+    if (env === 'tcolorbox' || env === 'mdframed' || env === 'framed' || env === 'shaded' || env === 'mybox') {
+      const o = readOptional(body, 0);
+      const opts = o ? stripMarks(o.content) : '';
+      let title = optionOf(opts, 'title') || optionOf(opts, 'frametitle');
+      const label = optionOf(opts, 'label'), kind = optionOf(opts, 'hxbox');
+      if (kind && (label || /\\thetcbcounter/.test(title))) {
+        const num = ctx.counters['box-' + kind] = (ctx.counters['box-' + kind] || 0) + 1;
+        title = title.replace(/\\thetcbcounter(?![a-zA-Z])/g, () => String(num));
+        if (label) ctx.labels[label] = { num: String(num), type: 'box' };
+      }
+      return `<div class="latex-box"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, title)}</div>` : ''}<div class="latex-box-body">${renderBlocks(ctx, o ? body.slice(o.end) : body)}</div></div>`;
     }
     if (env === 'thebibliography') return renderBibliography(ctx, body);
     if (env === 'algorithmic' || env === 'algorithmic*') {
@@ -900,6 +1615,30 @@ const hx = {};
       if (t) chunks[k] = chunks[k].slice(0, t.index);
     }
     const items = chunks.slice(1);
+    // [label=(\roman*), start=3] of enumitem, [(a)] of enumerate.
+    const lead = readOptional(stripMarks(chunks[0]).trim(), 0);
+    const opts = lead ? lead.content : '';
+    let pattern = optionOf(opts, 'label');
+    if (!pattern && tag === 'ol' && opts && !/=|^\s*(?:\w{2,})\b/.test(opts)) {
+      pattern = opts.replace(/[1aAiI](?![a-zA-Z])/, (c) => ({ 1: '\\arabic*', a: '\\alph*', A: '\\Alph*', i: '\\roman*', I: '\\Roman*' })[c]);
+    }
+    if (tag === 'dl' || /^\\arabic\*\.?$/.test(pattern)) pattern = '';
+    const start = Math.max(1, parseInt(optionOf(opts, 'start'), 10) || 1);
+    const labelOf = (n) => pattern.replace(/\\(arabic|alph|Alph|roman|Roman)\s*\*/g, (m, how) => {
+      if (how === 'arabic') return String(n);
+      if (/alph/i.test(how)) return String.fromCharCode((how === 'alph' ? 96 : 64) + ((n - 1) % 26) + 1);
+      let t = '', k = n;
+      for (const [v, r] of [[50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]) while (k >= v) { t += r; k -= v; }
+      return how === 'Roman' ? t.toUpperCase() : t;
+    });
+    let count = start - 1;
+    if (env.endsWith('*') || env === 'inparaenum') { // inside the sentence
+      return items.map((raw) => {
+        const own = readOptional(raw, 0);
+        const label = own ? own.content : pattern ? labelOf(++count) : tag === 'ol' ? `(${++count})` : '•';
+        return `${renderInline(ctx, label)} ${renderInline(ctx, own ? raw.slice(own.end) : raw).trim()}`;
+      }).join(' ');
+    }
     ctx.listDepth++;
     const types = ['1', 'a', 'i', 'A'];
     const inner = items.map((raw, n) => {
@@ -907,6 +1646,7 @@ const hx = {};
       let label = null;
       const opt = readOptional(raw, 0);
       if (opt) { label = opt.content; raw = raw.slice(opt.end); }
+      else if (pattern) label = labelOf(++count);
       let html = renderBlocks(ctx, raw);
       // A single paragraph stays tight inside its list item.
       if (/^<p[ >][\s\S]*<\/p>$/.test(html) && html.indexOf('<p', 1) < 0) html = html.replace(/^<p[^>]*>/, '').slice(0, -4);
@@ -916,14 +1656,14 @@ const hx = {};
     }).join('');
     ctx.listDepth--;
     const type = tag === 'ol' ? ` type="${types[ctx.listDepth % 4]}"` : '';
-    return `<${tag} class="latex-list"${type}>${inner}</${tag}>`;
+    return `<${tag} class="latex-list"${type}${tag === 'ol' && start > 1 ? ` start="${start}"` : ''}>${inner}</${tag}>`;
   }
 
   const SUBFLOAT_ENVS = ['subfigure', 'subtable', 'minipage'];
 
   // \caption{...} → a block slot rendered in place (above or below the content).
   function replaceCaptions(ctx, body, label) {
-    body = body.replace(/\\caption\*?\s*(?:\[[^\]]*\])?\s*(?=\{)/g, '\\caption');
+    body = body.replace(/\\caption(?:of\s*\{[^}]*\}|\*)?\s*(?:\[(?:[^\[\]]|\[[^\]]*\])*\])?\s*(?=\{)/g, '\\caption');
     let out = '', i = 0, k;
     while ((k = body.indexOf('\\caption', i)) >= 0) {
       const g = readGroup(body, k + 8);
@@ -959,7 +1699,7 @@ const hx = {};
   // are rendered first so their captions and labels stay theirs.
   function renderFloat(ctx, kind, env, body) {
     const prev = ctx.currentRef;
-    if (env === 'wrapfigure') {
+    if (env === 'wrapfigure' || env === 'wraptable') {
       const o = readOptional(body, 0);
       let j = o ? o.end : 0;
       for (let a = 0; a < 2; a++) { const g = readGroup(body, j); if (g) j = g.end; }
@@ -995,9 +1735,9 @@ const hx = {};
       return slot(ctx, renderSubfloat(ctx, e === 'subtable' ? 'table' : kind, n || String(ctx.counters[kind] + 1), b), true);
     });
 
-    if (n) top = replaceCaptions(ctx, top, capLabel(ctx, kind, n));
-    const lab = takeLabels(ctx, top, n, kind);
-    const html = renderBlocks(ctx, lab.body);
+    const lab = takeLabels(ctx, n ? replaceCaptions(ctx, top, capLabel(ctx, kind, n)) : top, n, kind);
+    const html = kind === 'algorithm' && ALG2E.test(lab.body) && !/\\begin\{algorithmic/.test(lab.body)
+      ? renderAlgorithm2e(ctx, lab.body) : renderBlocks(ctx, lab.body);
     ctx.currentRef = prev;
     return `<figure class="latex-float latex-float-${kind}"${lab.id ? ` id="${esc(lab.id)}"` : ''}>${html}</figure>`;
   }
@@ -1007,6 +1747,8 @@ const hx = {};
     const o = readOptional(body, 0);
     const w = readGroup(body, o ? o.end : 0);
     const width = w ? cssWidth(w.content) : '';
+    const of = /\\captionof\s*\{\s*(figure|table|algorithm)\s*\}/.exec(body);
+    if (of) kind = of[1];
     const inner = renderFloat(ctx, kind, 'minipage', w ? body.slice(w.end) : body);
     return inner.replace('<figure class="latex-float', `<figure${width ? ` style="width:${width}"` : ''} class="latex-subfloat latex-float`);
   }
@@ -1051,7 +1793,16 @@ const hx = {};
     Require: 'Require', Ensure: 'Ensure', Input: 'Input', Output: 'Output', Initialize: 'Initialize',
   };
 
+  // The algorithmic package writes \STATE, \IF, \ENDIF …
+  const ALG_CAPS = {
+    STATE: 'State', IF: 'If', ELSIF: 'ElsIf', ELSE: 'Else', ENDIF: 'EndIf', FOR: 'For', FORALL: 'ForAll', ENDFOR: 'EndFor',
+    WHILE: 'While', ENDWHILE: 'EndWhile', REPEAT: 'Repeat', UNTIL: 'Until', LOOP: 'Loop', ENDLOOP: 'EndLoop',
+    REQUIRE: 'Require', ENSURE: 'Ensure', INPUT: 'Input', OUTPUT: 'Output', RETURN: 'Return', COMMENT: 'Comment', PRINT: 'Print', STATEX: 'Statex',
+  };
+
   function renderAlgorithmic(ctx, body, numbered) {
+    body = body.replace(/\\([A-Z]{2,})(?![a-zA-Z])/g, (m, w) => (ALG_CAPS[w] ? '\\' + ALG_CAPS[w] : m))
+      .replace(/\\(?:LComment|Comment\*)(?![a-zA-Z])/g, '\\Comment').replace(/\\Print(?![a-zA-Z])/g, '\\State \\textbf{print} ');
     const kw = (t) => `<span class="latex-alg-kw">${t}</span>`;
     const lines = [];
     let indent = 0, i = 0;
@@ -1112,11 +1863,100 @@ const hx = {};
       }
     }
 
+    return algLines(lines, numbered);
+  }
+
+  function algLines(lines, numbered) {
     const items = lines.map((l, n) =>
       `<div class="latex-alg-line" style="padding-left:${l.indent * 1.4}em">` +
       (numbered ? `<span class="latex-alg-num">${l.numbered ? lines.slice(0, n + 1).filter(x => x.numbered).length : ''}</span>` : '') +
       `<span>${l.html}</span></div>`).join('');
     return `<div class="latex-alg${numbered ? ' numbered' : ''}">${items}</div>`;
+  }
+
+  // ── algorithm2e: \KwIn{…}, \For{…}{…}, statements that end with \; ──
+  const ALG2E = /\\(?:;|Kw[A-Z]|SetK|SetAlgo|DontPrintSemicolon|For(?:Each|All)?\s*\{|If\s*\{|eIf|While\s*\{|Repeat\s*\{|LinesNumbered)/;
+  function renderAlgorithm2e(ctx, body) {
+    const kw = (t) => `<span class="latex-alg-kw">${t}</span>`;
+    const lines = [], captions = [];
+    const inputs = { KwIn: 'Input', KwOut: 'Output', KwData: 'Data', KwResult: 'Result', Input: 'Input', Output: 'Output', KwInput: 'Input', KwOutput: 'Output' };
+    const words = { KwTo: 'to', KwRet: 'return', Return: 'return', KwBy: 'by', KwAnd: 'and' };
+    const fns = {}, progs = { Fn: 'function', Function: 'function', Procedure: 'procedure' }, comments = new Set(['tcp', 'tcc', 'Comment', 'tcm']);
+    body = body.replace(/\u0001(\d+)\u0001/g, (m, n) => (/^<figcaption/.test(ctx.slots[+n].html) ? (captions.push(m), '') : m));
+    // \SetKwInOut{Input}{Input}, \SetKwFunction{F}{Name}, …
+    for (let x, re = /\\SetKw(InOut|Input|Function|Prog|Comment|Data|For|Repeat|IF|Switch|)(?![a-zA-Z])/g; (x = re.exec(body));) {
+      const a = readGroup(body, re.lastIndex), b = a && readGroup(body, a.end);
+      if (!b) continue;
+      let end = b.end;
+      if (/^(?:InOut|Input)$/.test(x[1])) inputs[a.content.trim()] = b.content;
+      else if (x[1] === '') words[a.content.trim()] = b.content;
+      else if (x[1] === 'Comment') { comments.add(a.content.trim()); }
+      else if (x[1] === 'Prog') progs[a.content.trim()] = b.content;
+      else a.content.split(',').forEach((n, k) => { fns[n.trim()] = b.content.split(',')[k] || n; });
+      for (let k = { Comment: 1, Prog: 2, For: 4, Repeat: 1, IF: 6, Switch: 7 }[x[1]] || 0; k > 0; k--) { const g = readGroup(body, end); if (!g) break; end = g.end; }
+      body = body.slice(0, x.index) + body.slice(end);
+      re.lastIndex = x.index;
+    }
+    const numbered = /\\LinesNumbered|\\nl(?![a-zA-Z])/.test(body);
+    const OPEN = { If: ['if', 'then'], uIf: ['if', 'then'], lIf: ['if', 'then'], ElseIf: ['else if', 'then'], uElseIf: ['else if', 'then'], lElseIf: ['else if', 'then'],
+      For: ['for', 'do'], lFor: ['for', 'do'], ForEach: ['for each', 'do'], lForEach: ['for each', 'do'], ForAll: ['for all', 'do'], lForAll: ['for all', 'do'],
+      While: ['while', 'do'], lWhile: ['while', 'do'], Switch: ['switch', 'do'], Case: ['case', 'do'], uCase: ['case', 'do'] };
+    const block = (s, indent) => {
+      let text = '';
+      const push = (html, plain) => lines.push({ indent, html, numbered: !plain });
+      const inline = (t) => renderInline(ctx, t.replace(/\\([a-zA-Z]+)(?![a-zA-Z])\s*(\{)?/g, (m, n, g) => (words[n] && !(n in WRAPPERS) ? `\\textbf{${words[n]}} ${g || ''}` : m))
+        .replace(/\\([a-zA-Z]+)\s*\{/g, (m, n) => (fns[n] ? `\\texttt{${fns[n]}}(\u0007{` : m)).replace(/\u0007(\{(?:[^{}]|\{[^{}]*\})*\})/g, '$1)').replace(/\\([a-zA-Z]+)(?![a-zA-Z])/g, (m, n) => (fns[n] ? `\\texttt{${fns[n]}}` : m)));
+      const flush = () => { const t = text.trim(); text = ''; if (stripMarks(t).trim()) { const h = inline(stripMarks(t).trim()); if (h.trim()) push(h); } };
+      for (let i = 0; i < s.length;) {
+        const m = s[i] === '\\' && /^\\([a-zA-Z]+|.)/.exec(s.slice(i, i + 60));
+        if (!m) { text += s[i++]; continue; }
+        const n = m[1];
+        let j = i + m[0].length;
+        const arg = () => { const g = readGroup(s, j); if (g) j = g.end; return g ? g.content : ''; };
+        const side = () => { // \If(\tcp*[h]{note}){…}
+          const p = /^\s*\(((?:[^()]|\([^()]*\))*)\)/.exec(s.slice(j));
+          if (!p) return '';
+          j += p[0].length;
+          const g = /\{([\s\S]*)\}\s*$/.exec(p[1]);
+          return g ? ` <span class="latex-alg-comment">▷ ${inline(g[1])}</span>` : '';
+        };
+        if (n === ';') { flush(); i = j; continue; }
+        if (inputs[n] && /^\s*\{/.test(s.slice(j))) { flush(); push(`${kw(inline(inputs[n]) + ':')} ${inline(arg())}`, true); i = j; continue; }
+        if (OPEN[n]) {
+          flush();
+          const note = side(), [a, b] = OPEN[n], cond = arg(), inner = arg();
+          push(`${kw(a)} ${inline(cond)} ${kw(b)}${note}`);
+          block(inner, indent + 1); i = j; continue;
+        }
+        if (n === 'eIf') {
+          flush();
+          const note = side(), cond = arg(), yes = arg(), no = arg();
+          push(`${kw('if')} ${inline(cond)} ${kw('then')}${note}`); block(yes, indent + 1);
+          push(kw('else')); block(no, indent + 1); i = j; continue;
+        }
+        if (/^[ul]?Else$/.test(n)) { flush(); const note = side(); push(kw('else') + note); block(arg(), indent + 1); i = j; continue; }
+        if (n === 'Repeat') { flush(); const note = side(), cond = arg(); push(kw('repeat') + note); block(arg(), indent + 1); push(`${kw('until')} ${inline(cond)}`); i = j; continue; }
+        if (n === 'Begin') { flush(); push(kw('begin')); block(arg(), indent + 1); push(kw('end')); i = j; continue; }
+        if (progs[n] && /^\s*\{/.test(s.slice(j))) { flush(); push(`${kw(inline(progs[n]))} ${inline(arg())}`); block(arg(), indent + 1); i = j; continue; }
+        if (comments.has(n) && /^\*?\s*(?:\[[^\]]*\])?\s*\{/.test(s.slice(j))) {
+          j += /^\*?\s*(?:\[[^\]]*\])?/.exec(s.slice(j))[0].length;
+          const own = stripMarks(text).trim() === '';
+          flush();
+          const note = `<span class="latex-alg-comment">▷ ${inline(arg())}</span>`;
+          // \tcp* stands at the end of the line before it.
+          if (own && lines.length && /^\\[a-zA-Z]+\*/.test(s.slice(i))) lines[lines.length - 1].html += ' ' + note; else push(note);
+          i = j; continue;
+        }
+        if (/^(?:SetAlgo[A-Z]|DontPrintSemicolon|LinesNumbered|LinesNotNumbered|SetNlSty|SetArgSty|SetFuncSty|SetKwSty|SetCommentSty|SetInd|IncMargin|DecMargin|SetSideCommentRight|SetSideCommentLeft|SetAlCap|SetAlFnt|ResetInOut|PrintSemicolon|BlankLine|nl|SetNoFillComment|AlgoDontDisplayBlockMarkers|RestyleAlgo|label)/.test(n)) {
+          while (/^\s*\{/.test(s.slice(j)) && n !== 'BlankLine') arg();
+          i = j; continue;
+        }
+        text += m[0]; i = j;
+      }
+      flush();
+    };
+    block(body.replace(/^\s*\[[^\]]*\]/, ''), 0);
+    return captions.join('') + algLines(lines, numbered);
   }
 
   function renderBibliography(ctx, body) {
@@ -1165,7 +2005,7 @@ const hx = {};
       (note ? ` <span class="latex-thm-note">(${renderInline(ctx, note)})</span>` : '') +
       (isProof ? '.' : (ctx.names === NAMES.zh ? '' : '.')) + '</span> ';
     let html = renderBlocks(ctx, body);
-    if (/^<p[ >]/.test(html)) html = html.replace(/^(<p[^>]*>)/, '$1' + head);
+    if (/^<p[ >]/.test(html)) html = html.replace(/^(<p[^>]*>)/, (m) => m + head);
     else html = '<p>' + head + '</p>' + html;
     if (isProof) {
       const qed = '<span class="latex-qed">∎</span>';
@@ -1215,7 +2055,7 @@ const hx = {};
     return cols;
   }
 
-  const RULE_RE = /^\s*\\(hline|toprule|midrule|bottomrule|cline|cmidrule|specialrule|addlinespace|morecmidrules|endhead|endfirsthead|endfoot|endlastfoot)\b/;
+  const RULE_RE = /^\s*\\(hline|toprule|midrule|bottomrule|cline|cmidrule|specialrule|addlinespace|morecmidrules|endhead|endfirsthead|endfoot|endlastfoot|Xhline|hlineB|hdashline|cdashline|firsthline|lasthline|noalign|arrayrulecolor|pagebreak|nopagebreak)\b/;
 
   function renderTabular(ctx, env, body, captionHtml) {
     let i = 0;
@@ -1228,11 +2068,15 @@ const hx = {};
     body = specG ? body.slice(specG.end) : body.slice(i);
 
     // longtable may carry its own caption.
-    body = body.replace(/\\caption\*?\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}\s*(\\\\)?/, (m, cap) => {
+    const capAt = /\\caption\*?\s*(?:\[[^\]]*\])?\s*(?=\{)/.exec(body);
+    const capText = capAt && readGroup(body, capAt.index + capAt[0].length);
+    if (capText) {
+      const cap = capText.content;
+      body = body.slice(0, capAt.index) + body.slice(capText.end).replace(/^\s*(?:\\label\{[^}]*\})?\s*\\\\/, (m) => m.replace('\\\\', ''));
       const n = ++ctx.counters.table;
+      ctx.currentRef = { num: String(n), type: 'table' };
       captionHtml = `<figcaption><span class="latex-cap-label">${ctx.names.table} ${n}${ctx.names === NAMES.zh ? '' : ':'}</span> ${renderInline(ctx, cap)}</figcaption>`;
-      return '';
-    });
+    }
 
     const rawRows = splitTopLevel(body, (s, k) => {
       if (s.startsWith('\\\\', k)) {
@@ -1247,11 +2091,13 @@ const hx = {};
     let pending = [];
     rawRows.forEach(raw => {
       const lm = /\u0005(\d+)\u0005/.exec(raw);
-      let rest = stripMarks(raw);
+      let rest = stripMarks(raw).replace(/^\s*(?:\\par(?![a-zA-Z])\s*)+/, '');
       let m;
       while ((m = RULE_RE.exec(rest))) {
         let j = m[0].length;
-        const kind = m[1];
+        const kind = { Xhline: 'toprule', hlineB: 'toprule', hdashline: 'hline', cdashline: 'cline', firsthline: 'hline', lasthline: 'hline' }[m[1]] || m[1];
+        if (/^(?:Xhline|hlineB|noalign|arrayrulecolor)$/.test(m[1])) { const g = readGroup(rest, j); if (g) j = g.end; }
+        if (/^(?:hdashline|cdashline|toprule|midrule|bottomrule|cmidrule|arrayrulecolor)$/.test(m[1])) { const o = readOptional(rest, j); if (o) j = o.end; }
         let trim = '';
         if (kind === 'cmidrule') {
           const t = /^\s*\(([^)]*)\)/.exec(rest.slice(j));
@@ -1264,7 +2110,7 @@ const hx = {};
         }
         if (kind === 'specialrule') { for (let a = 0; a < 3; a++) { const g = readGroup(rest, j); if (g) j = g.end; } }
         if (kind === 'addlinespace') { const o = readOptional(rest, j); if (o) j = o.end; }
-        if (!/^(addlinespace|endhead|endfirsthead|endfoot|endlastfoot|morecmidrules)$/.test(kind)) pending.push({ kind, range, trim });
+        if (!/^(addlinespace|endhead|endfirsthead|endfoot|endlastfoot|morecmidrules|noalign|arrayrulecolor|pagebreak|nopagebreak)$/.test(kind)) pending.push({ kind, range, trim });
         rest = rest.slice(j);
       }
       // \rowcolor must open the row.
@@ -1297,6 +2143,14 @@ const hx = {};
         while (rowspanLeft[col] > 0 && !raw.trim()) { rowspanLeft[col]--; col++; return; }
         let span = 1, rowspan = 1, align = cols[col] ? cols[col].align : 'left', content = raw.trim();
         let colSpec = cols[col];
+        let cellBg = null;
+        const takeBg = () => {
+          content = content.replace(/\\cellcolor\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/, (m, model, c) => {
+            cellBg = safeColor(c, model);
+            return '';
+          }).trim();
+        };
+        takeBg();
         const mc = /^\\multicolumn\s*\{(\d+)\}\s*/.exec(content);
         if (mc) {
           span = +mc[1];
@@ -1306,21 +2160,20 @@ const hx = {};
             const c = parseColumnSpec(spec.content)[0];
             if (c) { align = c.align; colSpec = { ...c, left: c.left, right: spec.content.trim().endsWith('|') }; }
           }
-          content = inner ? inner.content : '';
+          content = inner ? inner.content.trim() : '';
+          takeBg();
         }
-        const mr = /^\\multirow\s*(?:\[[^\]]*\])?\s*\{(\d+)\}\s*/.exec(content);
+        const mr = /^\\multirow\s*(?:\[[^\]]*\])?\s*(?:\{\s*(-?[\d.]+)\s*\}|(\d))\s*/.exec(content);
         if (mr) {
-          rowspan = +mr[1];
-          const w = readGroup(content, mr[0].length);
-          const inner = w && readGroup(content, w.end);
+          // A negative count (with colortbl) is written in the last row.
+          rowspan = Math.max(1, Math.min(rows.length - r, Math.round(+(mr[1] || mr[2])) || 1));
+          const w = readArg(content, mr[0].length);
+          const o = readOptional(content, w.end);
+          const inner = readGroup(content, o ? o.end : w.end);
           content = inner ? inner.content : '';
           for (let k = 0; k < span; k++) rowspanLeft[col + k] = rowspan - 1;
         }
-        let cellBg = null;
-        content = content.replace(/\\cellcolor\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/, (m, model, c) => {
-          cellBg = safeColor(c, model);
-          return '';
-        }).trim();
+        takeBg();
         const cls = [];
         if (colSpec && colSpec.left) cls.push('vl');
         const lastCol = cols[col + span - 1];
@@ -1449,6 +2302,7 @@ const hx = {};
     }
 
     if (WRAPPERS[name]) {
+      if (/^(?:makecell|shortstack|thead|Centerstack|num)$/.test(name)) { if (s[end] === '*') end++; const o = readOptional(s, end); if (o) end = o.end; }
       const a = readArg(s, end);
       const [open, close] = WRAPPERS[name];
       return { html: open + renderInline(ctx, a.content) + close, end: a.end };
@@ -1471,6 +2325,91 @@ const hx = {};
         // theme without losing what the author wrote.
         return { html: `<span class="latex-color" style="--author-color:${safeColor(col.content, o && o.content)}">${renderInline(ctx, txt.content)}</span>`, end: txt.end };
       }
+      case 'eg': case 'Eg': case 'ie': case 'Ie': case 'cf': case 'Cf': case 'etc': case 'wrt': case 'dof': case 'etal': case 'vs': case 'aka': case 'viz': {
+        // The Latin of cvpr.sty; its \onedot adds the last full stop.
+        const word = { eg: 'e.g', Eg: 'E.g', ie: 'i.e', Ie: 'I.e', cf: 'cf', Cf: 'Cf', etc: 'etc', wrt: 'w.r.t', dof: 'd.o.f', etal: 'et al', vs: 'vs', aka: 'a.k.a', viz: 'viz' }[name];
+        const it = /^(?:eg|ie|cf|etal)$/i.test(name);
+        const skip = s.startsWith('{}', end) ? 2 : 0;
+        return { html: (it ? `<em>${word}</em>` : word) + (s[end + skip] === '.' ? '' : '.'), end: end + skip };
+      }
+      case 'onedot': return { html: s[end] === '.' ? '' : '.', end };
+      case 'crefrange': case 'Crefrange': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: renderInline(ctx, `\\cref{${a.content}}–\\ref{${b.content}}`), end: b.end };
+      }
+      case 'epigraph': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: slot(ctx, `<blockquote class="latex-epigraph"><p>${renderInline(ctx, a.content)}</p><p>${renderInline(ctx, b.content)}</p></blockquote>`, true), end: b.end };
+      }
+      case 'diagbox': case 'backslashbox': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: `${renderInline(ctx, a.content)} \\ ${renderInline(ctx, b.content)}`, end: b.end };
+      }
+      case 'nth': {
+        const g = readGroup(s, end); if (!g) break;
+        const n = g.content.trim(), t = /1\d$/.test(n) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n.slice(-1)] || 'th';
+        return { html: `${esc(n)}<sup>${t}</sup>`, end: g.end };
+      }
+      case 'textcircled': {
+        const g = readGroup(s, end); if (!g) break;
+        const n = +g.content.trim();
+        return { html: n > 0 && n < 21 ? String.fromCharCode(0x245f + n) : `(${renderInline(ctx, g.content)})`, end: g.end };
+      }
+      case 'rule': {
+        const o = readOptional(s, end), a = readGroup(s, o ? o.end : end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: '', end: b.end };
+      }
+      case 'doi': case 'Url': {
+        const g = readGroup(s, end); if (!g) break;
+        const id = unescapeUrl(g.content.trim()).replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '');
+        const url = /^10\.\d/.test(id) ? `https://doi.org/${encodeURI(id)}` : /^https?:/.test(id) ? id : '';
+        return { html: url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(id)}</a>` : esc(id), end: g.end };
+      }
+      case 'ding': {
+        const g = readGroup(s, end); if (!g) break;
+        const n = +g.content;
+        const at = n >= 182 && n <= 191 ? 0x2776 + n - 182 : n >= 172 && n <= 181 ? 0x2460 + n - 172 : n >= 192 && n <= 201 ? 0x2780 + n - 192 : n >= 33 && n <= 126 ? 0x2701 + n - 33 : 0;
+        return { html: at ? String.fromCodePoint(at) : '', end: g.end };
+      }
+      case 'raisebox': case 'parbox': case 'makebox': case 'framebox': case 'rotatebox': case 'scalebox': {
+        const dims = { raisebox: 1, parbox: 1, rotatebox: 1, scalebox: 1 }[name] || 0;
+        const skipOpts = () => { for (let o; (o = readOptional(s, end));) end = o.end; };
+        skipOpts();
+        for (let k = 0; k < dims; k++) { const g = readGroup(s, end); if (!g) break; end = g.end; }
+        skipOpts();
+        const g = readGroup(s, end); if (!g) return { html: '', end };
+        return { html: renderInline(ctx, g.content), end: g.end };
+      }
+      case 'footnotemark': {
+        const o = readOptional(s, end);
+        return { html: o ? `<sup>${esc(o.content)}</sup>` : '', end: o ? o.end : end };
+      }
+      case 'footnotetext': case 'blfootnote': {
+        const o = readOptional(s, end);
+        const a = readGroup(s, o ? o.end : end); if (!a) break;
+        ctx.footnotes.push(renderInline(ctx, a.content));
+        return { html: `<span id="${ctx.uid}-fnref${ctx.footnotes.length}"></span>`, end: a.end };
+      }
+      case 'IEEEPARstart': case 'lettrine': {
+        const o = readOptional(s, end);
+        const a = readGroup(s, o ? o.end : end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: renderInline(ctx, a.content + b.content), end: b.end };
+      }
+      case 'texorpdfstring': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: renderInline(ctx, a.content), end: b.end };
+      }
+      case 'captionof': {
+        const t = readGroup(s, end), o = t && readOptional(s, t.end), c = t && readGroup(s, o ? o.end : t.end); if (!c) break;
+        const kind = ctx.counters[t.content.trim()] != null ? t.content.trim() : 'figure';
+        const n = String(++ctx.counters[kind]);
+        ctx.currentRef = { num: n, type: kind };
+        return { html: `<span class="latex-caption"><span class="latex-cap-label">${capLabel(ctx, kind, n)}</span> ${renderInline(ctx, c.content)}</span>`, end: c.end };
+      }
+      case 'SI': case 'qty': case 'SIrange': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: `${renderInline(ctx, a.content)}&thinsp;${renderInline(ctx, b.content.replace(/\\([a-z]+)/g, (m, u) => ({ percent: '\\%', second: 's', metre: 'm', meter: 'm', kilo: 'k', giga: 'G', mega: 'M', milli: 'm', byte: 'B', hertz: 'Hz', gram: 'g', watt: 'W', hour: 'h', degreeCelsius: '°C' }[u] || u)))}`, end: b.end };
+      }
       case 'colorbox': {
         const col = readGroup(s, end); const txt = col && readArg(s, col.end);
         if (!txt) break;
@@ -1486,7 +2425,7 @@ const hx = {};
         const url = unescapeUrl(u.content);
         return { html: `<a href="${esc(safeUrl(url))}" class="latex-url">${esc(url)}</a>`, end: u.end };
       }
-      case 'footnote': {
+      case 'footnote': case 'tablefootnote': {
         const o = readOptional(s, end); if (o) end = o.end;
         const a = readArg(s, end);
         ctx.footnotes.push(renderInline(ctx, a.content));
@@ -1506,13 +2445,13 @@ const hx = {};
         if (ctx.headingLabels && ctx.headingLabels.has(key)) return { html: '', end: a.end };
         return { html: `<span id="${esc(ctx.uid + '-' + key)}"></span>`, end: a.end };
       }
-      case 'ref': case 'eqref': case 'autoref': case 'cref': case 'Cref': case 'pageref': case 'nameref': {
+      case 'ref': case 'eqref': case 'autoref': case 'cref': case 'Cref': case 'pageref': case 'nameref': case 'footref': case 'labelcref': case 'vref': case 'Autoref': case 'thref': case 'subref': case 'ref*': {
         const a = readGroup(s, end); if (!a) break;
         const keys = a.content.split(',').map(k => k.trim()).filter(Boolean);
         const html = keys.map(key => {
           const link = `<a class="latex-ref" href="#${esc(ctx.uid + '-' + key)}">${REF}${key}${REF}</a>`;
           if (name === 'eqref') return `(${link})`;
-          if (name === 'ref' || name === 'pageref' || name === 'nameref') return link;
+          if (!/^(?:autoref|cref|Cref|vref|Autoref|thref)$/.test(name)) return link;
           return `${REF}@type:${key}${REF}${link}`;
         }).join(', ');
         return { html, end: a.end };
@@ -1520,7 +2459,7 @@ const hx = {};
       case 'cite': case 'citep': case 'citet': case 'parencite': case 'textcite': case 'autocite':
       case 'citealp': case 'citealt': case 'citeauthor': case 'citeyear': case 'citeyearpar':
       case 'Citet': case 'Citep': case 'Citealp': case 'Citealt': case 'Citeauthor':
-      case 'cite*': case 'citep*': case 'citet*': case 'Citet*': case 'Citep*': {
+      case 'citealp*': case 'citealt*': case 'citeauthor*': case 'citenum': case 'supercite': case 'footcite': case 'fullcite': case 'shortcite': case 'citeA': case 'Cite': case 'cite*': case 'citep*': case 'citet*': case 'Citet*': case 'Citep*': {
         const o = readOptional(s, end); if (o) end = o.end;
         const o2 = readOptional(s, end); if (o2) end = o2.end;
         const a = readGroup(s, end); if (!a) break;
@@ -1589,6 +2528,7 @@ const hx = {};
       return { html: '', end };
     }
 
+    if (/^fa[A-Z]/.test(name)) return { html: '', end }; // Font Awesome
     // Unknown: keep the text of any immediately following {arguments}.
     let html = '';
     const o = readOptional(s, end);
@@ -1634,8 +2574,9 @@ const hx = {};
     if (height) style.push(`height:${height[1]}${height[2]}`);
     const scale = /(?:^|,)\s*scale\s*=\s*([\d.]+)/.exec(opts);
     if (scale && !width) style.push(`width:${Math.min(100, Math.round(parseFloat(scale[1]) * 100))}%`);
+    const scaled = scale && !width ? ` data-scale="${scale[1]}"` : '';
     const alt = path.split('/').pop();
-    return `<img class="latex-img" src="${esc(path)}" alt="${esc(alt)}" loading="lazy"${style.length ? ` style="${style.join(';')}"` : ''}>`;
+    return `<img class="latex-img" src="${esc(path)}" alt="${esc(alt)}" loading="lazy"${scaled}${style.length ? ` style="${style.join(';')}"` : ''}>`;
   }
 
   hx.parseLatex = parseLatex;
@@ -1756,7 +2697,7 @@ const hx = {};
     // \vskip 0.3in: the core drops the command; the length goes too.
     each(/\\vskip\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|fil+))*/g,
       (x) => edit(x.index, x.index + x[0].length, ''));
-    if (!info.beamer) preparePaper(src, m, info, edit, each);
+    if (!info.beamer) preparePaper(src, m, info, edit, each, edits);
     if (!info.beamer && (options.bib || options.bbl)) prepareBibliography(src, m, info, edit, each, options);
 
     // ── multicols, and figure*/table* spanning both columns ──
@@ -1821,22 +2762,58 @@ const hx = {};
   // \title, \author (\and, \And, \AND, \thanks), \date, AAAI's \affiliations,
   // and ICML's \icmltitle / \icmlauthor / \icmlaffiliation, shown where
   // \maketitle (or \icmltitle) stands. The core drops them all otherwise.
-  function preparePaper(src, m, info, edit, each) {
+  function preparePaper(src, m, info, edit, each, edits) {
     const p = { title: null, author: null, date: null, affiliations: null, icml: null, at: -1 };
     const arg = (x) => {
       const short = bracket(m, src, x.index + x[0].length, '[', ']');
       return group(m, src, short ? short.end : x.index + x[0].length);
     };
+    // authblk: \author[1]{…} … \affil[1]{…}; Springer: \inst and \institute.
+    const affil = [];
+    each(/\\(aistatstitle|aistatsauthor|aistatsaddress|runningtitle|runningauthor|cortext|titlenote|authornote|authornotemark|subtitle)(?![a-zA-Z])/g, (x) => {
+      const o = bracket(m, src, x.index + x[0].length, '[', ']');
+      const g = group(m, src, o ? o.end : x.index + x[0].length);
+      if (g && /^aistats/.test(x[1])) {
+        if (x[1] === 'aistatstitle') { if (!p.title) { p.title = g.text; p.at = x.index; } }
+        else if (x[1] === 'aistatsauthor') p.author = p.author || g.text;
+        else if (!affil.length) affil.push(...g.text.split(/\\And(?![a-zA-Z])/).map(t => t.replace(/\\hspace\*?\s*\{[^}]*\}/g, '').trim()).filter(Boolean));
+      }
+      edit(x.index, g ? g.end : o ? o.end : x.index + x[0].length, '');
+    });
+    each(/\\affil(?![a-zA-Z])/g, (x) => {
+      const o = bracket(m, src, x.index + x[0].length, '[', ']');
+      const g = group(m, src, o ? o.end : x.index + x[0].length); if (!g) return;
+      affil.push((o ? `\\textsuperscript{${o.text}}` : '') + g.text);
+      edit(x.index, g.end, '');
+    });
+    each(/\\institute(?![a-zA-Z])/g, (x) => {
+      const g = group(m, src, x.index + x[0].length); if (!g) return;
+      const all = g.text.split(/\\and(?![a-zA-Z])/).map(t => t.trim()).filter(Boolean);
+      if (!info.beamer) affil.push(...all.map((t, n) => (all.length > 1 ? `\\textsuperscript{${n + 1}}` : '') + t.replace(/\\email\s*(?=\{)/g, '\\texttt').replace(/\\\\/g, ' ')));
+      edit(x.index, g.end, '');
+    });
+    // ICASSP and Interspeech: \name{A, B} \address{…}
+    each(/\\(name|address)(?=\s*\{)/g, (x) => {
+      if (!/\\(?:usepackage[^\n]*(?:spconf|interspeech)|documentclass[^\n]*interspeech)/i.test(m)) return;
+      const g = group(m, src, x.index + x[0].length); if (!g) return;
+      if (x[1] === 'name') p.author = g.text; else affil.push(...g.text.split(/\\\\/).map(t => t.trim()).filter(Boolean));
+      edit(x.index, g.end, '');
+    });
+    p.affil = affil;
     const authors = []; // every \author, for ACM's one-per-author style
     each(/\\(title|author|date|affiliations)(?![a-zA-Z])/g, (x) => {
       const g = arg(x); if (!g) return;
-      p[x[1]] = g.text;
-      if (x[1] === 'author') authors.push({ at: x.index, name: g.text, lines: [] });
+      const o = x[1] === 'author' && bracket(m, src, x.index + x[0].length, '[', ']');
+      const mark = o && /^[\s\d,*†‡a-z]{1,12}$/.test(o.text) && /\\affil(?![a-zA-Z])/.test(m) ? `\\textsuperscript{${o.text.trim()}}` : '';
+      p[x[1]] = g.text + mark;
+      if (x[1] === 'author') authors.push({ at: x.index, name: g.text + mark, lines: [] });
       edit(x.index, g.end, '');
     });
     // ACM: \email, \affiliation{\institution{…}\city{…}…} and \orcid follow
     // the \author they belong to.
     each(/\\(email|affiliation|additionalaffiliation|orcid)(?![a-zA-Z])/g, (x) => {
+      // Inside an \author or \institute it belongs to that text.
+      if (edits.some(e => x.index >= e[0] && x.index < e[1])) return;
       const g = group(m, src, x.index + x[0].length); if (!g) return;
       const owner = authors.filter(a => a.at < x.index).pop();
       if (owner && x[1] !== 'orcid') {
@@ -1937,6 +2914,9 @@ const hx = {};
   }
 
   function titleBlock(p, inline) {
+    // JMLR's \name, \email and \addr, and IEEE's lists inside \thanks.
+    const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|IEEEcompsoc(?:itemizethanks|thanksitem))(?![a-zA-Z])/g, ' ').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
+    p = Object.assign({}, p, { author: plain(p.author), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: plain(a.name) })) });
     const notes = [];
     const SYM = ['*', '†', '‡', '§', '¶', '‖'];
     // \thanks{…} becomes a symbol, and its text a note under the authors.
@@ -1992,6 +2972,7 @@ const hx = {};
       }).join('') + '</div>';
       if (p.affiliations) affils = p.affiliations.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean).map(l => `<div>${inline(l)}</div>`).join('');
     }
+    if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
     const title = p.title ? `<div class="hatex-title" role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
     const date = p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
     return `<div class="hatex-span hatex-titleblock">${title}${authors}` +
@@ -2010,7 +2991,10 @@ const hx = {};
     if (!at) return;
     let bib = '';
     if (options.bbl) {
-      bib = String(options.bbl).replace(/(^|[^\\])%[^\n]*/g, '$1');
+      bib = hx.expand(String(options.bbl), options).replace(/(^|[^\\])%[^\n]*/g, '$1');
+      // The definitions before the first entry are for BibTeX's own page.
+      const list = /\\begin\{thebibliography\}\s*\{[^{}]*\}/.exec(bib), first = bib.indexOf('\\bibitem');
+      if (list && first > 0) bib = list[0] + bib.slice(first);
     } else if (hx.Bib) {
       const entries = hx.Bib.parse(String(options.bib));
       const byKey = new Map(entries.map(e => [e.key, e]));
@@ -2437,8 +3421,18 @@ const hx = {};
     return entries;
   }
 
+  // Accents and ligatures as Unicode, before the braces that hold them go.
+  const MARKS = { "'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', '=': '\u0304', '.': '\u0307', u: '\u0306', v: '\u030c', H: '\u030b', c: '\u0327', r: '\u030a', k: '\u0328', d: '\u0323' };
+  const LETTERS = { ss: 'ß', o: 'ø', O: 'Ø', l: 'ł', L: 'Ł', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', aa: 'å', AA: 'Å', i: 'i', j: 'j' };
+  const unTex = (t) => t
+    .replace(/\\([`'^"~=.])\s*(?:\{\s*\\?([a-zA-Z])\s*\}|\\?([a-zA-Z]))/g, (m, a, x, y) => ((x || y) + MARKS[a]).normalize('NFC'))
+    .replace(/\\([uvHcrkd])\s*(?:\{\s*\\?([a-zA-Z])\s*\}|\s([a-zA-Z]))/g, (m, a, x, y) => ((x || y) + MARKS[a]).normalize('NFC'))
+    .replace(/\\(ss|o|O|l|L|ae|AE|oe|OE|aa|AA|i|j)(?![a-zA-Z])\s?/g, (m, n) => LETTERS[n])
+    .replace(/\\(?:url|emph|textit|textbf|texttt|textsc|textrm|text|mathrm|natexlab|href\s*\{[^{}]*\})\s*\{([^{}]*)\}/g, '$1');
+
   function clean(v) {
-    return String(v).replace(/[{}]/g, '').replace(/\s+/g, ' ').trim().replace(/,$/, '');
+    // Formulas keep their braces.
+    return String(v).split(/(\$[^$]*\$)/).map((t, i) => (i % 2 ? t : unTex(t).replace(/[{}]/g, ''))).join('').replace(/\s+/g, ' ').trim().replace(/,$/, '');
   }
 
   // "Ho, Jonathan and Jain, Ajay" → ["Jonathan Ho", "Ajay Jain"]
@@ -2557,6 +3551,8 @@ const hx = {};
   const inBrowser = typeof document !== 'undefined';
   const URL_LIKE = /^(?:[a-z][a-z0-9+.-]+:|\/\/)/i; // two letters or more: C:\ is a path
 
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
   // ── Reading files ──
   function nodeModule(name) {
     const p = typeof process === 'object' && process;
@@ -2604,6 +3600,8 @@ const hx = {};
       return toFile(await fs.readFile(resolvePath(decodeURI(path), base)));
     }
   }
+  const readBytes = async (path, options) => (await readFile(path, options)).bytes;
+  const toBytes = async (got) => (await toFile(got)).bytes;
   const readText = async (path, options) => new TextDecoder().decode((await readFile(path, options)).bytes);
 
   // ── Data URIs ──
@@ -2621,7 +3619,6 @@ const hx = {};
     if (head.startsWith('GIF8')) return TYPES.gif;
     if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') return TYPES.webp;
     if (/^ftypavi[fs]/.test(head.slice(4))) return TYPES.avif;
-    if (head.startsWith('%PDF')) throw new Error('browsers can\'t show a PDF as an image; convert it to SVG or PNG');
     const text = new TextDecoder().decode(file.bytes.subarray(0, 4096)).replace(/^\ufeff/, '').trimStart();
     if (/^(?:<\?xml|<!--|<!doctype svg|<svg)/i.test(text) && /<svg[\s>]/i.test(new TextDecoder().decode(file.bytes))) return TYPES.svg;
     if (/^(?:<!doctype html|<html)/i.test(text)) throw new Error('got an HTML page instead of an image');
@@ -2640,15 +3637,75 @@ const hx = {};
   }
   const dataUri = (bytes, type) => `data:${type};base64,${base64(bytes)}`;
 
+  // ── PDF and EPS figures ──
+  // Browsers can't show them as images. In a browser PDF.js draws the first
+  // page; in Node the usual command-line tools do, if they are installed.
+  const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
+  let pdfjs = null;
+  async function drawPdf(bytes, options) {
+    if (!inBrowser) {
+      const run = (cmd, args) => new Promise((resolve, reject) => {
+        const child = nodeModule('node:child_process').execFile(cmd, args, { encoding: 'buffer', maxBuffer: 1 << 28 },
+          (error, out) => (error || !out.length ? reject(error || new Error('no output')) : resolve(new Uint8Array(out))));
+        child.stdin.on('error', () => {});
+        child.stdin.end(bytes);
+      });
+      const eps = bytes[0] !== 0x25 || bytes[1] !== 0x50 || bytes[2] !== 0x44; // not %PD(F)
+      try {
+        if (eps) return dataUri(await run('gs', ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dEPSCrop', '-r200', '-sDEVICE=png16m', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-sOutputFile=-', '-']), TYPES.png);
+        const svg = await run('pdftocairo', ['-svg', '-f', '1', '-l', '1', '-', '-']);
+        if (svg.length < 1.5e6) return dataUri(svg, TYPES.svg);
+        return dataUri(await run('pdftocairo', ['-png', '-singlefile', '-r', '200', '-', '-']), TYPES.png);
+      } catch (error) {
+        throw new Error(error.code === 'ENOENT' ? `drawing it needs ${eps ? 'gs (Ghostscript)' : 'pdftocairo (Poppler)'}` : `it can't be drawn: ${error.message}`);
+      }
+    }
+    if (bytes[1] !== 0x50 || bytes[2] !== 0x44) throw new Error('browsers can\'t show EPS figures; convert it to PDF, SVG or PNG');
+    const base = (options && options.pdfjsBase) || PDFJS;
+    pdfjs = pdfjs || import(/* @vite-ignore */ /* webpackIgnore: true */ base + 'pdf.min.mjs').then(lib => {
+      lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+      return lib;
+    });
+    pdfjs.catch(() => { pdfjs = null; });
+    // PDF.js takes the bytes over, so it gets a copy.
+    const task = (await pdfjs).getDocument({ data: bytes.slice(), isEvalSupported: false, cMapUrl: base.replace(/legacy\/build\/$/, 'cmaps/'), cMapPacked: true, standardFontDataUrl: base.replace(/legacy\/build\/$/, 'standard_fonts/') });
+    try {
+      const page = await (await task.promise).getPage(1);
+      const natural = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(4, Math.max(1, 1600 / natural.width)) });
+      const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) });
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      const uri = canvas.toDataURL('image/png');
+      naturalWidth.set(uri, natural.width);
+      return uri;
+    } finally { task.destroy(); }
+  }
+  const isPdfOrEps = (b) => /^(?:%PDF|%!PS|\xc5\xd0\xd3\xc6)/.test(String.fromCharCode(...b.subarray(0, 4)));
+
+  const naturalWidth = new Map(); // drawn PDF → its width in points
+
   async function imageUri(path, options) {
     const file = await readFile(path, options);
     if (!file.bytes.length) throw new Error('the file is empty');
+    if (isPdfOrEps(file.bytes)) return drawPdf(file.bytes, options);
     return dataUri(file.bytes, imageType(path, file));
   }
 
-  function report(options, what, error) {
-    if (options && options.onError) options.onError(what, error);
-    else console.warn(`HaTeX: ${what} could not be embedded: ${error.message}`);
+  const report = (options, what, error) => hx.report(options, what, error);
+
+  // ── Missing figures ──
+  // A box with the file's name stands where the figure would be, as wide as
+  // the figure, so that the caption and the text around it keep their place.
+  const nameOf = (path) => path.split(/[?#]/)[0].split('/').pop() || path;
+  function placeholder(path, style) {
+    const name = nameOf(path);
+    const width = (/(?:^|;)\s*(width:[^;"]+)/.exec(style || '') || [])[1];
+    return `<span class="latex-missing" role="img" data-path="${esc(path)}" aria-label="Missing figure: ${esc(name)}"${width ? ` style="${width}"` : ''}><span>${esc(name)}</span></span>`;
+  }
+  function showMissing(img, path) {
+    const holder = document.createElement('div');
+    holder.innerHTML = placeholder(path, img.getAttribute('style'));
+    img.replaceWith(holder.firstChild);
   }
 
   // ── Images ──
@@ -2665,17 +3722,23 @@ const hx = {};
   }
 
   // Nothing is left to load later, and a lazy image could print as a blank.
+  // An image that waits to be read has its path in data-src.
+  const srcOf = (img) => img.dataset.src || img.getAttribute('src') || '';
   function setUri(img, uri) {
+    delete img.dataset.src;
     img.removeAttribute('loading');
+    // scale=0.3 of a page 468 points wide, as in most papers.
+    if (img.dataset.scale && naturalWidth.has(uri)) img.style.width = `${Math.min(100, Math.round(naturalWidth.get(uri) * img.dataset.scale / 4.68))}%`;
     img.src = uri;
   }
 
+  // options.only: just these images, for loading them as they come into view.
   async function embedInElement(root, options) {
     const cache = cacheFor(options);
     const jobs = new Map();
     const failed = [];
-    root.querySelectorAll('img.latex-img').forEach(img => {
-      const src = img.getAttribute('src') || '';
+    ((options && options.only) || root.querySelectorAll('img.latex-img')).forEach(img => {
+      const src = srcOf(img);
       if (!src || isData(src)) return;
       let key;
       try { key = resolvePath(src, options && options.base); } catch (_) { return; }
@@ -2696,15 +3759,25 @@ const hx = {};
     });
     await Promise.all([...jobs.values()].map(async ({ src, ready, imgs }) => {
       const uri = await ready;
-      if (!uri) { failed.push(src); return; }
+      if (!uri) {
+        failed.push(src);
+        imgs.forEach(img => {
+          if (!img.isConnected) return;
+          // Another site may let the page show an image it can't read.
+          if (options && options.own && !URL_LIKE.test(src)) { showMissing(img, src); return; }
+          img.onerror = () => showMissing(img, src);
+          delete img.dataset.src;
+          img.src = src;
+        });
+        return;
+      }
       // The page may have given the image another source in the meantime.
-      imgs.forEach(img => { if (img.getAttribute('src') === src) setUri(img, uri); });
+      imgs.forEach(img => { if (srcOf(img) === src) setUri(img, uri); });
     }));
     return failed;
   }
 
   const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const IMG = /(<img class="latex-img" src=")([^"]*)("[^>]*>)/g;
 
   async function embedInHtml(html, options) {
@@ -2715,7 +3788,8 @@ const hx = {};
       catch (error) { report(options, unesc(src), error); }
     }));
     return html.replace(IMG, (m, before, src, after) =>
-      uris.get(src) ? before + uris.get(src) + after.replace(' loading="lazy"', '') : m);
+      uris.get(src) ? before + uris.get(src) + after.replace(' loading="lazy"', '')
+        : !src || isData(src) || URL_LIKE.test(unesc(src)) ? m : placeholder(unesc(src), (/style="([^"]*)"/.exec(after) || [])[1]));
   }
 
   // ── One file ──
@@ -2758,11 +3832,11 @@ const hx = {};
 
     // hatex.css and hatex.js, from where this script was loaded.
     const home = o.hatexBase != null ? o.hatexBase : dirOf(tools.selfUrl || '');
-    if (!home) throw new Error('HaTeX.standalone: pass `hatexBase`, the folder with hatex.js and hatex.css');
+    if (!home) throw hx.fail('not-found', 'HaTeX.standalone: pass `hatexBase`, the folder with hatex.js and hatex.css');
     // These come from the library's own folder, not from the document's.
     const lib = { read: o.read, onError: o.onError };
     const need = (path) => readText(path, lib).catch(error => {
-      throw new Error(`HaTeX.standalone: can't read ${path}: ${error.message}`);
+      throw hx.fail('not-found', `HaTeX.standalone: can't read ${path}: ${error.message}`, error);
     });
     const katexLink = inBrowser && document.querySelector('link[href*="katex"][href*=".css"]');
     const katexCss = o.katexCss || (katexLink && katexLink.href) ||
@@ -2828,15 +3902,370 @@ ${body}
   // Every image path in an HTML string through `fn`.
   const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
 
-  hx.embed = { embedInElement, embedInHtml, mapImages, readText, standalone };
+  hx.embed = { embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
+})();
+
+// ── src/archive.js ──
+// Papers in one file: an item (a zip with the text first and the assets after
+// it), any other zip, or an arXiv source (.tar, .tar.gz, or one gzipped .tex).
+//
+// hx.archive = { open(source, options) → Archive, pack(files, options) → { bytes, head }, isText }
+// Archive: { names, text: Map, read(name) → Promise<bytes>, item }
+//
+// On a server that answers range requests, opening a zip by its URL fetches
+// only the text part; an asset is fetched when `read` asks for it.
+(function () {
+  'use strict';
+
+  const TEXT = /\.(?:tex|ltx|bib|bbl|sty|cls|bst|bbx|cbx|clo|def|cfg|tikz|pgf|txt|md|csv|dat|json)$/i;
+  // What HaTeX reads as text. The TeX packages in a paper's folder are not used.
+  const isText = (name) => TEXT.test(name) || /(?:^|\/)[^.\/]+$/.test(name);
+  const isJunk = (name) => /\/$|(?:^|\/)(?:__MACOSX\/|\.)|(?:^|\/)Thumbs\.db$/i.test(name);
+  const utf8 = new TextEncoder();
+  const decode = (bytes) => {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch (_) { return new TextDecoder('windows-1252').decode(bytes); } // papers from before UTF-8
+  };
+  const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+
+  async function pipe(bytes, stream) {
+    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  }
+  const inflate = (bytes) => pipe(bytes, new DecompressionStream('deflate-raw'));
+  const deflate = (bytes) => pipe(bytes, new CompressionStream('deflate-raw'));
+
+  // ── Zip: reading ──
+  // Entries from the central directory at the end of the file.
+  function directory(tail, size) {
+    const v = view(tail);
+    let end = tail.length - 22;
+    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) return null;
+    const count = v.getUint16(end + 10, true);
+    let at = v.getUint32(end + 16, true) - (size - tail.length);
+    if (at < 0) return { from: size - tail.length + at }; // starts before this tail
+    const entries = [];
+    for (let i = 0; i < count; i++) {
+      if (v.getUint32(at, true) !== 0x02014b50) throw hx.fail('bad-archive', 'the zip file is damaged');
+      const n = v.getUint16(at + 28, true);
+      entries.push({
+        name: decode(tail.subarray(at + 46, at + 46 + n)),
+        method: v.getUint16(at + 10, true), size: v.getUint32(at + 20, true), at: v.getUint32(at + 42, true),
+      });
+      at += 46 + n + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    }
+    return { entries };
+  }
+
+  async function unpackEntry(bytes, e) {
+    const v = view(bytes);
+    if (v.getUint32(0, true) !== 0x04034b50) throw hx.fail('bad-archive', 'the zip file is damaged');
+    const from = 30 + v.getUint16(26, true) + v.getUint16(28, true);
+    const data = bytes.subarray(from, from + e.size);
+    if (data.length < e.size) return null; // the name field was longer than expected
+    if (e.method === 0) return data;
+    if (e.method === 8) return inflate(data);
+    throw new Error(`${e.name} is compressed in a way browsers can't read`);
+  }
+
+  // The entries at the front, read in order, as an item stores its text.
+  // null when the file is not laid out like that.
+  async function front(bytes) {
+    const v = view(bytes);
+    const out = new Map();
+    let at = 0;
+    while (at + 30 <= bytes.length && v.getUint32(at, true) === 0x04034b50) {
+      const size = v.getUint32(at + 18, true), n = v.getUint16(at + 26, true);
+      if (v.getUint16(at + 6, true) & 8) return null; // sizes come after the data
+      const end = at + 30 + n + v.getUint16(at + 28, true) + size;
+      if (end > bytes.length) return null;
+      const name = decode(bytes.subarray(at + 30, at + 30 + n));
+      out.set(name, decode(await unpackEntry(bytes.subarray(at, end), { name, size, method: v.getUint16(at + 8, true) })));
+      at = end;
+    }
+    return at === bytes.length && out.size ? out : null;
+  }
+
+  // bytes of [from, to) of a file on a server, or the whole file if it
+  // doesn't do ranges: { bytes, whole, size }.
+  async function fetchRange(url, from, to, init) {
+    const range = from < 0 ? `bytes=${from}` : `bytes=${from}-${to - 1}`;
+    const resp = await fetch(url, Object.assign({}, init, { headers: { Range: range } }));
+    if (resp.status === 416) return fetchAll(url, init);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const bytes = new Uint8Array(await resp.arrayBuffer());
+    if (resp.status !== 206) return { bytes, whole: true, size: bytes.length };
+    const total = +(/\/(\d+)$/.exec(resp.headers.get('content-range') || '') || [])[1];
+    return { bytes, whole: false, size: total || 0 };
+  }
+  async function fetchAll(url, init) {
+    const resp = await fetch(url, init);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const bytes = new Uint8Array(await resp.arrayBuffer());
+    return { bytes, whole: true, size: bytes.length };
+  }
+
+  async function openZipUrl(url, head, init) {
+    let text = null;
+    if (head) {
+      const got = await fetchRange(url, 0, head, init);
+      if (got.whole) return fromBytes(got.bytes);
+      text = await front(got.bytes);
+    }
+    let listed = null;
+    const list = () => (listed = listed || (async () => {
+      let got = await fetchRange(url, -66000);
+      if (got.whole) return { whole: got.bytes, entries: directory(got.bytes, got.size).entries };
+      let dir = directory(got.bytes, got.size);
+      if (dir && dir.from !== undefined) {
+        got = await fetchRange(url, dir.from, got.size);
+        dir = directory(got.bytes, got.size);
+      }
+      if (!dir) throw hx.fail('bad-archive', 'not a zip file');
+      return { entries: dir.entries };
+    })().catch(error => { listed = null; throw error; }));
+    const readEntry = async (e, whole) => {
+      if (whole) return unpackEntry(whole.subarray(e.at), e);
+      // The local header may carry more than the directory says; 300 bytes cover it.
+      const { bytes } = await fetchRange(url, e.at, e.at + 30 + utf8.encode(e.name).length + 300 + e.size);
+      return (await unpackEntry(bytes, e)) || unpackEntry((await fetchAll(url)).bytes.subarray(e.at), e);
+    };
+    if (!text) {
+      const { entries, whole } = await list();
+      const wanted = entries.filter(e => isText(e.name) && !isJunk(e.name));
+      // Text that lies together, as in an item, comes in one request.
+      const from = Math.min(...wanted.map(e => e.at)), to = Math.max(...wanted.map(e => e.at + 330 + e.name.length * 3 + e.size));
+      const near = !whole && wanted.length > 1 && to - from < 200000 + 2 * wanted.reduce((n, e) => n + e.size, 0) ? (await fetchRange(url, from, to)) : null;
+      const readText = async (e) => {
+        const got = near && (near.whole ? near.bytes.subarray(e.at) : near.bytes.subarray(e.at - from));
+        return decode((got && await unpackEntry(got, e)) || await readEntry(e, whole));
+      };
+      text = new Map(await Promise.all(wanted.map(async e => [e.name, await readText(e)])));
+    }
+    return {
+      text,
+      names: async () => (await list()).entries.map(e => e.name).filter(n => !isJunk(n)),
+      read: async (name) => {
+        const { entries, whole } = await list();
+        const e = entries.find(x => x.name === name);
+        return e ? readEntry(e, whole) : null;
+      },
+    };
+  }
+
+  // ── Whole files ──
+  function untar(bytes) {
+    const files = new Map();
+    const str = (at, n) => decode(bytes.subarray(at, at + n)).replace(/\0[\s\S]*$/, '');
+    let long = '';
+    for (let at = 0; at + 512 <= bytes.length && bytes[at];) {
+      const size = parseInt(str(at + 124, 12).trim() || '0', 8) || 0;
+      const type = String.fromCharCode(bytes[at + 156] || 48);
+      const data = bytes.subarray(at + 512, at + 512 + size);
+      const prefix = str(at + 257, 5) === 'ustar' ? str(at + 345, 155) : '';
+      if (type === 'L') long = decode(data).replace(/\0[\s\S]*$/, '');
+      else if (type === 'x') long = (/\d+ path=([^\n]*)\n/.exec(decode(data)) || [, ''])[1];
+      else {
+        const name = long || (prefix ? prefix + '/' : '') + str(at, 100);
+        if (type === '0' || type === '7') files.set(name.replace(/^\.\//, ''), data);
+        long = '';
+      }
+      at += 512 + Math.ceil(size / 512) * 512;
+    }
+    return files;
+  }
+
+  async function fromBytes(bytes) {
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      const inner = await pipe(bytes, new DecompressionStream('gzip'));
+      // A single file from arXiv has no name of its own.
+      return isTar(inner) ? fromFiles(untar(inner)) : fromFiles(new Map([['main.tex', inner]]));
+    }
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+      const dir = directory(bytes, bytes.length);
+      if (!dir || !dir.entries) throw hx.fail('bad-archive', 'the zip file is damaged');
+      const files = await Promise.all(dir.entries.filter(e => !isJunk(e.name)).map(async e => [e.name, await unpackEntry(bytes.subarray(e.at), e)]));
+      return fromFiles(new Map(files));
+    }
+    if (isTar(bytes)) return fromFiles(untar(bytes));
+    if (String.fromCharCode(...bytes.subarray(0, 4)) === '%PDF') throw hx.fail('no-source', 'this is a PDF; HaTeX needs the LaTeX source');
+    throw hx.fail('bad-archive', 'not a zip or tar file');
+  }
+  const isTar = (b) => b.length > 512 && String.fromCharCode(...b.subarray(257, 262)) === 'ustar';
+
+  function fromFiles(files) {
+    const text = new Map();
+    for (const [name, bytes] of files) {
+      if (isJunk(name)) files.delete(name);
+      else if (isText(name)) text.set(name, decode(bytes));
+    }
+    return { text, names: async () => [...files.keys()], read: async (name) => files.get(name) || null };
+  }
+
+  // ── The item in the archive ──
+  // Everything in one folder counts as being at the top.
+  function commonFolder(names) {
+    const first = /^[^/]+\//.exec(names[0] || '');
+    return first && names.every(n => n.startsWith(first[0])) ? first[0] : '';
+  }
+  function mainOf(text, said) {
+    if (said && text.has(said)) return said;
+    if (text.has('main.tex')) return 'main.tex';
+    const depth = (n) => n.split('/').length;
+    const body = (n) => hx.mask(text.get(n));
+    const all = [...text.keys()].filter(n => /\.(?:tex|ltx)$/i.test(n) || !/\./.test(n))
+      .sort((a, b) => depth(a) - depth(b) || text.get(b).length - text.get(a).length);
+    const whole = all.filter(n => /\\document(?:class|style)\b/.test(body(n)) && /\\begin\s*\{document\}/.test(body(n)));
+    // Several documents: not the supplement, the rebuttal or a template's sample.
+    return whole.find(n => !/supp|rebuttal|response|template|sample|cover|poster|checklist/i.test(n)) || whole[0] ||
+      all.find(n => /\.tex$/i.test(n)) || null;
+  }
+
+  async function open(source, options) {
+    try { return await openAny(source, options); }
+    catch (error) {
+      throw hx.fail(/^HTTP |ENOENT|fetch|Failed|NetworkError|not the same/i.test(error.message) || error.code === 'ENOENT' ? 'not-found' : 'bad-archive',
+        `HaTeX: can't open ${typeof source === 'string' ? source : 'the file'}: ${error.message}`, error);
+    }
+  }
+  async function openAny(source, options) {
+    const o = options || {};
+    let got;
+    if (typeof source === 'string') {
+      if (/\.(?:zip)(?:[?#]|$)/i.test(source) && (typeof document !== 'undefined' || /^https?:/i.test(source))) {
+        const url = typeof document !== 'undefined' ? new URL(source, document.baseURI).href : source;
+        got = await openZipUrl(url, o.head, o.fetch);
+      } else got = await fromBytes(await hx.embed.readBytes(source));
+    } else got = await fromBytes(await hx.embed.toBytes(source));
+
+    let folder = commonFolder([...got.text.keys()]);
+    if (folder && (await got.names()).some(n => !n.startsWith(folder))) folder = '';
+    const text = new Map([...got.text].map(([n, t]) => [n.slice(folder.length), t]));
+    let item = {};
+    try { item = JSON.parse(text.get('item.json') || '{}') || {}; } catch (_) {}
+    const main = mainOf(text, item.main);
+    if (!main) throw hx.fail('no-source', 'there is no .tex file in it');
+    return {
+      text, item, main,
+      names: async () => (await got.names()).map(n => n.slice(folder.length)),
+      read: (name) => got.read(folder + name),
+    };
+  }
+
+  // ── Zip: writing ──
+  let crcTable = null;
+  function crc32(bytes) {
+    if (!crcTable) {
+      crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+        for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+        return n;
+      });
+    }
+    let c = -1;
+    for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+    return (c ^ -1) >>> 0;
+  }
+
+  // Width and height of a PNG, JPEG, GIF or WebP, or null.
+  function imageSize(b) {
+    const v = view(b);
+    const tag = (at, n) => String.fromCharCode(...b.subarray(at, at + n));
+    if (b.length < 30) return null;
+    if (tag(1, 3) === 'PNG') return [v.getUint32(16), v.getUint32(20)];
+    if (tag(0, 3) === 'GIF') return [v.getUint16(6, true), v.getUint16(8, true)];
+    if (tag(8, 4) === 'WEBP') {
+      const kind = tag(12, 4);
+      if (kind === 'VP8 ') return [v.getUint16(26, true) & 0x3fff, v.getUint16(28, true) & 0x3fff];
+      if (kind === 'VP8L') { const n = v.getUint32(21, true); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1]; }
+      return [1 + (v.getUint32(24, true) & 0xffffff), 1 + (v.getUint32(26, true) >>> 8)];
+    }
+    if (b[0] === 0xff && b[1] === 0xd8) {
+      for (let at = 2; at + 9 < b.length && b[at] === 0xff;) {
+        const m = b[at + 1];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [v.getUint16(at + 7), v.getUint16(at + 5)];
+        at += 2 + v.getUint16(at + 2);
+      }
+    }
+    return null;
+  }
+
+  // files: a Map or object, name → string or bytes. The text goes first,
+  // compressed; the assets follow as they are, so that a browser can read
+  // each one by its place in the file. `head` is the length of the text part.
+  // The same files always give the same bytes.
+  async function pack(files, options) {
+    const all = new Map(files instanceof Map ? files : Object.entries(files));
+    const texts = [], assets = [];
+    const sizes = {};
+    for (const [name, content] of all) {
+      if (isJunk(name) || name === 'item.json') continue;
+      const bytes = typeof content === 'string' ? utf8.encode(content) : await hx.embed.toBytes(content);
+      if (isText(name)) texts.push([name, bytes]);
+      else {
+        assets.push([name, bytes]);
+        const size = imageSize(bytes);
+        if (size) sizes[name] = size;
+      }
+    }
+    const byName = (a, b) => (a[0] < b[0] ? -1 : 1);
+    const main = mainOf(new Map(texts.map(([n, b]) => [n, decode(b)])), options && options.main);
+    if (!main) throw hx.fail('no-source', 'an item needs a .tex file');
+    texts.sort((a, b) => (b[0] === main) - (a[0] === main) || byName(a, b));
+    assets.sort(byName);
+    const item = Object.assign({ item: 1, main }, options && options.meta, Object.keys(sizes).length ? { sizes } : null);
+    texts.unshift(['item.json', utf8.encode(JSON.stringify(item) + '\n')]);
+
+    const parts = [], dir = [];
+    let at = 0, head = 0;
+    const put = (b) => { parts.push(b); at += b.length; };
+    const entry = async ([name, bytes], squeeze) => {
+      const id = utf8.encode(name);
+      const small = squeeze ? await deflate(bytes) : bytes;
+      const h = new Uint8Array(30), v = view(h);
+      v.setUint32(0, 0x04034b50, true);
+      v.setUint16(4, 20, true);
+      v.setUint16(6, 0x800, true); // names are UTF-8
+      v.setUint16(8, squeeze ? 8 : 0, true);
+      v.setUint16(12, 0x21, true); // 1980-01-01: no clock, so equal files pack equally
+      v.setUint32(14, crc32(bytes), true);
+      v.setUint32(18, small.length, true);
+      v.setUint32(22, bytes.length, true);
+      v.setUint16(26, id.length, true);
+      const c = new Uint8Array(46);
+      c.set([0x50, 0x4b, 1, 2, 20, 0]);
+      c.set(h.subarray(4, 30), 6);
+      view(c).setUint32(42, at, true);
+      dir.push(c, id);
+      put(h); put(id); put(small);
+    };
+    for (const t of texts) await entry(t, true);
+    head = at;
+    for (const a of assets) await entry(a, false);
+    const from = at;
+    dir.forEach(put);
+    const e = new Uint8Array(22), v = view(e);
+    v.setUint32(0, 0x06054b50, true);
+    v.setUint16(8, dir.length / 2, true);
+    v.setUint16(10, dir.length / 2, true);
+    v.setUint32(12, at - from, true);
+    v.setUint32(16, from, true);
+    put(e);
+    const bytes = new Uint8Array(at);
+    parts.reduce((n, p) => { bytes.set(p, n); return n + p.length; }, 0);
+    return { bytes, head, item };
+  }
+
+  hx.archive = { open, pack, isText };
 })();
 
 // ── src/paper.js ──
 // HaTeX.create({ workdir }) → a paper: LaTeX in, HTML out, with every file the
 // source names (\input, \includegraphics, .bib, saved TikZ pictures) read
 // from the working directory: a folder in Node, a URL in a browser.
+// HaTeX.open(file) → the same for a paper in one file (src/archive.js), with
+// its files at hand: a main file, meta data, and pack() to write it again.
 //
-// hx.createPaper(options, api) → { workdir, read, parse, render, standalone, lint }
+// hx.createPaper(options, api), hx.openPaper(source, options, api)
 // api: { parse, enhance, standalone, lint, selfUrl, version } from the runtime.
 (function () {
   'use strict';
@@ -2849,10 +4278,7 @@ ${body}
   const isTexName = (s) => /^[^\n\\{}$%]+\.tex$/i.test(s.trim());
   const isUrlOrRoot = (p) => /^(?:[a-z][a-z0-9+.-]+:|[/#])/i.test(p);
 
-  function warn(options, what, error) {
-    if (options.onError) options.onError(what, error);
-    else console.warn(`HaTeX: ${what}: ${error.message}`);
-  }
+  const warn = (options, what, error) => hx.report(options, what, error);
 
   // ── KaTeX and the stylesheets, when the page hasn't loaded them ──
   const loading = new Map(); // url → promise, shared by all papers
@@ -2894,123 +4320,313 @@ ${body}
   }
 
   // ── \input ──
-  // The source with its \input and \include files in place, as pieces that
-  // remember where they came from: [{ text, file, line }].
-  async function join(source, file, open, readFile) {
+  const FILE_COMMANDS = new RegExp([
+    /\\(input|include|subfile|subfileinclude)(?![a-zA-Z])\s*(?:\{([^{}]*)\}|([^\s{}\\]+))/,
+    /\\(import|subimport|includefrom|subincludefrom|inputfrom|subinputfrom)\*?\s*\{([^{}]*)\}\s*\{([^{}]*)\}/,
+    /\\(lstinputlisting|verbatiminput|inputminted)\s*(\[[^\]]*\])?\s*(?:\{([^{}]*)\})\s*(?:\{([^{}]*)\})?/,
+    /\\(usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/,
+  ].map(r => r.source).join('|'), 'g');
+  // Style files that lay out the page: HaTeX has its own way of doing that.
+  const LAYOUT_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|coling|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|interspeech|spconf|icassp|miccai|llncs|splncs|acmart|ieee|conference|natbib|fancyhdr|algorithm|algpseudo|times|subfig|subcaption|booktabs|multirow|hyperref|cleveref|caption|titlesec|geometry|microtype|xcolor|enumitem|tcolorbox|graphicx|ams|math(?:tools|rsfs)|bbm|bm|arxiv|preprint)/i;
+  const slash = (p) => p.replace(/\\/g, '/').split('/').reduce((out, part) => {
+    if (part === '..' && out.length && out[out.length - 1] !== '..') out.pop();
+    else if (part !== '.' && (part || !out.length)) out.push(part);
+    return out;
+  }, []).join('/');
+  const folderOf = (p) => (p || '').replace(/[^/]*$/, '');
+
+  // The definitions in a paper's own style file.
+  function definitionsOf(sty) {
+    const src = sty.replace(/\r\n?/g, '\n').replace(/\\make@?at(?:letter|other)/g, '');
+    const m = hx.mask(src);
+    const out = [];
+    const group = (i) => {
+      while (/\s/.test(m[i] || '')) i++;
+      if (m[i] !== '{') return -1;
+      for (let depth = 0; i < m.length; i++) {
+        if (m[i] === '\\') i++;
+        else if (m[i] === '{') depth++;
+        else if (m[i] === '}' && --depth === 0) return i + 1;
+      }
+      return -1;
+    };
+    const re = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|def|newtheorem|definecolor|colorlet|DeclarePairedDelimiter)\*?(?![a-zA-Z@])/g;
+    for (let x; (x = re.exec(m));) {
+      let i = re.lastIndex;
+      const groups = { definecolor: 3, DeclarePairedDelimiter: 2 }[x[1]] || (x[1] === 'def' ? 1 : 2);
+      let n = 0;
+      const name = /^\s*\\[a-zA-Z@]+/.exec(m.slice(i));
+      if (name) { i += name[0].length; if (x[1] !== 'def') n++; }
+      if (x[1] === 'def') i += /^[^{]*/.exec(m.slice(i))[0].length;
+      while (n < groups && i > 0) {
+        const opt = /^\s*\[[^\]]*\]/.exec(m.slice(i));
+        if (opt) { i += opt[0].length; continue; }
+        i = group(i); n++;
+      }
+      if (i < 0) continue;
+      const text = src.slice(x.index, i);
+      re.lastIndex = i;
+      if (!/\\[a-zA-Z]*@/.test(text)) out.push(text.replace(/%[^\n]*\n\s*/g, '').replace(/\n+/g, ' '));
+    }
+    return out.join(' ');
+  }
+
+  // The source with its \input files in place, as pieces that remember where
+  // they came from: [{ text, file, line }]. `get(path, from)` gives a file's
+  // text, null if there is none, or undefined if it isn't loaded yet.
+  function join(source, file, open, get, onCycle) {
     let src = source.replace(/\r\n?/g, '\n');
     if (open.length) {
+      const doc = /\\begin\s*\{document\}([\s\S]*?)\\end\s*\{document\}/.exec(hx.mask(src));
+      if (doc) { // a \subfile: only its body, on its own lines
+        const from = doc.index + doc[0].indexOf('}') + 1;
+        src = src.slice(0, from).replace(/[^\n]/g, '') + src.slice(from, doc.index + doc[0].length - doc[0].length + doc[0].lastIndexOf('\\end'));
+      }
       const end = /\\endinput(?![a-zA-Z])/.exec(hx.mask(src));
       if (end) src = src.slice(0, end.index);
       src = src.replace(/\s+$/, '');
       // Its last comment must not swallow what follows the \input.
       if (/%.*$/.test(src)) src += '\n';
     }
-    const jobs = [];
     const lineAt = (i) => src.slice(0, i).split('\n').length;
     const piece = (from, to) => ({ text: src.slice(from, to), file, line: lineAt(from) });
+    const out = [];
     let at = 0;
-    for (const m of hx.mask(src).matchAll(/\\(?:input|include)(?![a-zA-Z])\s*(?:\{([^{}]*)\}|([^\s{}\\]+))/g)) {
-      const name = (m[1] || m[2] || '').trim();
-      if (!name || /[#\\]/.test(name)) continue; // inside a macro definition
-      jobs.push([piece(at, m.index)]);
+    const replace = (m, pieces) => {
+      out.push(piece(at, m.index), ...pieces);
       at = m.index + m[0].length;
-      if (TEX_OWN.test(name)) continue;
-      const path = /\.[a-z]{2,5}$/i.test(name) ? name : name + '.tex';
-      jobs.push(readFile(path, open).then(text => (text == null ? [] : join(text, path, [...open, path], readFile))));
+    };
+    for (const m of hx.mask(src).matchAll(FILE_COMMANDS)) {
+      const line = lineAt(m.index);
+      if (m[1] || m[4]) {
+        const name = (m[1] ? m[2] || m[3] || '' : `${m[5]}/${m[6]}`).trim().replace(/^"(.*)"$/, '$1');
+        if (!name || /[#\\@]/.test(name)) continue; // inside a macro definition
+        if (TEX_OWN.test(name)) { replace(m, []); continue; }
+        const path = slash(/\.[a-z]{2,5}$/i.test(name) ? name : name + '.tex');
+        if (open.includes(path) || (open.length && path === open[0])) { onCycle(path); replace(m, []); continue; }
+        const text = get(path, file);
+        replace(m, text == null ? [] : join(text, path, [...(open.length ? open : [file]), path], get, onCycle));
+      } else if (m[7]) {
+        const minted = m[7] === 'inputminted';
+        const path = (minted ? m[10] : m[9] || '').trim();
+        if (!path || /[#\\]/.test(path)) continue;
+        const text = get(slash(path), file);
+        if (text == null) { replace(m, []); continue; }
+        const [open_, close] = minted ? [`\\begin{minted}{${m[9]}}`, '\\end{minted}']
+          : m[7] === 'verbatiminput' ? ['\\begin{verbatim}', '\\end{verbatim}']
+            : [`\\begin{lstlisting}${src.slice(m.index, m.index + m[0].length).match(/\[[^\]]*\]/) || ''}`, '\\end{lstlisting}'];
+        replace(m, [{ text: `${open_}\n${text.replace(/\s+$/, '')}\n${close}`, file, line, still: true }]);
+      } else {
+        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && !LAYOUT_STYLE.test(n));
+        const defs = own.map(n => get(n + '.sty', file, true)).filter(Boolean).map(definitionsOf).filter(Boolean);
+        if (defs.length) {
+          out.push(piece(at, m.index), { text: defs.join(' '), file, line, still: true });
+          at = m.index;
+        }
+      }
     }
-    jobs.push([piece(at, src.length)]);
-    return (await Promise.all(jobs)).flat();
+    out.push(piece(at, src.length));
+    return out;
   }
 
   // Where each line of the joined source starts.
   function lineMap(pieces) {
     const lines = [];
     let fresh = true;
-    for (const { text, file, line } of pieces) {
+    for (const { text, file, line, still } of pieces) {
       if (!text) continue;
       text.split('\n').forEach((_, i) => {
-        if (i || fresh) lines.push({ file, line: line + i });
+        if (i || fresh) lines.push({ file, line: still ? line : line + i });
       });
       fresh = false;
     }
     return lines;
   }
 
-  function createPaper(settings, api) {
-    const defaults = Object.assign({}, typeof settings === 'string' ? { workdir: settings } : settings);
-    let workdir = String(defaults.workdir || '');
-    if (workdir && !/[/\\]$/.test(workdir)) workdir += '/';
-    if (defaults.katex) window.katex = defaults.katex;
-    if (defaults.Prism) window.Prism = defaults.Prism;
+  // The lines of the main file that each joined line belongs to: text from
+  // an \input file counts as the line of the \input.
+  function mainLines(lines, file) {
+    let last = 1;
+    return lines.map(l => (l.file === file ? (last = l.line) : last));
+  }
 
-    const { read } = defaults;
-    const inWorkdir = (path) => (!workdir || !path || isUrlOrRoot(path) ? path : workdir + path);
-    // On a page image paths carry the workdir; a custom `read` gets them as written.
-    const readOnPage = read && ((path) => read(workdir && path.startsWith(workdir) ? path.slice(workdir.length) : path));
-
-    async function readText(path) {
-      const text = await hx.embed.readText(path, { base: workdir, read });
-      // Some servers answer a missing file with their front page.
-      if (/^\s*<(?:!doctype html|html)/i.test(text)) throw new Error('got an HTML page instead');
-      return text;
+  // ── What a source says about itself ──
+  function braced(src, m, i) {
+    while (/\s/.test(m[i] || '')) i++;
+    if (m[i] === '[') { i = m.indexOf(']', i) + 1; while (/\s/.test(m[i] || '')) i++; }
+    if (m[i] !== '{') return '';
+    for (let k = i, depth = 0; k < m.length; k++) {
+      if (m[k] === '\\') k++;
+      else if (m[k] === '{') depth++;
+      else if (m[k] === '}' && --depth === 0) return src.slice(i + 1, k);
     }
+    return '';
+  }
+  function argOf(src, names) {
+    const m = hx.mask(src);
+    const x = new RegExp(`\\\\(?:${names})(?![a-zA-Z])`).exec(m);
+    return x ? braced(src, m, x.index + x[0].length) : '';
+  }
+  // Front matter ("% ---" lines), then \title and the abstract, then item.json.
+  function metaOf(raw, item) {
+    const meta = {};
+    const source = hx.expand(raw);
+    const clean = (t) => t.replace(/%[^\n]*\n/g, '\n').replace(/\\(?:thanks|footnote|vspace\*?|label)\s*\{[^{}]*\}/g, '').replace(/\\\\(?:\[[^\]]*\])?|\\(?:newline|centering|bf|large|Large|LARGE)(?![a-zA-Z])|~/g, ' ').replace(/\s+/g, ' ').trim();
+    const title = clean(argOf(source, 'title|icmltitle|aistatstitle'));
+    if (title) meta.title = title;
+    const m = hx.mask(source);
+    const abs = /\\begin\s*\{abstract\}([\s\S]*?)\\end\s*\{abstract\}/.exec(m);
+    const abstract = abs ? source.slice(abs.index + abs[0].indexOf('}') + 1, abs.index + abs[0].lastIndexOf('\\end')) : argOf(source, 'abstract');
+    if (abstract) meta.abstract = clean(abstract);
+    for (const [k, v] of Object.entries(item || {})) if (!['item', 'main', 'sizes'].includes(k)) meta[k] = v;
+    const front = /^%[ \t]*---[ \t]*\n((?:%.*\n)*?)%[ \t]*---/.exec(source.replace(/\r\n?/g, '\n'));
+    if (front) {
+      for (const l of front[1].split('\n')) {
+        const kv = /^%[ \t]*([\w-]+)[ \t]*:[ \t]*(.*?)[ \t]*$/.exec(l);
+        if (kv && kv[2]) meta[kv[1]] = kv[2].replace(/^(["'])(.*)\1$/, '$2');
+      }
+    }
+    meta.slides = /\\documentclass\s*(?:\[[^\]]*\])?\s*\{beamer\}/.test(m);
+    return meta;
+  }
 
-    // The files a source names are read once; `paper.read` always reads anew.
+  const FIGURE_TYPES = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'webp', 'gif', 'eps', 'ps'];
+
+  // A paper over some files. `store` is where they are:
+  //   { load(path) → Promise<text>, bytes(path) → Promise, onPage(path), text?: Map, names?() }
+  function makePaper(defaults, store, api) {
+    // Files a source names, read once: path → text, or null when missing.
     const files = new Map();
-    const remembered = (path) => {
-      if (!files.has(path)) files.set(path, readText(path));
-      return files.get(path);
-    };
+    const errors = new Map();
     const names = new Map(); // text handed out by `read` → its file name
 
     async function readFresh(path) {
       let text;
-      try { text = await readText(path); }
-      catch (error) { throw new Error(`HaTeX: can't read ${path}${workdir ? ` in ${workdir}` : ''}: ${error.message}`); }
+      try { text = await store.load(path); }
+      catch (error) { throw hx.fail('not-found', `HaTeX: can't read ${path}${store.where ? ` in ${store.where}` : ''}: ${error.message}`, error); }
       names.set(text, path);
       return text;
     }
 
-    // Everything `parse` needs: the joined source and the bibliography.
-    async function gather(latex, options) {
+    // Joins a source with everything it names, from what is loaded so far.
+    // `wanted` collects the paths that aren't; an empty set means it is done.
+    function assemble(source, file, options, wanted, onProblem) {
       const o = Object.assign({}, defaults, options);
-      let source = String(latex == null ? '' : latex);
-      if (isTexName(source)) source = await readFresh(source.trim());
-      const file = names.get(source) || null;
-      const readInput = (path, open) => {
-        if (open.includes(path) || path === file) {
-          warn(o, path, new Error('it includes itself, so it is left out here'));
-          return Promise.resolve(null);
+      const said = new Set();
+      const problem = (what, message) => { if (!said.has(what)) { said.add(what); onProblem(what, new Error(message)); } };
+      const get = (path, from, quiet) => {
+        const near = folderOf(from);
+        for (const p of near && !path.startsWith(near) ? [path, slash(near + path)] : [path]) {
+          const text = store.text ? store.lookup(p) : files.get(p);
+          if (text === undefined) { wanted.add(p); return undefined; }
+          if (text !== null) return text;
         }
-        return remembered(path).catch(error => { warn(o, `${path} is left out`, error); return null; });
+        if (!quiet) problem(path, `${(errors.get(path) || { message: 'not in the paper' }).message}; it is left out`);
+        return null;
       };
-      const pieces = await join(source, file, [], readInput);
-      source = pieces.map(p => p.text).join('');
-      await bibliography(source, file, o);
-      return { source, lines: lineMap(pieces), o };
+      const pieces = join(source, file, [], get, path => problem(path, 'it includes itself, so it is left out here'));
+      const joined = pieces.map(p => p.text).join('');
+      bibliography(joined, file, o, get, problem);
+      return { source: joined, lines: lineMap(pieces), file, o };
     }
 
     // `bib` and `bbl` may be file names. Without them, the .bib files that
     // the source names are read, or else the paper's .bbl, as arXiv ships it.
-    async function bibliography(source, file, o) {
+    function bibliography(source, file, o, get, problem) {
       for (const kind of ['bib', 'bbl']) {
         const given = o[kind];
-        if (typeof given === 'string' && new RegExp(`^[^\\n@{}\\\\]+\\.${kind}$`).test(given.trim())) o[kind] = await remembered(given.trim());
+        if (typeof given === 'string' && new RegExp(`^[^\\n@{}\\\\]+\\.${kind}$`).test(given.trim())) o[kind] = get(given.trim()) || '';
       }
       if (o.bib || o.bbl) return;
+      const m = hx.mask(source);
       const wanted = [];
-      for (const m of hx.mask(source).matchAll(/\\(?:bibliography|addbibresource)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g)) {
-        for (const name of m[1].split(',').map(s => s.trim()).filter(Boolean)) wanted.push(/\.bib$/i.test(name) ? name : name + '.bib');
+      for (const x of m.matchAll(/\\(?:bibliography|addbibresource)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g)) {
+        for (const name of x[1].split(',').map(s => s.trim()).filter(Boolean)) wanted.push(/\.bib$/i.test(name) ? name : name + '.bib');
       }
       if (!wanted.length) return;
-      const missing = [];
-      const texts = await Promise.all(wanted.map(path => remembered(path).catch(error => { missing.push([path, error]); return ''; })));
-      if (texts.some(Boolean)) o.bib = texts.join('\n');
-      else if (file) {
-        const bbl = await remembered(file.replace(/\.tex$/i, '') + '.bbl').catch(() => '');
-        if (bbl.includes('\\begin{thebibliography}')) { o.bbl = bbl; return; }
+      const usable = (t) => t && t.includes('\\begin{thebibliography}');
+      const own = file && file.replace(/\.tex$/i, '') + '.bbl';
+      // In an archive looking is free, and the .bbl has the paper's own style.
+      if (store.text) {
+        const bbls = [own, ...wanted.map(w => w.replace(/bib$/i, 'bbl')), ...[...store.text.keys()].filter(n => /\.bbl$/i.test(n))];
+        const bbl = bbls.map(n => n && store.lookup(n)).find(usable);
+        if (bbl) { o.bbl = bbl; return; }
       }
-      missing.forEach(([path, error]) => warn(o, `the bibliography ${path} is missing`, error));
+      const texts = wanted.map(path => get(path, file, true));
+      if (texts.some(Boolean)) o.bib = texts.filter(Boolean).join('\n');
+      else if (texts.every(t => t === null) && own) {
+        const bbl = get(own, null, true);
+        if (bbl === undefined) return;
+        if (usable(bbl)) { o.bbl = bbl; return; }
+      }
+      wanted.forEach((path, i) => { if (texts[i] === null) problem(path, `the bibliography is missing (${(errors.get(path) || { message: 'not in the paper' }).message})`); });
+    }
+
+    async function gather(latex, options) {
+      let source = latex == null && store.main ? store.lookup(store.main) : String(latex == null ? '' : latex);
+      let file = latex == null ? store.main : null;
+      if (isTexName(source)) source = await readFresh((file = source.trim()));
+      file = file || names.get(source) || null;
+      for (;;) {
+        const wanted = new Set();
+        let problems = [];
+        const got = assemble(source, file, options, wanted, (what, error) => problems.push([what, error]));
+        if (!wanted.size) {
+          problems.forEach(([what, error]) => warn(got.o, what, error));
+          return got;
+        }
+        await Promise.all([...wanted].map(path => store.load(path).then(
+          text => files.set(path, text), error => { errors.set(path, error); files.set(path, null); })));
+      }
+    }
+
+    // ── Figures ──
+    // LaTeX looks for a figure in the folders of \graphicspath and adds the
+    // extension itself. `read` does the same for the paths in the HTML.
+    let folders = [''];
+    function lookIn(source) {
+      const list = argOf(source, 'graphicspath').match(/\{([^{}]*)\}/g) || [];
+      folders = ['', ...new Set(list.map(g => slash(g.slice(1, -1).trim()).replace(/\/?$/, '/')))];
+    }
+    const found = new Map(); // path as written → name of the file
+    const candidates = (path) => {
+      const plain = path.replace(/[{}"]/g, '').trim();
+      const exts = new RegExp(`\\.(?:${FIGURE_TYPES.join('|')})$`, 'i').test(plain) ? [''] : FIGURE_TYPES.map(e => '.' + e);
+      return folders.flatMap(f => exts.map(e => slash(f + plain + e)));
+    };
+    async function readAsset(path) {
+      if (defaults.read) {
+        const got = await defaults.read(path);
+        if (got != null) return got;
+      }
+      if (isUrlOrRoot(path)) return null;
+      if (found.has(path)) return store.bytes(found.get(path));
+      let first = null;
+      for (const name of store.names ? await store.pick(candidates(path)) : candidates(path)) {
+        try {
+          const bytes = await store.bytes(name);
+          found.set(path, name);
+          return bytes;
+        } catch (error) { first = first || error; }
+      }
+      throw first || new Error('not in the paper');
+    }
+    // On a page image paths may carry the workdir.
+    const readOnPage = (path) => readAsset(store.prefix && path.startsWith(store.prefix) ? path.slice(store.prefix.length) : path);
+
+    // Known sizes keep the text still while images arrive.
+    function sized(html) {
+      const sizes = store.sizes;
+      if (!sizes) return html;
+      return html.replace(/<img class="latex-img" src="([^"]*)"/g, (tag, src) => {
+        const name = candidates(hx.embed.unesc(src)).find(n => sizes[n]);
+        return name ? `${tag} width="${sizes[name][0]}" height="${sizes[name][1]}"` : tag;
+      });
+    }
+    function toHtml({ source, lines, file, o }) {
+      lookIn(source);
+      const to = mainLines(lines, file);
+      return sized(api.parse(source, o)).replace(/ data-line="(\d+)"/g, (m, n) => ` data-line="${to[n - 1] || n}"`);
     }
 
     async function needKatex(o) {
@@ -3033,40 +4649,46 @@ ${body}
       await Promise.all(jobs.map(url => loadStyle(url).catch(error => warn(o, 'a stylesheet is missing', error))));
     }
 
-    // LaTeX (or the name of a .tex file in the workdir) → HTML with the
-    // images inside.
+    // LaTeX (or the name of a .tex file) → HTML with the images inside.
     async function parse(latex, options) {
-      const [{ source, o }] = await Promise.all([gather(latex, options), needKatex(Object.assign({}, defaults, options))]);
-      let html = api.parse(source, o);
-      if (o.embedImages !== false) html = await hx.embed.embedInHtml(html, { base: workdir, read, onError: o.onError });
-      return inBrowser ? hx.embed.mapImages(html, inWorkdir) : html;
+      const [got] = await Promise.all([gather(latex, options), needKatex(Object.assign({}, defaults, options))]);
+      let html = toHtml(got);
+      if (got.o.embedImages !== false) html = await hx.embed.embedInHtml(html, { read: readAsset, onError: got.o.onError, own: true });
+      return inBrowser ? hx.embed.mapImages(html, store.onPage) : html;
     }
 
     // Straight onto the page. When calls overlap, the last one wins.
     const latest = new WeakMap();
     async function render(target, latex, options) {
       const root = typeof target === 'string' ? document.querySelector(target) : target;
-      if (!root) throw new Error(`HaTeX: no element matches ${target}`);
+      if (!root) throw hx.fail('no-target', `HaTeX: no element matches ${target}`);
       const turn = (latest.get(root) || 0) + 1;
       latest.set(root, turn);
       const early = Object.assign({}, defaults, options);
-      const [{ source, o }] = await Promise.all([gather(latex, options), needKatex(early), needStyles(early)]);
+      const [got] = await Promise.all([gather(latex, options), needKatex(early), needStyles(early)]);
       if (latest.get(root) !== turn) return root;
-      root.innerHTML = hx.embed.mapImages(api.parse(source, o), inWorkdir);
-      const tikz = o.tikzSvgBase === undefined ? 'tikz/' : o.tikzSvgBase;
-      return api.enhance(root, Object.assign({}, o, {
-        base: undefined, read: readOnPage, tikzSvgBase: tikz === null ? null : inWorkdir(tikz),
-      }));
+      root.innerHTML = hx.embed.mapImages(toHtml(got), store.onPage);
+      return api.enhance(root, pageOptions(got.o));
     }
+    function pageOptions(options) {
+      const o = Object.assign({}, defaults, options);
+      const tikz = o.tikzSvgBase === undefined ? 'tikz/' : o.tikzSvgBase;
+      return Object.assign(o, { base: undefined, read: readOnPage, own: true },
+        store.names ? { tikzSvgBase: null, tikzRead: tikz === null ? undefined : readTikz } : { tikzSvgBase: tikz === null ? null : store.onPage(tikz) });
+    }
+    const readTikz = (hash) => store.pick([`tikz/${hash}.svg`]).then(([name]) => (name ? store.bytes(name).then(b => new TextDecoder().decode(b)) : null));
 
     // LaTeX → one HTML file with everything inside.
     async function standalone(latex, options) {
-      const [{ source, o }] = await Promise.all([gather(latex, options), needKatex(Object.assign({}, defaults, options))]);
+      const [got] = await Promise.all([gather(latex, options), needKatex(Object.assign({}, defaults, options))]);
+      const { source, o } = got;
+      lookIn(source);
       if (!o.katexCss && !inBrowser) {
         const found = nodeKatex(api.selfUrl);
         if (found) o.katexCss = found.css;
       }
-      return api.standalone(source, Object.assign(o, { base: workdir }));
+      if (!o.title) o.title = metaOf(source, store.item).title;
+      return api.standalone(source, Object.assign(o, { base: '', read: async (path) => (isUrlOrRoot(path) ? (defaults.read ? defaults.read(path) : null) : readAsset(path)) }));
     }
 
     // Problems, with the file and line each one is in.
@@ -3075,10 +4697,113 @@ ${body}
       return api.lint(source, options).map(p => Object.assign({}, p, lines[p.line - 1]));
     }
 
-    return { workdir, read: readFresh, parse, render, standalone, lint };
+    return { paper: { read: readFresh, parse, render, standalone, lint }, assemble, toHtml, pageOptions, readAsset, found };
+  }
+
+  function librariesOf(defaults) {
+    if (defaults.katex) window.katex = defaults.katex;
+    if (defaults.Prism) window.Prism = defaults.Prism;
+  }
+
+  function createPaper(settings, api) {
+    const defaults = Object.assign({}, typeof settings === 'string' ? { workdir: settings } : settings);
+    let workdir = String(defaults.workdir || '');
+    if (workdir && !/[/\\]$/.test(workdir)) workdir += '/';
+    librariesOf(defaults);
+    const { paper } = makePaper(defaults, {
+      where: workdir,
+      prefix: workdir,
+      onPage: (path) => (!workdir || !path || isUrlOrRoot(path) ? path : workdir + path),
+      bytes: (path) => hx.embed.readBytes(path, { base: workdir }),
+      load: async (path) => {
+        const text = await hx.embed.readText(path, { base: workdir, read: defaults.read });
+        // Some servers answer a missing file with their front page.
+        if (/^\s*<(?:!doctype html|html)/i.test(text)) throw new Error('got an HTML page instead');
+        return text;
+      },
+    }, api);
+    return Object.assign({ workdir }, paper);
+  }
+
+  // ── A paper in one file ──
+  async function openPaper(source, options, api) {
+    const defaults = Object.assign({}, options);
+    librariesOf(defaults);
+    const archive = await hx.archive.open(source, defaults);
+    const added = new Map(); // assets written since, name → bytes
+    const removed = new Set();
+    const { text, item } = archive;
+    const names = async () => {
+      const all = new Set((await archive.names()).filter(n => !removed.has(n)));
+      for (const n of [...text.keys(), ...added.keys()]) all.add(n);
+      all.delete('item.json');
+      return [...all].sort();
+    };
+    const lookup = (path) => {
+      if (text.has(path)) return text.get(path);
+      const low = path.toLowerCase();
+      for (const [n, t] of text) if (n.toLowerCase() === low) return t;
+      return null;
+    };
+    const bytes = async (name) => {
+      if (added.has(name)) return added.get(name);
+      if (text.has(name)) return new TextEncoder().encode(text.get(name));
+      const got = removed.has(name) ? null : await archive.read(name);
+      if (!got) throw new Error('not in the paper');
+      return got;
+    };
+    const store = {
+      main: archive.main, text, item, lookup, names, bytes,
+      sizes: item.sizes || {},
+      onPage: (path) => path,
+      load: async (path) => { const t = lookup(slash(path)); if (t === null) throw new Error('not in the paper'); return t; },
+      pick: async (paths) => {
+        const all = await names();
+        const low = new Map(all.map(n => [n.toLowerCase(), n]));
+        return paths.map(p => (all.includes(p) ? p : low.get(p.toLowerCase()))).filter(Boolean);
+      },
+    };
+    const { paper, assemble, toHtml, pageOptions, readAsset, found } = makePaper(defaults, store, api);
+    const now = (opts, onProblem) => assemble(lookup(store.main) || '', store.main, opts, new Set(), onProblem || (() => {}));
+
+    return Object.assign(paper, {
+      main: archive.main,
+      files: names,
+      text: (name) => lookup(name || store.main),
+      bytes,
+      asset: readAsset,
+      meta: () => metaOf(now().source, item),
+      // Without waiting: the text is here already. For editors.
+      source: (opts) => now(opts).source,
+      html: (opts) => toHtml(now(opts)),
+      enhance: (root, opts) => api.enhance(root, pageOptions(opts)),
+      write(name, content) {
+        const path = slash(name);
+        found.clear();
+        removed.delete(path);
+        if (typeof content === 'string' && hx.archive.isText(path)) text.set(path, content);
+        else {
+          added.set(path, typeof content === 'string' ? new TextEncoder().encode(content) : content);
+          delete store.sizes[path];
+        }
+      },
+      remove(name) {
+        found.clear();
+        text.delete(name); added.delete(name); removed.add(name);
+      },
+      // The paper as an item: { bytes, head }.
+      async pack() {
+        const all = new Map();
+        for (const n of await names()) all.set(n, text.has(n) ? text.get(n) : await bytes(n));
+        const meta = Object.fromEntries(Object.entries(item).filter(([k]) => !['item', 'main', 'sizes'].includes(k)));
+        return hx.archive.pack(all, { main: store.main, meta });
+      },
+    });
   }
 
   hx.createPaper = createPaper;
+  hx.openPaper = openPaper;
+  hx.metaOf = metaOf;
 })();
 
 // ── src/runtime.js ──
@@ -3087,7 +4812,7 @@ ${body}
 // live TikZJax), in-document links (\ref, \eqref, \cite, footnotes), copy
 // buttons on code and click-to-zoom figures.
 //
-// window.HaTeX = { version, create, use, parse, render, enhance, layout, lint,
+// window.HaTeX = { version, create, open, pack, use, parse, render, enhance, layout, lint,
 //                  images, embedImages, standalone, tikzSvgs, Bib }
 (function () {
   'use strict';
@@ -3113,6 +4838,15 @@ ${body}
     return hx.createPaper(options, { parse, enhance, standalone, lint, selfUrl, version: HaTeX.version });
   }
 
+  // A paper in one file: an item, a zip or an arXiv source (src/archive.js).
+  // source: a URL (a path in Node), or a File, Blob or bytes.
+  function open(source, options) {
+    return hx.openPaper(source, options, { parse, enhance, standalone, lint, selfUrl, version: HaTeX.version });
+  }
+
+  // Files → an item. files: { name: text or bytes }; gives { bytes, head }.
+  const pack = (files, options) => hx.archive.pack(files, options);
+
   // Hand in KaTeX / Prism where they aren't globals (Node, bundlers).
   function use(libs) {
     if (libs && libs.katex) window.katex = libs.katex;
@@ -3124,8 +4858,19 @@ ${body}
   // \bibliography{…}) and titleBlock (false leaves out \maketitle's block).
   function parse(source, options) {
     const X = hx.extend;
-    const { source: prepared, info } = X.prepare(source, options);
-    return X.finish(hx.parseLatex(prepared), info, inline);
+    const before = hx.current;
+    hx.current = options || {};
+    try {
+      const expanded = hx.expand(source, options);
+      try {
+        const { source: prepared, info } = X.prepare(expanded, options);
+        return X.finish(hx.parseLatex(prepared), info, inline);
+      } catch (error) {
+        // The document's own layout failed: the text without it.
+        hx.report(options, 'the document layout', error);
+        return hx.parseLatex(expanded);
+      }
+    } finally { hx.current = before; }
   }
 
   // A fragment (a title, an author line) rendered without its paragraph.
@@ -3137,6 +4882,7 @@ ${body}
 
   function render(target, source, options) {
     const root = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!root) throw hx.fail('no-target', `no element matches ${target}`);
     root.classList.add('hatex');
     root.innerHTML = parse(source, options);
     return enhance(root, options);
@@ -3154,7 +4900,8 @@ ${body}
     if (opts.copyButtons) addCopyButtons(root);
     if (opts.zoom) makeZoomable(root);
     loadTikz(root, opts);
-    if (opts.embedImages) embedImages(root, opts);
+    if (opts.embedImages === 'lazy') embedWhenSeen(root, opts);
+    else if (opts.embedImages) embedImages(root, opts);
     return root;
   }
 
@@ -3170,6 +4917,31 @@ ${body}
       root.dispatchEvent(new CustomEvent('hatex:images', { bubbles: true, detail: { failed } }));
       return root;
     });
+  }
+
+  // embedImages: 'lazy' reads each image when the reader comes near it.
+  function embedWhenSeen(root, opts) {
+    const imgs = [...root.querySelectorAll('img.latex-img')].filter(i => !/^data:/i.test(hx.embed.srcOf(i)));
+    if (!imgs.length) return;
+    if (!window.IntersectionObserver) { embedImages(root, opts); return; }
+    // An empty picture of the same size holds the place.
+    imgs.forEach(img => {
+      const [w, h] = [img.getAttribute('width') || 320, img.getAttribute('height') || 180];
+      img.dataset.src = hx.embed.srcOf(img);
+      img.src = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`;
+      img.classList.add('hatex-waiting');
+    });
+    const seen = new IntersectionObserver((entries) => {
+      const only = entries.filter(e => e.isIntersecting).map(e => e.target);
+      if (!only.length) return;
+      only.forEach(img => seen.unobserve(img));
+      hx.embed.embedInElement(root, Object.assign({}, opts, { only })).then(() => {
+        const moved = only.some(img => !img.hasAttribute('height'));
+        only.forEach(img => img.classList.remove('hatex-waiting'));
+        if (moved) Promise.all(only.map(img => img.decode().catch(() => {}))).then(() => layout(root));
+      });
+    }, { rootMargin: '800px 0px' });
+    imgs.forEach(img => seen.observe(img));
   }
 
   // A LaTeX source as the text of one HTML file that needs nothing else.
@@ -3919,7 +5691,8 @@ ${body}
       const url = opts.tikzSvgBase != null ? opts.tikzSvgBase + hash + '.svg' : null;
       // Pictures seen before in this session go in synchronously.
       const svg = tikzCompiled.get(hash) || (url && tikzFetched.get(url)) ||
-        (url ? await prerenderedTikz(url) : null);
+        (url ? await prerenderedTikz(url) : null) ||
+        (opts.tikzRead ? await opts.tikzRead(hash).catch(() => null) : null);
       if (!box.isConnected) return;
       if (svg) {
         loadTikzFonts(opts.tikzjaxBase);
@@ -4069,8 +5842,9 @@ ${body}
   }
 
   const HaTeX = {
-    version: '2.1.0',
-    create, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
+    version: '3.0.0',
+    Error: hx.Error,
+    create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;
@@ -4079,4 +5853,4 @@ ${body}
 return window.HaTeX;
 }).call(undefined, typeof window !== 'undefined' ? window : globalThis, import.meta.url);
 export default HaTeX;
-export const { create, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs, Bib } = HaTeX;
+export const { create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs, Bib } = HaTeX;

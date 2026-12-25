@@ -178,7 +178,7 @@ As in TeX, the spaces after a control word are dropped: `\ldots and` gives "…a
 ```
 
 - `itemize` becomes `<ul>`, `enumerate` becomes `<ol>` and `description` becomes `<dl>`.
-- Nested `enumerate` levels are numbered 1., a., i., A., whatever the options say. `enumitem` options such as `[label=(\alph*)]` are ignored.
+- Nested `enumerate` levels are numbered 1., a., i., A. The options `label=(\alph*)` and `start=3` of `enumitem` work, and so do `[(a)]` of `enumerate` and the inline `enumerate*`.
 - `\item[label]` in `itemize` or `enumerate` replaces the bullet or number with your label.
 - An item that is a single paragraph stays tight (no `<p>` inside the `<li>`).
 - Lists nest to any depth and can contain maths, tables, code and other blocks.
@@ -204,15 +204,15 @@ As in TeX, the spaces after a control word are dropped: `\ldots and` gives "…a
 ```
 
 - Macros work in text and in maths. In maths they are handed to KaTeX as macros; in text they are expanded, and the expansion is rendered.
-- Up to 9 arguments, `#1` … `#9`. An optional default for the first argument (`\newcommand{\x}[2][0]{…}`) is read but not used: every argument is read as a mandatory one.
+- Up to 9 arguments, `#1` … `#9`. The first may have a default, `\newcommand{\x}[2][0]{…}`.
 - `\def` works for macros without parameters (`\def\eps{\varepsilon}`). A `\def` with a parameter text (`\def\f#1{…}`) is not supported.
 - `\newcommand`, `\renewcommand` and `\providecommand` are handled alike: the last definition wins.
 - Macros that a TikZ picture uses are passed into the picture; see [TikZ](tikz.md#what-a-picture-can-see).
-- `\newenvironment` and `\renewenvironment` are ignored. An environment defined with them therefore renders as its plain content.
+- `\newenvironment` and `\newtcolorbox` define environments, `\iffalse … \fi`, `\newif` and `\newtoggle` choose what is shown, and `\newacronym` and `\DeclareAcronym` work with `\ac` and `\gls`.
 
 ## Chinese documents
 
-If the source contains any CJK character (Chinese, Japanese kana, full-width forms), even in a comment, HaTeX switches to Chinese labels:
+If the text is Chinese (more than a few characters of it; a name in an English paper doesn't count), HaTeX switches to Chinese labels:
 
 | English | Chinese |
 |---|---|
@@ -241,8 +241,8 @@ These produce nothing, and their arguments are consumed so that they don't appea
 - **Structure:** `\tableofcontents` (in articles), `\appendix`, `\frontmatter`, `\mainmatter`, `\backmatter`
 - **Bibliography files:** `\bibliographystyle`, `\addbibresource`, `\nocite`; and `\bibliography`, `\printbibliography` unless there is a `.bib` or `.bbl` ([Papers](papers.md#citations-and-the-bibliography))
 - **Files and packages:** `\input` and `\include` (except with [`HaTeX.create`](api.md#hatexcreate), which reads them), `\usepackage`, `\documentclass` (after reading its options)
-- **Other:** `\index`, `\phantom`, `\protect`, `\relax`, `\newenvironment`, `\renewenvironment`
+- **Other:** `\index`, `\phantom`, `\protect`, `\relax`
 - **Float placement:** `[htbp]`, `[H]` and similar after `\begin{figure}` or `\begin{table}`
 
 ---
-Previous: [Papers](papers.md) · [Contents](README.md) · Next: [Maths](maths.md)
+Previous: [Items](items.md) · [Contents](README.md) · Next: [Maths](maths.md)

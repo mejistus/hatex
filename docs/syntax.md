@@ -34,7 +34,7 @@ Anything not listed here is either ignored (layout commands, see the end of this
 
 ```latex
 \begin{itemize}  \item …  \end{itemize}
-\begin{enumerate} \item … \end{enumerate}      % nested levels: 1. → a. → i.
+\begin{enumerate} \item … \end{enumerate}      % nested levels: 1. → a. → i.  [label=(\roman*), start=3] works
 \begin{description} \item[Term] … \end{description}
 \item[custom] …                                  % custom label in itemize/enumerate
 ```
@@ -47,7 +47,7 @@ Anything not listed here is either ignored (layout commands, see the end of this
 | `\[…\]` `$$…$$` | Display, not numbered. |
 | `equation` `align` `gather` `multline` `alignat` `flalign` `eqnarray` | Numbered: every row of `align`/`gather` gets its own number. The `*` forms and `\nonumber`/`\notag` turn numbering off. |
 | `\label{eq:x}` + `\eqref{eq:x}` | `(3)`, which links to the equation. |
-| `\newcommand{\R}{\mathbb{R}}` `\DeclareMathOperator{\tr}{tr}` `\def` | Work in maths and in text. Arguments `[n]` are supported. |
+| `\newcommand{\R}{\mathbb{R}}` `\DeclareMathOperator{\tr}{tr}` `\def` | Work in maths and in text. Arguments `[n]` with an optional default `[n][d]` are supported, and so is `\newenvironment`. |
 
 Whatever KaTeX supports works, including `cases`, `pmatrix`, `\boldsymbol` and `\operatorname`. Packages KaTeX doesn't have, such as `siunitx`, don't.
 

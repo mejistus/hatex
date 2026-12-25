@@ -13,15 +13,15 @@
   const MATH_ENVS = [
     'equation', 'equation*', 'align', 'align*', 'gather', 'gather*',
     'multline', 'multline*', 'eqnarray', 'eqnarray*', 'alignat', 'alignat*',
-    'flalign', 'flalign*', 'displaymath', 'math',
+    'flalign', 'flalign*', 'displaymath', 'math', 'IEEEeqnarray', 'IEEEeqnarray*',
   ];
   const TABULAR_ENVS = ['tabular', 'tabular*', 'tabularx', 'tabulary', 'longtable', 'longtable*'];
   const FLOAT_ENVS = {
-    figure: 'figure', 'figure*': 'figure', wrapfigure: 'figure',
-    table: 'table', 'table*': 'table',
-    algorithm: 'algorithm', 'algorithm*': 'algorithm',
+    figure: 'figure', 'figure*': 'figure', wrapfigure: 'figure', teaserfigure: 'figure', sidewaysfigure: 'figure', SCfigure: 'figure',
+    table: 'table', 'table*': 'table', wraptable: 'table', sidewaystable: 'table', 'sidewaystable*': 'table',
+    algorithm: 'algorithm', 'algorithm*': 'algorithm', algorithm2e: 'algorithm', 'algorithm2e*': 'algorithm',
   };
-  const LIST_ENVS = { itemize: 'ul', enumerate: 'ol', description: 'dl' };
+  const LIST_ENVS = { itemize: 'ul', enumerate: 'ol', description: 'dl', tablenotes: 'ul', compactitem: 'ul', compactenum: 'ol', inparaenum: 'ol', 'enumerate*': 'ol', 'itemize*': 'ul' };
   const QUOTE_ENVS = ['quote', 'quotation', 'verse'];
 
   const NAMES = {
@@ -29,13 +29,13 @@
       figure: 'Figure', table: 'Table', abstract: 'Abstract', proof: 'Proof',
       theorem: 'Theorem', lemma: 'Lemma', corollary: 'Corollary', proposition: 'Proposition',
       definition: 'Definition', remark: 'Remark', example: 'Example', section: 'Section', equation: 'Equation',
-      references: 'References', algorithm: 'Algorithm',
+      references: 'References', algorithm: 'Algorithm', appendix: 'Appendix', listing: 'Listing', above: 'above',
     },
     zh: {
       figure: '图', table: '表', abstract: '摘要', proof: '证明',
       theorem: '定理', lemma: '引理', corollary: '推论', proposition: '命题',
       definition: '定义', remark: '注', example: '例', section: '节', equation: '式',
-      references: '参考文献', algorithm: '算法',
+      references: '参考文献', algorithm: '算法', appendix: '附录', listing: '代码', above: '上文',
     },
   };
 
@@ -54,12 +54,17 @@
   };
   const WRAPPERS = {
     textbf: ['<strong>', '</strong>'], textit: ['<em>', '</em>'], emph: ['<em>', '</em>'],
-    textsl: ['<em>', '</em>'], underline: ['<u>', '</u>'], uline: ['<u>', '</u>'],
+    textsl: ['<em>', '</em>'], underline: ['<u>', '</u>'], underbar: ['<u>', '</u>'], ul: ['<u>', '</u>'], uline: ['<u>', '</u>'],
     texttt: ['<code class="latex-tt">', '</code>'], textsc: ['<span class="latex-sc">', '</span>'],
     textsf: ['<span class="latex-sf">', '</span>'], sout: ['<s>', '</s>'], st: ['<s>', '</s>'],
     hl: ['<mark>', '</mark>'], textsuperscript: ['<sup>', '</sup>'], textsubscript: ['<sub>', '</sub>'],
     natexlab: ['', ''], textrm: ['', ''], textup: ['', ''], textmd: ['', ''], textnormal: ['', ''],
     mbox: ['', ''], hbox: ['', ''], text: ['', ''], fbox: ['<span class="latex-fbox">', '</span>'],
+    smash: ['', ''], makecell: ['<span class="latex-stack">', '</span>'], shortstack: ['<span class="latex-stack">', '</span>'],
+    thead: ['<strong class="latex-stack">', '</strong>'], Centerstack: ['<span class="latex-stack">', '</span>'],
+    textls: ['', ''], uppercase: ['', ''], MakeUppercase: ['<span style="text-transform:uppercase">', '</span>'], MakeLowercase: ['<span style="text-transform:lowercase">', '</span>'],
+    IEEEmembership: ['', ''], inst: ['<sup>', '</sup>'], textnumero: ['', ''], uwave: ['<u>', '</u>'], dashuline: ['<u>', '</u>'],
+    IEEEtitleabstractindextext: ['', ''], IEEEraisesectionheading: ['', ''], num: ['', ''], textquote: ['“', '”'], enquote: ['“', '”'],
   };
   const SYMBOLS = {
     ldots: '…', dots: '…', textellipsis: '…', textbackslash: '\\', textasciitilde: '~',
@@ -73,6 +78,16 @@
     noindent: '', centering: '', raggedright: '', raggedleft: '', nolinebreak: '',
     maketitle: '', tableofcontents: '', newpage: '', clearpage: '', cleardoublepage: '',
     bigskip: '', medskip: '', smallskip: '', protect: '', relax: '', null: '',
+    checkmark: '✓', cmark: '✓', xmark: '✗', dagger: '†', ddagger: '‡', degree: '°', space: ' ', textdagger: '†', textdaggerdbl: '‡',
+    textminus: '−', textrightarrow: '→', textleftarrow: '←', textuparrow: '↑', textdownarrow: '↓', textasteriskcentered: '*',
+    textquotesingle: "'", textquotedbl: '"', textunderscore: '_', textbraceleft: '{', textbraceright: '}', textdollar: '$', textpercent: '%',
+    textalpha: 'α', textbeta: 'β', textmu: 'µ', texttimes: '×', textpm: '±', textonehalf: '½', textordfeminine: 'ª', i: 'ı', j: 'ȷ', DH: 'Ð', dh: 'ð', TH: 'Þ', th: 'þ',
+    XSolidBrush: '✗', Checkmark: '✓', CheckmarkBold: '✔', Letter: '✉', faGithub: '', faEnvelope: '✉', Envelope: '✉', bigstar: '★',
+    begingroup: '', endgroup: '', bgroup: '', egroup: '', selectfont: '', boldmath: '', unboldmath: '', global: '', ignorespaces: '', unskip: '',
+    hss: '', vfil: '', vfill: '', strut: '', break: ' ', allowbreak: '', sloppy: '', fussy: '', flushbottom: '', raggedbottom: '', xspace: '', hrulefill: '',
+    onecolumn: '', balance: '', IEEEpeerreviewmaketitle: '', IEEEdisplaynontitleabstractindextext: '', IEEEoverridecommandlockouts: '', makeatletter: '', makeatother: '',
+    singlespacing: '', doublespacing: '', onehalfspacing: '', justifying: '', landscape: '', footnoterule: '', FloatBarrier: '', listoffigures: '', listoftables: '',
+    slash: '/', leavevmode: '', qed: '<span class="latex-qed">∎</span>', unskip: '', pubidadjcol: '', BIBentryALTinterwordspacing: '', BIBentrySTDinterwordspacing: '', pagebreak: '', nopagebreak: '', begingroup: '', endgroup: '', rlap: '', sep: ', ',
     appendix: '', frontmatter: '', mainmatter: '', backmatter: '', item: '',
     o: 'ø', O: 'Ø', aa: 'å', AA: 'Å', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', ss: 'ß', l: 'ł', L: 'Ł',
     TeX: '<span class="latex-logo">T<span class="e">e</span>X</span>',
@@ -82,6 +97,8 @@
   };
   // Commands whose arguments are consumed and dropped (preamble / layout noise).
   const DROP_ARGS = {
+    crefformat: 2, Crefformat: 2, crefrangeformat: 2, Crefrangeformat: 2, crefmultiformat: 4, Crefmultiformat: 4, crefalias: 2, pdfbookmark: 2, refstepcounter: 1, addvspace: 1,
+    Description: 1, ead: 1, twemoji: 1, copyrightclause: 1, conference: 1, cormark: 0, iftoggle: 1, authormark: 1, doparttoc: 0, faketableofcontents: 0, etocdepthtag: 1, etocsettagdepth: 2,
     title: 1, author: 1, date: 1, thanks: 1, vspace: 1, 'vspace*': 1, hspace: 1, 'hspace*': 1,
     pagestyle: 1, thispagestyle: 1, pagenumbering: 1, setlength: 2, addtolength: 2,
     setcounter: 2, addtocounter: 2, stepcounter: 1, bibliographystyle: 1, bibliography: 1,
@@ -89,6 +106,12 @@
     usetikzlibrary: 1, addbibresource: 1, printbibliography: 0, phantom: 1,
     vskip: 0, kern: 0, index: 1, nocite: 1, input: 1, include: 1, usepackage: 1,
     documentclass: 1, newenvironment: 3, renewenvironment: 3, linespread: 1, color: 1,
+    fontsize: 2, fontseries: 1, fontfamily: 1, fontshape: 1, fontencoding: 1, usefont: 4, hphantom: 1, vphantom: 1, captionsetup: 1, markboth: 2, markright: 1,
+    authorrunning: 1, titlerunning: 1, orcidlink: 1, orcidID: 1, orcid: 1, institute: 1, affil: 1, definecolor: 3, colorlet: 2, rowcolors: 3, arrayrulecolor: 1,
+    addcontentsline: 3, addtocontents: 2, etocsettocstyle: 4, phantomsection: 0, enlargethispage: 1, looseness: 0, noalign: 1, vadjust: 1, crefname: 3, Crefname: 3,
+    theoremstyle: 1, newcolumntype: 2, titleformat: 5, titlespacing: 4, sisetup: 1, tcbset: 1, tcbuselibrary: 1, urlstyle: 1, floatname: 2, algsetup: 1, setlist: 1,
+    newlength: 1, newcounter: 1, numberwithin: 2, counterwithin: 2, DeclareGraphicsExtensions: 1, DeclareUnicodeCharacter: 2, hyphenation: 1, bibliographyunit: 0, minitoc: 0,
+    printacronyms: 0, printglossary: 0, acresetall: 0, balance: 0, lstdefinestyle: 2, lstdefinelanguage: 3, setcitestyle: 1, bibpunct: 6, etoctocstyle: 2, tag: 1,
   };
   const ACCENTS = {
     "'": '́', '`': '̀', '^': '̂', '"': '̈', '~': '̃',
@@ -124,7 +147,10 @@
   // Read a balanced {...} group starting at or after i (skipping whitespace).
   function readGroup(s, i) {
     let j = i;
-    while (j < s.length && /[ \t\n]/.test(s[j])) j++;
+    for (; j < s.length; j++) {
+      if (s[j] === '\u0005') j = s.indexOf('\u0005', j + 1); // a line marker
+      else if (!/[ \t\n]/.test(s[j])) break;
+    }
     if (s[j] !== '{') return null;
     let depth = 0;
     for (let k = j; k < s.length; k++) {
@@ -190,8 +216,8 @@
       if (c === '{') { depth++; continue; }
       if (c === '}') { depth--; continue; }
       if (c === '\\') {
-        if (s.startsWith('\\begin{', k)) { envDepth++; k += 6; continue; }
-        if (s.startsWith('\\end{', k)) { envDepth--; k += 4; continue; }
+        if (s.startsWith('\\begin{', k)) { envDepth++; k += 5; continue; }
+        if (s.startsWith('\\end{', k)) { envDepth--; k += 3; continue; }
       }
       if (depth === 0 && envDepth === 0) {
         const len = matchAt(s, k);
@@ -217,16 +243,17 @@
       footnotes: [],
       labels: {},
       macros: {},
-      katexMacros: {},
+      katexMacros: Object.assign({}, MATH_MACROS),
       theorems: {
         theorem: { name: 'theorem', counter: 'theorem' }, lemma: { name: 'lemma', counter: 'lemma' },
         corollary: { name: 'corollary', counter: 'corollary' }, proposition: { name: 'proposition', counter: 'proposition' },
         definition: { name: 'definition', counter: 'definition' }, remark: { name: 'remark', counter: 'remark' },
         example: { name: 'example', counter: 'example' }, proof: { name: 'proof', counter: null },
       },
-      counters: { section: 0, subsection: 0, subsubsection: 0, figure: 0, table: 0, equation: 0, algorithm: 0 },
+      counters: { section: 0, subsection: 0, subsubsection: 0, figure: 0, table: 0, equation: 0, algorithm: 0, listing: 0 },
       bib: {},
       bibAY: {},  // key → { short, year } for natbib author-year entries
+      inMath: [],
       tikzLibs: new Set(),
       tikzPreamble: [],
       tikzPgfplots: false,
@@ -236,25 +263,35 @@
     };
 
     let s = String(source || '').replace(/\r\n?/g, '\n');
-    if (CJK.test(s)) ctx.names = NAMES.zh;
+    // Chinese words for "Figure" and the like when the text is Chinese, not
+    // for a Chinese comment or an author's name in an English paper.
+    const words = s.replace(/(^|[^\\])%[^\n]*/g, '$1');
+    const cjk = (words.match(/[\u3400-\u9fff]/g) || []).length;
+    if (cjk && cjk * 40 > (words.match(/[a-zA-Z]/g) || []).length) ctx.names = NAMES.zh;
     s = s.split('\n').map((line, i) => line.trim() ? line.replace(/^[ \t]*/, (ws) => `${ws}\u0005${i + 1}\u0005`) : line).join('\n');
 
     // 1. Verbatim-like content first, before comments or math touch it.
-    s = s.replace(/\\begin\{(verbatim\*?|lstlisting|minted)\}([\s\S]*?)\\end\{\1\}/g, (m, env, body) => {
-      let lang = '';
+    s = s.replace(/\\begin\{([vV]erbatim\*?|lstlisting|minted)\}([\s\S]*?)\\end\{\1\}/g, (m, env, body) => {
+      let lang = '', caption = '', label = '';
       if (env === 'lstlisting') {
-        const opt = /^\s*\[([^\]]*)\]/.exec(body);
+        const opt = readOptional(body, 0);
         if (opt) {
-          body = body.slice(opt[0].length);
-          const l = /language\s*=\s*\{?([\w+#-]+)/i.exec(opt[1]);
+          body = body.slice(opt.end);
+          const l = /language\s*=\s*(?:\[[^\]]*\])?\s*\{?([\w+#-]+)/i.exec(opt.content);
           if (l) lang = l[1];
+          caption = optionOf(opt.content, 'caption');
+          label = optionOf(opt.content, 'label');
         }
-      } else if (env === 'minted') {
+      } else if (/^V/.test(env)) body = body.replace(/^\s*\[[^\]]*\]/, '');
+      else if (env === 'minted') {
         const opt = /^\s*(\[[^\]]*\])?\s*\{([^}]*)\}/.exec(body);
         if (opt) { body = body.slice(opt[0].length); lang = opt[2]; }
       }
       body = stripMarks(body);
-      return slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang), true);
+      const code = slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang), true);
+      if (!caption && !label) return code;
+      // A listing with a caption: numbered like a figure, once macros are known.
+      return `\\begin{hxlisting}{${stripMarks(caption)}}{${stripMarks(label)}}${code}\\end{hxlisting}`;
     });
     s = s.replace(/\\(?:verb\*?|lstinline)([^a-zA-Z\s{])([\s\S]*?)\1/g, (m, d, code) =>
       slot(ctx, '<code>' + esc(stripMarks(code)) + '</code>', false));
@@ -344,6 +381,7 @@
     for (let pass = 0; pass < 4 && html.includes(SLOT); pass++) {
       html = html.replace(/\u0001(\d+)\u0001/g, (m, n) => ctx.slots[+n].html);
     }
+    html = html.replace(IN_MATH, (m, n) => ctx.inMath[inMathIndex(n)] || m);
     html = html.replace(/\u0002([^\u0002]*)\u0002/g, (m, key) => {
       // \autoref / \cref put "@type:key" in front of the number for the type word.
       if (key.startsWith('@type:')) {
@@ -352,7 +390,7 @@
         return word ? esc(word) + '&nbsp;' : '';
       }
       const l = ctx.labels[key];
-      return l ? esc(l.num) : '??';
+      return l ? esc(l.num || ctx.names.above) : '??';
     });
     return html;
   }
@@ -483,6 +521,42 @@
     return `<pre class="${cls}"><code class="${cls}">${body}</code></pre>`;
   }
 
+  // A KaTeX macro whose first argument is optional.
+  function withDefault(body, dflt) {
+    return (context) => {
+      let first = dflt;
+      context.consumeSpaces();
+      if (context.future().text === '[') {
+        context.popToken();
+        first = context.consumeArg([']']).tokens.map(t => t.text).reverse().map(t => (/^\\[a-zA-Z]+$/.test(t) ? t + ' ' : t)).join('');
+      }
+      // The rest are KaTeX's to read: #2 is its #1.
+      return body.replace(/#(\d)/g, (m, n) => (n === '1' ? first : '#' + (n - 1)));
+    };
+  }
+
+  // Commands of common packages that KaTeX lacks.
+  const MATH_MACROS = {
+    '\\mbox': '\\text{#1}', '\\emph': '\\textit{#1}', '\\mathlarger': '#1', '\\larger': '', '\\smaller': '', '\\textglotstop': 'ʔ', '\\Bar': '\\bar',
+    '\\milli': 'm', '\\micro': 'µ', '\\nano': 'n', '\\kilo': 'k', '\\mega': 'M', '\\giga': 'G', '\\tera': 'T', '\\centi': 'c', '\\second': 's', '\\metre': 'm', '\\meter': 'm', '\\hertz': 'Hz',
+    '\\ohm': 'Ω', '\\volt': 'V', '\\ampere': 'A', '\\watt': 'W', '\\byte': 'B', '\\bit': 'bit', '\\gram': 'g', '\\minute': 'min', '\\hour': 'h', '\\kelvin': 'K', '\\celsius': '°C', '\\decibel': 'dB', '\\newton': 'N', '\\joule': 'J', '\\radian': 'rad', '\\Hat': '\\hat', '\\Tilde': '\\tilde', '\\Vec': '\\vec', '\\Dot': '\\dot', '\\Ddot': '\\ddot', '\\Check': '\\check',
+    '\\ensuremath': '#1', '\\xspace': '', '\\mathds': '\\mathbb{#1}', '\\mathbbm': '\\mathbb{#1}', '\\mathbbmss': '\\mathbb{#1}',
+    '\\nicefrac': '{#1}/{#2}', '\\sfrac': '{#1}/{#2}', '\\textsc': '\\text{#1}', '\\textsl': '\\textit{#1}', '\\boldmath': '', '\\unboldmath': '',
+    '\\num': '#1', '\\si': '\\mathrm{#1}', '\\SI': '#1\\,\\mathrm{#2}', '\\qty': '#1\\,\\mathrm{#2}', '\\mathpzc': '\\mathcal{#1}', '\\mathbold': '\\boldsymbol{#1}',
+    '\\intertext': '\\text{#1}', '\\eqdef': '\\stackrel{\\text{def}}{=}', '\\triangleq': '\\mathrel{\\stackrel{\\tiny\\triangle}{=}}',
+    '\\protect': '', '\\relax': '', '\\displaylimits': '', '\\hfill': '\\quad', '\\allowdisplaybreaks': '', '\\linebreak': '', '\\medspace': '\\:', '\\checkmark': '✓', '\\mathsmaller': '#1',
+    '\\scaleobj': '#2', '\\hdots': '\\ldots',
+  };
+
+  // The value of `name` in "a=1, name={x, y}".
+  function optionOf(opts, name) {
+    const h = new RegExp(`(?:^|,)\\s*${name}\\s*=\\s*`).exec(opts);
+    if (!h) return '';
+    const rest = opts.slice(h.index + h[0].length);
+    const g = rest[0] === '{' ? readGroup(rest, 0) : null;
+    return (g ? g.content : rest.split(',')[0]).trim();
+  }
+
   // \newcommand / \def / \DeclareMathOperator / \newtheorem → registries.
   function collectDefinitions(ctx, s) {
     const re = /\\(newcommand|renewcommand|providecommand|DeclareMathOperator|def|newtheorem)(\*?)/g;
@@ -502,16 +576,18 @@
           counter: m[2] ? null : (shared ? shared.content.trim() : env.content.trim()),
         };
       } else {
-        let name;
+        let name, defArgs = 0;
         if (kind === 'def') {
           const nm = /^\s*\\([a-zA-Z]+)/.exec(s.slice(i)); if (!nm) continue;
           name = nm[1]; i += nm[0].length;
+          const from = i;
           while (s[i] && s[i] !== '{') i++;
+          defArgs = (s.slice(from, i).match(/#\d/g) || []).length;
         } else {
           const g = readArg(s, i); if (!g) continue;
           name = g.content.trim().replace(/^\\/, ''); i = g.end;
         }
-        let nargs = 0;
+        let nargs = defArgs;
         const n = readOptional(s, i);
         if (n && /^\d$/.test(n.content.trim())) { nargs = +n.content.trim(); i = n.end; }
         const dflt = readOptional(s, i); if (dflt) i = dflt.end;
@@ -519,8 +595,12 @@
         i = body.end;
         const expansion = stripMarks(kind === 'DeclareMathOperator'
           ? `\\operatorname${m[2] ? '*' : ''}{${body.content}}` : body.content);
-        ctx.macros[name] = { nargs, body: expansion };
-        ctx.katexMacros['\\' + name] = expansion;
+        // The usual "independent of" sign is drawn with \mathpalette.
+        if (/\\mathpalette/.test(body.content)) { ctx.katexMacros['\\' + name] = /\\perp|\\bot/.test(body.content) ? '\\mathrel{\\perp\\!\\!\\!\\perp}' : ''; out += s.slice(last, m.index); last = i; re.lastIndex = i; continue; }
+        // Redefining a sectioning or reference command must not undo it here.
+        if (kind === 'newcommand' || kind === 'DeclareMathOperator' || !/^(?:the[a-zA-Z]+|arraystretch|baselinestretch|(?:sub)*(?:section|paragraph)|cite[a-z]*|ref|label|caption|footnote)$/.test(name)) ctx.macros[name] = { nargs, body: expansion };
+        // \let\old\x \renewcommand{\x}{…\x…} would never end.
+        if (!new RegExp(`\\\\${name}(?![a-zA-Z])`).test(expansion)) ctx.katexMacros['\\' + name] = dflt ? withDefault(expansion, stripMarks(dflt.content)) : expansion;
         if (kind !== 'DeclareMathOperator') ctx.tikzPreamble.push({ text: stripMarks(s.slice(m.index, i)), macro: name });
       }
       out += s.slice(last, m.index);
@@ -530,20 +610,80 @@
     return out + s.slice(last);
   }
 
+  // Marks for them that KaTeX takes in text mode: Armenian letters as digits.
+  const IN_MATH = /\u0553([\u0531-\u053a]+)\u0554/g;
+  const inMathMark = (n) => '\u0553' + String(n).replace(/\d/g, (d) => String.fromCharCode(0x531 + +d)) + '\u0554';
+  const inMathIndex = (t) => +t.replace(/[\s\S]/g, (c) => c.charCodeAt(0) - 0x531);
+
+  // What TeX would stop at and a reader wouldn't mind: "$" inside a formula,
+  // and "&" with no alignment around it.
+  function forgive(tex, display) {
+    let out = '', depth = 0, env = 0, loose = false;
+    const text = [];
+    for (let i = 0; i < tex.length; i++) {
+      const c = tex[i];
+      if (c === '\\') {
+        const m = /^\\(?:([a-zA-Z]+)|[\s\S])/.exec(tex.slice(i, i + 40)) || [c];
+        if (m[1] === 'tag' && depth) { // a \tag that got inside a \substack
+          const g = readGroup(tex, i + 4);
+          if (g) { i = g.end - 1; continue; }
+        }
+        if (m[1] === 'begin') env++;
+        else if (m[1] === 'end') env--;
+        else if (m[1] && /^(?:text[a-z]*|mbox|hbox|fbox|intertext|tag|mathrlap|[rlc]lap)$/.test(m[1])) {
+          const g = readGroup(tex, i + m[0].length);
+          if (g) { out += tex.slice(i, g.end); i = g.end - 1; continue; }
+        }
+        out += m[0]; i += m[0].length - 1;
+        continue;
+      }
+      if (c === '$') continue;
+      if (c === '{') depth++;
+      else if (c === '}') depth--;
+      else if (c === '&' && !env && !depth) loose = true;
+      out += c;
+    }
+    return loose ? (display ? `\\begin{align*}${out}\\end{align*}` : out.replace(/(^|[^\\])&/g, '$1')) : out;
+  }
+
   function renderMath(ctx, tex, display) {
     const K = window.katex;
     if (!K) return '<code>' + esc(tex) + '</code>';
+    // References inside \text{…} travel as one private character each, and
+    // become links when the formula is done.
+    tex = tex.replace(/\\(?:eq|auto|c|C|page)?ref\*?\s*\{[^{}]*\}|\\[cC]ite[a-z]*\*?\s*(?:\[[^\]]*\]\s*){0,2}\{[^{}]*\}/g, (m) => {
+      ctx.inMath.push(renderInline(ctx, m));
+      return `\\text{${inMathMark(ctx.inMath.length - 1)}}`;
+    });
+    // What only matters on paper, and boxes around a formula.
+    tex = tex.replace(/\\(?:setlength|addtolength)\s*(?:\{[^{}]*\}|\\[a-zA-Z]+)\s*\{[^{}]*\}|\\(?:vspace|vskip|label|MoveEqLeft(?:\[[^\]]*\])?|belowdisplayskip|abovedisplayskip)\*?(?:\s*\{[^{}]*\})?(?![a-zA-Z])/g, (m) => (m.startsWith('\\MoveEqLeft') ? '&' : ''));
+    for (let k = 0, x; k < 20 && (x = /\\(resizebox|scalebox)\*?(?![a-zA-Z])/.exec(tex)); k++) {
+      let at = x.index + x[0].length;
+      for (let n = x[1] === 'resizebox' ? 2 : 1; n > 0; n--) { const g = readGroup(tex, at); if (g) at = g.end; }
+      const g = readGroup(tex, at);
+      tex = tex.slice(0, x.index) + (g ? g.content.replace(/^\s*\$+|\$+\s*$/g, '').replace(/^\s*\\displaystyle/, '') + tex.slice(g.end) : tex.slice(at));
+    }
+    tex = tex.replace(/\\(begin|end)\{flalign(\*?)\}/g, '\\$1{align$2}');
+    // KaTeX knows CSS colours, not the paper's own.
+    tex = tex.replace(/\\(textcolor|mathcolor|color|colorbox|cellcolor)\s*(\[[^\]]*\])?\s*\{([^{}]*)\}/g, (m, cmd, model, col) => {
+      if (cmd === 'cellcolor') return '';
+      if (cmd === 'mathcolor') cmd = 'textcolor';
+      const css = safeColor(col, model && model.slice(1, -1));
+      const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(css);
+      return `\\${cmd}{${rgb ? '#' + rgb.slice(1).map(n => (+n).toString(16).padStart(2, '0')).join('') : /^(?:#[0-9a-f]{3,8}|[a-z]+)$/i.test(css) ? css : 'black'}}`;
+    });
     try {
       // KaTeX writes every formula twice: the visual HTML and a hidden MathML
       // copy for screen readers. The MathML costs about three quarters of the
       // layout time of a maths-heavy post, so it is dropped and the source is
       // handed to assistive tech as a label instead.
-      const html = K.renderToString(tex, {
-        displayMode: display, throwOnError: false, macros: ctx.katexMacros, output: 'html',
+      const draw = (t, strictly) => K.renderToString(t, {
+        displayMode: display, throwOnError: strictly, macros: ctx.katexMacros, output: 'html',
       });
-      const label = esc(tex.replace(/\s+/g, ' ').trim());
-      return html.replace('<span class="katex">',
-        `<span class="katex" role="math" aria-label="${label}">`);
+      let html;
+      try { html = draw(tex, true); } catch (e) { html = draw(forgive(tex, display), false); }
+      const label = esc(tex.replace(IN_MATH, '').replace(/\s+/g, ' ').trim());
+      return html.replace('<span class="katex">', () => `<span class="katex" role="math" aria-label="${label}">`);
     } catch (e) {
       return '<code>' + esc(tex) + '</code>';
     }
@@ -572,29 +712,45 @@
     const envRe = new RegExp('\\\\begin\\{(' + MATH_ENVS.map(e => e.replace('*', '\\*')).join('|') + ')\\}([\\s\\S]*?)\\\\end\\{\\1\\}', 'g');
     s = s.replace(envRe, (m, env, body) => {
       body = stripMarks(body);
+      const name = (key, num) => {
+        ctx.labels[key] = { num, type: 'equation' };
+        anchors += `<span class="latex-anchor" id="${esc(ctx.uid + '-' + key)}"></span>`;
+      };
       const numbered = !env.endsWith('*') && env !== 'displaymath' && env !== 'math';
       const rows = /^(multline|equation)$/.test(env) ? [body] : splitRows(body);
       let anchors = '';
+      const waiting = [];
       const numbers = rows.map(row => {
         const isNumbered = numbered && row.trim() && !/\\(nonumber|notag)\b/.test(row);
-        if (!isNumbered) return null;
+        if (!isNumbered) { // its label goes to the next number there is
+          for (const l of row.matchAll(/\\label\{([^}]*)\}/g)) waiting.push(l[1].trim());
+          return null;
+        }
         ctx.counters.equation++;
         const lbl = /\\label\{([^}]*)\}/.exec(row);
         if (lbl) {
-          const key = lbl[1].trim();
-          ctx.labels[key] = { num: String(ctx.counters.equation), type: 'equation' };
-          anchors += `<span class="latex-anchor" id="${esc(ctx.uid + '-' + key)}"></span>`;
+          name(lbl[1].trim(), String(ctx.counters.equation));
         }
+        for (const key of waiting.splice(0)) name(key, String(ctx.counters.equation));
         return ctx.counters.equation;
       });
+      for (const key of waiting) name(key, numbered && ctx.counters.equation ? String(ctx.counters.equation) : '');
       // Show the number the way LaTeX does; KaTeX takes \tag per row.
       body = rows.map((row, i) => (numbers[i] && !/\\tag\b/.test(row) ? `${row}\\tag{${numbers[i]}}` : row))
         .join('\\\\');
       body = body.replace(/\\label\{[^}]*\}/g, '');
       let tex;
+      if (/^multline/.test(env)) {
+        const n = /\\tag\{[^{}]*\}/.exec(body);
+        const parts = splitRows(n ? body.replace(n[0], '') : body);
+        return slot(ctx, anchors + renderMath(ctx, `\\begin{aligned}${parts.map((p, k) => (k ? '&\\qquad ' : '&') + p).join('\\\\')}\\end{aligned}${n ? n[0] : ''}`, true), false);
+      }
       if (env === 'math') return slot(ctx, renderMath(ctx, body, false), false);
       if (env === 'displaymath') tex = body;
-      else if (env.startsWith('eqnarray')) tex = `\\begin{array}{rcl}${body}\\end{array}`;
+      else if (env.startsWith('IEEEeqnarray')) {
+        const g = readGroup(body, 0);
+        tex = `\\begin{aligned}${(g ? body.slice(g.end) : body).replace(/&\s*(=|\\[a-zA-Z]+|[<>])\s*&/g, '&$1')}\\end{aligned}`;
+      } else if (env.startsWith('eqnarray')) tex = `\\begin{array}{rcl}${body}\\end{array}`;
       else tex = `\\begin{${env}}${body}\\end{${env}}`;
       return slot(ctx, anchors + renderMath(ctx, tex, true), false);
     });
@@ -617,13 +773,8 @@
       if (c === '$') {
         const display = s[i + 1] === '$';
         const open = display ? 2 : 1;
-        let j = i + open;
-        while (j < s.length) {
-          if (s[j] === '\\') { j += 2; continue; }
-          if (s[j] === '$' && (!display || s[j + 1] === '$')) break;
-          j++;
-        }
-        if (j < s.length) {
+        const j = hx.mathEnd(s, i + open, display ? '$$' : '$');
+        if (j >= 0) {
           out += slot(ctx, renderMath(ctx, stripMarks(s.slice(i + open, j)), display), false);
           i = j + open - 1;
           continue;
@@ -636,7 +787,7 @@
 
   // ── Block level ──
 
-  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage)\b|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
+  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\appendix(?![a-zA-Z])|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage)\b|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
 
   const LAYOUT_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|par|medskip|bigskip|smallskip|vfill|noindent)(?![a-zA-Z])|\\[hv]space\*?\s*\{[^}]*\}|~|\\\\/g;
 
@@ -700,6 +851,10 @@
       } else if (/^\\(hrule|rule)/.test(tok)) {
         flush();
         out += tagLine('<hr class="latex-rule">', line);
+      } else if (tok === '\\appendix') {
+        flush();
+        ctx.appendix = true;
+        Object.assign(ctx.counters, { section: 0, subsection: 0, subsubsection: 0 });
       } else if (/^\n|^\\par/.test(tok)) {
         flush();
       }
@@ -711,14 +866,18 @@
     return out;
   }
 
+  const plainText = (ctx, tex) => renderInline(ctx, tex).replace(/<[^>]*>|[\u0001\u0002\u0005][^\u0001\u0002\u0005]*[\u0001\u0002\u0005]/g, '')
+    .replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" })[k]).trim();
+
   function renderHeading(ctx, kind, starred, title, rest) {
     const level = { part: 2, chapter: 2, section: 2, subsection: 3, subsubsection: 4 }[kind];
     let num = '';
     if (!starred && /section$/.test(kind)) {
       const c = ctx.counters;
-      if (kind === 'section') { c.section++; c.subsection = 0; c.subsubsection = 0; num = `${c.section}`; }
-      if (kind === 'subsection') { c.subsection++; c.subsubsection = 0; num = `${c.section}.${c.subsection}`; }
-      if (kind === 'subsubsection') { c.subsubsection++; num = `${c.section}.${c.subsection}.${c.subsubsection}`; }
+      const top = (n) => (ctx.appendix ? String.fromCharCode(64 + Math.min(26, Math.max(1, n))) : n);
+      if (kind === 'section') { c.section++; c.subsection = 0; c.subsubsection = 0; num = `${top(c.section)}`; }
+      if (kind === 'subsection') { c.subsection++; c.subsubsection = 0; num = `${top(c.section)}.${c.subsection}`; }
+      if (kind === 'subsubsection') { c.subsubsection++; num = `${top(c.section)}.${c.subsection}.${c.subsubsection}`; }
     }
     // A \label right after the heading names it.
     const lbl = /^\s*\\label\{([^}]*)\}/.exec(rest);
@@ -726,14 +885,25 @@
     // The heading carries the id itself, so the same \label must not also
     // render its own anchor further down — that would be a duplicate id.
     if (lbl) (ctx.headingLabels || (ctx.headingLabels = new Set())).add(lbl[1].trim());
-    if (lbl && num) ctx.labels[lbl[1].trim()] = { num, type: 'section' };
+    // Without a number, a reference to it shows its title.
+    if (lbl) ctx.labels[lbl[1].trim()] = num ? { num, type: 'section' } : { num: plainText(ctx, title), type: 'title' };
     ctx.currentRef = num ? { num, type: 'section' } : null;
     return `<h${level}${id ? ` id="${esc(id)}"` : ''}>` +
       (num ? `<span class="latex-secnum">${num}</span>` : '') +
       renderInline(ctx, title) + `</h${level}>`;
   }
 
+  // One environment that can't be rendered must not take the page with it:
+  // its words are shown instead.
   function renderEnvironment(ctx, env, body) {
+    try { return environment(ctx, env, body); }
+    catch (error) {
+      hx.report(hx.current, `the environment ${env}`, error);
+      return `<p>${esc(stripMarks(body).replace(/\u0001\d+\u0001/g, ' ').replace(/\\[a-zA-Z]+\*?|[{}]/g, ' ').replace(/\s+/g, ' ').trim())}</p>`;
+    }
+  }
+
+  function environment(ctx, env, body) {
     const base = env.replace(/\*$/, '');
     if (LIST_ENVS[env]) return renderList(ctx, env, body);
     if (TABULAR_ENVS.includes(env)) return renderTabular(ctx, env, body, null);
@@ -748,6 +918,29 @@
     if (env === 'abstract') {
       return '<div class="latex-abstract"><p class="latex-abstract-title">' + ctx.names.abstract + '</p>' +
         renderBlocks(ctx, body) + '</div>';
+    }
+    if (env === 'hxlisting') {
+      const c = readGroup(body, 0), l = readGroup(body, c.end), key = l.content.trim();
+      const num = String(++ctx.counters.listing);
+      if (key) ctx.labels[key] = { num, type: 'listing' };
+      return `<figure class="latex-float latex-listing"${key ? ` id="${esc(ctx.uid + '-' + key)}"` : ''}>` +
+        (c.content.trim() ? `<figcaption><span class="latex-cap-label">${ctx.names.listing} ${num}${ctx.names === NAMES.zh ? '' : ':'}</span> ${renderInline(ctx, c.content)}</figcaption>` : '') +
+        `${body.slice(l.end).trim()}</figure>`;
+    }
+    if (env === 'appendices') return renderBlocks(ctx, '\\appendix ' + body);
+    if (/^(?:acks?|acknowledg(?:e)?ments?)$/i.test(env)) return `<h2>${esc(ctx.names === NAMES.zh ? '致谢' : 'Acknowledgments')}</h2>` + renderBlocks(ctx, body);
+    if (/^(?:IEEEkeywords|keywords?|CCSdesc)$/i.test(env)) return renderBlocks(ctx, `\\textbf{${ctx.names === NAMES.zh ? '关键词：' : 'Keywords:'}} ` + body.trim().replace(/\s*\\(?:sep|and|quad|qquad)(?![a-zA-Z])\s*/g, ', '));
+    if (env === 'tcolorbox' || env === 'mdframed' || env === 'framed' || env === 'shaded' || env === 'mybox') {
+      const o = readOptional(body, 0);
+      const opts = o ? stripMarks(o.content) : '';
+      let title = optionOf(opts, 'title') || optionOf(opts, 'frametitle');
+      const label = optionOf(opts, 'label'), kind = optionOf(opts, 'hxbox');
+      if (kind && (label || /\\thetcbcounter/.test(title))) {
+        const num = ctx.counters['box-' + kind] = (ctx.counters['box-' + kind] || 0) + 1;
+        title = title.replace(/\\thetcbcounter(?![a-zA-Z])/g, () => String(num));
+        if (label) ctx.labels[label] = { num: String(num), type: 'box' };
+      }
+      return `<div class="latex-box"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, title)}</div>` : ''}<div class="latex-box-body">${renderBlocks(ctx, o ? body.slice(o.end) : body)}</div></div>`;
     }
     if (env === 'thebibliography') return renderBibliography(ctx, body);
     if (env === 'algorithmic' || env === 'algorithmic*') {
@@ -785,6 +978,30 @@
       if (t) chunks[k] = chunks[k].slice(0, t.index);
     }
     const items = chunks.slice(1);
+    // [label=(\roman*), start=3] of enumitem, [(a)] of enumerate.
+    const lead = readOptional(stripMarks(chunks[0]).trim(), 0);
+    const opts = lead ? lead.content : '';
+    let pattern = optionOf(opts, 'label');
+    if (!pattern && tag === 'ol' && opts && !/=|^\s*(?:\w{2,})\b/.test(opts)) {
+      pattern = opts.replace(/[1aAiI](?![a-zA-Z])/, (c) => ({ 1: '\\arabic*', a: '\\alph*', A: '\\Alph*', i: '\\roman*', I: '\\Roman*' })[c]);
+    }
+    if (tag === 'dl' || /^\\arabic\*\.?$/.test(pattern)) pattern = '';
+    const start = Math.max(1, parseInt(optionOf(opts, 'start'), 10) || 1);
+    const labelOf = (n) => pattern.replace(/\\(arabic|alph|Alph|roman|Roman)\s*\*/g, (m, how) => {
+      if (how === 'arabic') return String(n);
+      if (/alph/i.test(how)) return String.fromCharCode((how === 'alph' ? 96 : 64) + ((n - 1) % 26) + 1);
+      let t = '', k = n;
+      for (const [v, r] of [[50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]) while (k >= v) { t += r; k -= v; }
+      return how === 'Roman' ? t.toUpperCase() : t;
+    });
+    let count = start - 1;
+    if (env.endsWith('*') || env === 'inparaenum') { // inside the sentence
+      return items.map((raw) => {
+        const own = readOptional(raw, 0);
+        const label = own ? own.content : pattern ? labelOf(++count) : tag === 'ol' ? `(${++count})` : '•';
+        return `${renderInline(ctx, label)} ${renderInline(ctx, own ? raw.slice(own.end) : raw).trim()}`;
+      }).join(' ');
+    }
     ctx.listDepth++;
     const types = ['1', 'a', 'i', 'A'];
     const inner = items.map((raw, n) => {
@@ -792,6 +1009,7 @@
       let label = null;
       const opt = readOptional(raw, 0);
       if (opt) { label = opt.content; raw = raw.slice(opt.end); }
+      else if (pattern) label = labelOf(++count);
       let html = renderBlocks(ctx, raw);
       // A single paragraph stays tight inside its list item.
       if (/^<p[ >][\s\S]*<\/p>$/.test(html) && html.indexOf('<p', 1) < 0) html = html.replace(/^<p[^>]*>/, '').slice(0, -4);
@@ -801,14 +1019,14 @@
     }).join('');
     ctx.listDepth--;
     const type = tag === 'ol' ? ` type="${types[ctx.listDepth % 4]}"` : '';
-    return `<${tag} class="latex-list"${type}>${inner}</${tag}>`;
+    return `<${tag} class="latex-list"${type}${tag === 'ol' && start > 1 ? ` start="${start}"` : ''}>${inner}</${tag}>`;
   }
 
   const SUBFLOAT_ENVS = ['subfigure', 'subtable', 'minipage'];
 
   // \caption{...} → a block slot rendered in place (above or below the content).
   function replaceCaptions(ctx, body, label) {
-    body = body.replace(/\\caption\*?\s*(?:\[[^\]]*\])?\s*(?=\{)/g, '\\caption');
+    body = body.replace(/\\caption(?:of\s*\{[^}]*\}|\*)?\s*(?:\[(?:[^\[\]]|\[[^\]]*\])*\])?\s*(?=\{)/g, '\\caption');
     let out = '', i = 0, k;
     while ((k = body.indexOf('\\caption', i)) >= 0) {
       const g = readGroup(body, k + 8);
@@ -844,7 +1062,7 @@
   // are rendered first so their captions and labels stay theirs.
   function renderFloat(ctx, kind, env, body) {
     const prev = ctx.currentRef;
-    if (env === 'wrapfigure') {
+    if (env === 'wrapfigure' || env === 'wraptable') {
       const o = readOptional(body, 0);
       let j = o ? o.end : 0;
       for (let a = 0; a < 2; a++) { const g = readGroup(body, j); if (g) j = g.end; }
@@ -880,9 +1098,9 @@
       return slot(ctx, renderSubfloat(ctx, e === 'subtable' ? 'table' : kind, n || String(ctx.counters[kind] + 1), b), true);
     });
 
-    if (n) top = replaceCaptions(ctx, top, capLabel(ctx, kind, n));
-    const lab = takeLabels(ctx, top, n, kind);
-    const html = renderBlocks(ctx, lab.body);
+    const lab = takeLabels(ctx, n ? replaceCaptions(ctx, top, capLabel(ctx, kind, n)) : top, n, kind);
+    const html = kind === 'algorithm' && ALG2E.test(lab.body) && !/\\begin\{algorithmic/.test(lab.body)
+      ? renderAlgorithm2e(ctx, lab.body) : renderBlocks(ctx, lab.body);
     ctx.currentRef = prev;
     return `<figure class="latex-float latex-float-${kind}"${lab.id ? ` id="${esc(lab.id)}"` : ''}>${html}</figure>`;
   }
@@ -892,6 +1110,8 @@
     const o = readOptional(body, 0);
     const w = readGroup(body, o ? o.end : 0);
     const width = w ? cssWidth(w.content) : '';
+    const of = /\\captionof\s*\{\s*(figure|table|algorithm)\s*\}/.exec(body);
+    if (of) kind = of[1];
     const inner = renderFloat(ctx, kind, 'minipage', w ? body.slice(w.end) : body);
     return inner.replace('<figure class="latex-float', `<figure${width ? ` style="width:${width}"` : ''} class="latex-subfloat latex-float`);
   }
@@ -936,7 +1156,16 @@
     Require: 'Require', Ensure: 'Ensure', Input: 'Input', Output: 'Output', Initialize: 'Initialize',
   };
 
+  // The algorithmic package writes \STATE, \IF, \ENDIF …
+  const ALG_CAPS = {
+    STATE: 'State', IF: 'If', ELSIF: 'ElsIf', ELSE: 'Else', ENDIF: 'EndIf', FOR: 'For', FORALL: 'ForAll', ENDFOR: 'EndFor',
+    WHILE: 'While', ENDWHILE: 'EndWhile', REPEAT: 'Repeat', UNTIL: 'Until', LOOP: 'Loop', ENDLOOP: 'EndLoop',
+    REQUIRE: 'Require', ENSURE: 'Ensure', INPUT: 'Input', OUTPUT: 'Output', RETURN: 'Return', COMMENT: 'Comment', PRINT: 'Print', STATEX: 'Statex',
+  };
+
   function renderAlgorithmic(ctx, body, numbered) {
+    body = body.replace(/\\([A-Z]{2,})(?![a-zA-Z])/g, (m, w) => (ALG_CAPS[w] ? '\\' + ALG_CAPS[w] : m))
+      .replace(/\\(?:LComment|Comment\*)(?![a-zA-Z])/g, '\\Comment').replace(/\\Print(?![a-zA-Z])/g, '\\State \\textbf{print} ');
     const kw = (t) => `<span class="latex-alg-kw">${t}</span>`;
     const lines = [];
     let indent = 0, i = 0;
@@ -997,11 +1226,100 @@
       }
     }
 
+    return algLines(lines, numbered);
+  }
+
+  function algLines(lines, numbered) {
     const items = lines.map((l, n) =>
       `<div class="latex-alg-line" style="padding-left:${l.indent * 1.4}em">` +
       (numbered ? `<span class="latex-alg-num">${l.numbered ? lines.slice(0, n + 1).filter(x => x.numbered).length : ''}</span>` : '') +
       `<span>${l.html}</span></div>`).join('');
     return `<div class="latex-alg${numbered ? ' numbered' : ''}">${items}</div>`;
+  }
+
+  // ── algorithm2e: \KwIn{…}, \For{…}{…}, statements that end with \; ──
+  const ALG2E = /\\(?:;|Kw[A-Z]|SetK|SetAlgo|DontPrintSemicolon|For(?:Each|All)?\s*\{|If\s*\{|eIf|While\s*\{|Repeat\s*\{|LinesNumbered)/;
+  function renderAlgorithm2e(ctx, body) {
+    const kw = (t) => `<span class="latex-alg-kw">${t}</span>`;
+    const lines = [], captions = [];
+    const inputs = { KwIn: 'Input', KwOut: 'Output', KwData: 'Data', KwResult: 'Result', Input: 'Input', Output: 'Output', KwInput: 'Input', KwOutput: 'Output' };
+    const words = { KwTo: 'to', KwRet: 'return', Return: 'return', KwBy: 'by', KwAnd: 'and' };
+    const fns = {}, progs = { Fn: 'function', Function: 'function', Procedure: 'procedure' }, comments = new Set(['tcp', 'tcc', 'Comment', 'tcm']);
+    body = body.replace(/\u0001(\d+)\u0001/g, (m, n) => (/^<figcaption/.test(ctx.slots[+n].html) ? (captions.push(m), '') : m));
+    // \SetKwInOut{Input}{Input}, \SetKwFunction{F}{Name}, …
+    for (let x, re = /\\SetKw(InOut|Input|Function|Prog|Comment|Data|For|Repeat|IF|Switch|)(?![a-zA-Z])/g; (x = re.exec(body));) {
+      const a = readGroup(body, re.lastIndex), b = a && readGroup(body, a.end);
+      if (!b) continue;
+      let end = b.end;
+      if (/^(?:InOut|Input)$/.test(x[1])) inputs[a.content.trim()] = b.content;
+      else if (x[1] === '') words[a.content.trim()] = b.content;
+      else if (x[1] === 'Comment') { comments.add(a.content.trim()); }
+      else if (x[1] === 'Prog') progs[a.content.trim()] = b.content;
+      else a.content.split(',').forEach((n, k) => { fns[n.trim()] = b.content.split(',')[k] || n; });
+      for (let k = { Comment: 1, Prog: 2, For: 4, Repeat: 1, IF: 6, Switch: 7 }[x[1]] || 0; k > 0; k--) { const g = readGroup(body, end); if (!g) break; end = g.end; }
+      body = body.slice(0, x.index) + body.slice(end);
+      re.lastIndex = x.index;
+    }
+    const numbered = /\\LinesNumbered|\\nl(?![a-zA-Z])/.test(body);
+    const OPEN = { If: ['if', 'then'], uIf: ['if', 'then'], lIf: ['if', 'then'], ElseIf: ['else if', 'then'], uElseIf: ['else if', 'then'], lElseIf: ['else if', 'then'],
+      For: ['for', 'do'], lFor: ['for', 'do'], ForEach: ['for each', 'do'], lForEach: ['for each', 'do'], ForAll: ['for all', 'do'], lForAll: ['for all', 'do'],
+      While: ['while', 'do'], lWhile: ['while', 'do'], Switch: ['switch', 'do'], Case: ['case', 'do'], uCase: ['case', 'do'] };
+    const block = (s, indent) => {
+      let text = '';
+      const push = (html, plain) => lines.push({ indent, html, numbered: !plain });
+      const inline = (t) => renderInline(ctx, t.replace(/\\([a-zA-Z]+)(?![a-zA-Z])\s*(\{)?/g, (m, n, g) => (words[n] && !(n in WRAPPERS) ? `\\textbf{${words[n]}} ${g || ''}` : m))
+        .replace(/\\([a-zA-Z]+)\s*\{/g, (m, n) => (fns[n] ? `\\texttt{${fns[n]}}(\u0007{` : m)).replace(/\u0007(\{(?:[^{}]|\{[^{}]*\})*\})/g, '$1)').replace(/\\([a-zA-Z]+)(?![a-zA-Z])/g, (m, n) => (fns[n] ? `\\texttt{${fns[n]}}` : m)));
+      const flush = () => { const t = text.trim(); text = ''; if (stripMarks(t).trim()) { const h = inline(stripMarks(t).trim()); if (h.trim()) push(h); } };
+      for (let i = 0; i < s.length;) {
+        const m = s[i] === '\\' && /^\\([a-zA-Z]+|.)/.exec(s.slice(i, i + 60));
+        if (!m) { text += s[i++]; continue; }
+        const n = m[1];
+        let j = i + m[0].length;
+        const arg = () => { const g = readGroup(s, j); if (g) j = g.end; return g ? g.content : ''; };
+        const side = () => { // \If(\tcp*[h]{note}){…}
+          const p = /^\s*\(((?:[^()]|\([^()]*\))*)\)/.exec(s.slice(j));
+          if (!p) return '';
+          j += p[0].length;
+          const g = /\{([\s\S]*)\}\s*$/.exec(p[1]);
+          return g ? ` <span class="latex-alg-comment">▷ ${inline(g[1])}</span>` : '';
+        };
+        if (n === ';') { flush(); i = j; continue; }
+        if (inputs[n] && /^\s*\{/.test(s.slice(j))) { flush(); push(`${kw(inline(inputs[n]) + ':')} ${inline(arg())}`, true); i = j; continue; }
+        if (OPEN[n]) {
+          flush();
+          const note = side(), [a, b] = OPEN[n], cond = arg(), inner = arg();
+          push(`${kw(a)} ${inline(cond)} ${kw(b)}${note}`);
+          block(inner, indent + 1); i = j; continue;
+        }
+        if (n === 'eIf') {
+          flush();
+          const note = side(), cond = arg(), yes = arg(), no = arg();
+          push(`${kw('if')} ${inline(cond)} ${kw('then')}${note}`); block(yes, indent + 1);
+          push(kw('else')); block(no, indent + 1); i = j; continue;
+        }
+        if (/^[ul]?Else$/.test(n)) { flush(); const note = side(); push(kw('else') + note); block(arg(), indent + 1); i = j; continue; }
+        if (n === 'Repeat') { flush(); const note = side(), cond = arg(); push(kw('repeat') + note); block(arg(), indent + 1); push(`${kw('until')} ${inline(cond)}`); i = j; continue; }
+        if (n === 'Begin') { flush(); push(kw('begin')); block(arg(), indent + 1); push(kw('end')); i = j; continue; }
+        if (progs[n] && /^\s*\{/.test(s.slice(j))) { flush(); push(`${kw(inline(progs[n]))} ${inline(arg())}`); block(arg(), indent + 1); i = j; continue; }
+        if (comments.has(n) && /^\*?\s*(?:\[[^\]]*\])?\s*\{/.test(s.slice(j))) {
+          j += /^\*?\s*(?:\[[^\]]*\])?/.exec(s.slice(j))[0].length;
+          const own = stripMarks(text).trim() === '';
+          flush();
+          const note = `<span class="latex-alg-comment">▷ ${inline(arg())}</span>`;
+          // \tcp* stands at the end of the line before it.
+          if (own && lines.length && /^\\[a-zA-Z]+\*/.test(s.slice(i))) lines[lines.length - 1].html += ' ' + note; else push(note);
+          i = j; continue;
+        }
+        if (/^(?:SetAlgo[A-Z]|DontPrintSemicolon|LinesNumbered|LinesNotNumbered|SetNlSty|SetArgSty|SetFuncSty|SetKwSty|SetCommentSty|SetInd|IncMargin|DecMargin|SetSideCommentRight|SetSideCommentLeft|SetAlCap|SetAlFnt|ResetInOut|PrintSemicolon|BlankLine|nl|SetNoFillComment|AlgoDontDisplayBlockMarkers|RestyleAlgo|label)/.test(n)) {
+          while (/^\s*\{/.test(s.slice(j)) && n !== 'BlankLine') arg();
+          i = j; continue;
+        }
+        text += m[0]; i = j;
+      }
+      flush();
+    };
+    block(body.replace(/^\s*\[[^\]]*\]/, ''), 0);
+    return captions.join('') + algLines(lines, numbered);
   }
 
   function renderBibliography(ctx, body) {
@@ -1050,7 +1368,7 @@
       (note ? ` <span class="latex-thm-note">(${renderInline(ctx, note)})</span>` : '') +
       (isProof ? '.' : (ctx.names === NAMES.zh ? '' : '.')) + '</span> ';
     let html = renderBlocks(ctx, body);
-    if (/^<p[ >]/.test(html)) html = html.replace(/^(<p[^>]*>)/, '$1' + head);
+    if (/^<p[ >]/.test(html)) html = html.replace(/^(<p[^>]*>)/, (m) => m + head);
     else html = '<p>' + head + '</p>' + html;
     if (isProof) {
       const qed = '<span class="latex-qed">∎</span>';
@@ -1100,7 +1418,7 @@
     return cols;
   }
 
-  const RULE_RE = /^\s*\\(hline|toprule|midrule|bottomrule|cline|cmidrule|specialrule|addlinespace|morecmidrules|endhead|endfirsthead|endfoot|endlastfoot)\b/;
+  const RULE_RE = /^\s*\\(hline|toprule|midrule|bottomrule|cline|cmidrule|specialrule|addlinespace|morecmidrules|endhead|endfirsthead|endfoot|endlastfoot|Xhline|hlineB|hdashline|cdashline|firsthline|lasthline|noalign|arrayrulecolor|pagebreak|nopagebreak)\b/;
 
   function renderTabular(ctx, env, body, captionHtml) {
     let i = 0;
@@ -1113,11 +1431,15 @@
     body = specG ? body.slice(specG.end) : body.slice(i);
 
     // longtable may carry its own caption.
-    body = body.replace(/\\caption\*?\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}\s*(\\\\)?/, (m, cap) => {
+    const capAt = /\\caption\*?\s*(?:\[[^\]]*\])?\s*(?=\{)/.exec(body);
+    const capText = capAt && readGroup(body, capAt.index + capAt[0].length);
+    if (capText) {
+      const cap = capText.content;
+      body = body.slice(0, capAt.index) + body.slice(capText.end).replace(/^\s*(?:\\label\{[^}]*\})?\s*\\\\/, (m) => m.replace('\\\\', ''));
       const n = ++ctx.counters.table;
+      ctx.currentRef = { num: String(n), type: 'table' };
       captionHtml = `<figcaption><span class="latex-cap-label">${ctx.names.table} ${n}${ctx.names === NAMES.zh ? '' : ':'}</span> ${renderInline(ctx, cap)}</figcaption>`;
-      return '';
-    });
+    }
 
     const rawRows = splitTopLevel(body, (s, k) => {
       if (s.startsWith('\\\\', k)) {
@@ -1132,11 +1454,13 @@
     let pending = [];
     rawRows.forEach(raw => {
       const lm = /\u0005(\d+)\u0005/.exec(raw);
-      let rest = stripMarks(raw);
+      let rest = stripMarks(raw).replace(/^\s*(?:\\par(?![a-zA-Z])\s*)+/, '');
       let m;
       while ((m = RULE_RE.exec(rest))) {
         let j = m[0].length;
-        const kind = m[1];
+        const kind = { Xhline: 'toprule', hlineB: 'toprule', hdashline: 'hline', cdashline: 'cline', firsthline: 'hline', lasthline: 'hline' }[m[1]] || m[1];
+        if (/^(?:Xhline|hlineB|noalign|arrayrulecolor)$/.test(m[1])) { const g = readGroup(rest, j); if (g) j = g.end; }
+        if (/^(?:hdashline|cdashline|toprule|midrule|bottomrule|cmidrule|arrayrulecolor)$/.test(m[1])) { const o = readOptional(rest, j); if (o) j = o.end; }
         let trim = '';
         if (kind === 'cmidrule') {
           const t = /^\s*\(([^)]*)\)/.exec(rest.slice(j));
@@ -1149,7 +1473,7 @@
         }
         if (kind === 'specialrule') { for (let a = 0; a < 3; a++) { const g = readGroup(rest, j); if (g) j = g.end; } }
         if (kind === 'addlinespace') { const o = readOptional(rest, j); if (o) j = o.end; }
-        if (!/^(addlinespace|endhead|endfirsthead|endfoot|endlastfoot|morecmidrules)$/.test(kind)) pending.push({ kind, range, trim });
+        if (!/^(addlinespace|endhead|endfirsthead|endfoot|endlastfoot|morecmidrules|noalign|arrayrulecolor|pagebreak|nopagebreak)$/.test(kind)) pending.push({ kind, range, trim });
         rest = rest.slice(j);
       }
       // \rowcolor must open the row.
@@ -1182,6 +1506,14 @@
         while (rowspanLeft[col] > 0 && !raw.trim()) { rowspanLeft[col]--; col++; return; }
         let span = 1, rowspan = 1, align = cols[col] ? cols[col].align : 'left', content = raw.trim();
         let colSpec = cols[col];
+        let cellBg = null;
+        const takeBg = () => {
+          content = content.replace(/\\cellcolor\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/, (m, model, c) => {
+            cellBg = safeColor(c, model);
+            return '';
+          }).trim();
+        };
+        takeBg();
         const mc = /^\\multicolumn\s*\{(\d+)\}\s*/.exec(content);
         if (mc) {
           span = +mc[1];
@@ -1191,21 +1523,20 @@
             const c = parseColumnSpec(spec.content)[0];
             if (c) { align = c.align; colSpec = { ...c, left: c.left, right: spec.content.trim().endsWith('|') }; }
           }
-          content = inner ? inner.content : '';
+          content = inner ? inner.content.trim() : '';
+          takeBg();
         }
-        const mr = /^\\multirow\s*(?:\[[^\]]*\])?\s*\{(\d+)\}\s*/.exec(content);
+        const mr = /^\\multirow\s*(?:\[[^\]]*\])?\s*(?:\{\s*(-?[\d.]+)\s*\}|(\d))\s*/.exec(content);
         if (mr) {
-          rowspan = +mr[1];
-          const w = readGroup(content, mr[0].length);
-          const inner = w && readGroup(content, w.end);
+          // A negative count (with colortbl) is written in the last row.
+          rowspan = Math.max(1, Math.min(rows.length - r, Math.round(+(mr[1] || mr[2])) || 1));
+          const w = readArg(content, mr[0].length);
+          const o = readOptional(content, w.end);
+          const inner = readGroup(content, o ? o.end : w.end);
           content = inner ? inner.content : '';
           for (let k = 0; k < span; k++) rowspanLeft[col + k] = rowspan - 1;
         }
-        let cellBg = null;
-        content = content.replace(/\\cellcolor\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/, (m, model, c) => {
-          cellBg = safeColor(c, model);
-          return '';
-        }).trim();
+        takeBg();
         const cls = [];
         if (colSpec && colSpec.left) cls.push('vl');
         const lastCol = cols[col + span - 1];
@@ -1334,6 +1665,7 @@
     }
 
     if (WRAPPERS[name]) {
+      if (/^(?:makecell|shortstack|thead|Centerstack|num)$/.test(name)) { if (s[end] === '*') end++; const o = readOptional(s, end); if (o) end = o.end; }
       const a = readArg(s, end);
       const [open, close] = WRAPPERS[name];
       return { html: open + renderInline(ctx, a.content) + close, end: a.end };
@@ -1356,6 +1688,91 @@
         // theme without losing what the author wrote.
         return { html: `<span class="latex-color" style="--author-color:${safeColor(col.content, o && o.content)}">${renderInline(ctx, txt.content)}</span>`, end: txt.end };
       }
+      case 'eg': case 'Eg': case 'ie': case 'Ie': case 'cf': case 'Cf': case 'etc': case 'wrt': case 'dof': case 'etal': case 'vs': case 'aka': case 'viz': {
+        // The Latin of cvpr.sty; its \onedot adds the last full stop.
+        const word = { eg: 'e.g', Eg: 'E.g', ie: 'i.e', Ie: 'I.e', cf: 'cf', Cf: 'Cf', etc: 'etc', wrt: 'w.r.t', dof: 'd.o.f', etal: 'et al', vs: 'vs', aka: 'a.k.a', viz: 'viz' }[name];
+        const it = /^(?:eg|ie|cf|etal)$/i.test(name);
+        const skip = s.startsWith('{}', end) ? 2 : 0;
+        return { html: (it ? `<em>${word}</em>` : word) + (s[end + skip] === '.' ? '' : '.'), end: end + skip };
+      }
+      case 'onedot': return { html: s[end] === '.' ? '' : '.', end };
+      case 'crefrange': case 'Crefrange': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: renderInline(ctx, `\\cref{${a.content}}–\\ref{${b.content}}`), end: b.end };
+      }
+      case 'epigraph': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: slot(ctx, `<blockquote class="latex-epigraph"><p>${renderInline(ctx, a.content)}</p><p>${renderInline(ctx, b.content)}</p></blockquote>`, true), end: b.end };
+      }
+      case 'diagbox': case 'backslashbox': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: `${renderInline(ctx, a.content)} \\ ${renderInline(ctx, b.content)}`, end: b.end };
+      }
+      case 'nth': {
+        const g = readGroup(s, end); if (!g) break;
+        const n = g.content.trim(), t = /1\d$/.test(n) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n.slice(-1)] || 'th';
+        return { html: `${esc(n)}<sup>${t}</sup>`, end: g.end };
+      }
+      case 'textcircled': {
+        const g = readGroup(s, end); if (!g) break;
+        const n = +g.content.trim();
+        return { html: n > 0 && n < 21 ? String.fromCharCode(0x245f + n) : `(${renderInline(ctx, g.content)})`, end: g.end };
+      }
+      case 'rule': {
+        const o = readOptional(s, end), a = readGroup(s, o ? o.end : end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: '', end: b.end };
+      }
+      case 'doi': case 'Url': {
+        const g = readGroup(s, end); if (!g) break;
+        const id = unescapeUrl(g.content.trim()).replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '');
+        const url = /^10\.\d/.test(id) ? `https://doi.org/${encodeURI(id)}` : /^https?:/.test(id) ? id : '';
+        return { html: url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(id)}</a>` : esc(id), end: g.end };
+      }
+      case 'ding': {
+        const g = readGroup(s, end); if (!g) break;
+        const n = +g.content;
+        const at = n >= 182 && n <= 191 ? 0x2776 + n - 182 : n >= 172 && n <= 181 ? 0x2460 + n - 172 : n >= 192 && n <= 201 ? 0x2780 + n - 192 : n >= 33 && n <= 126 ? 0x2701 + n - 33 : 0;
+        return { html: at ? String.fromCodePoint(at) : '', end: g.end };
+      }
+      case 'raisebox': case 'parbox': case 'makebox': case 'framebox': case 'rotatebox': case 'scalebox': {
+        const dims = { raisebox: 1, parbox: 1, rotatebox: 1, scalebox: 1 }[name] || 0;
+        const skipOpts = () => { for (let o; (o = readOptional(s, end));) end = o.end; };
+        skipOpts();
+        for (let k = 0; k < dims; k++) { const g = readGroup(s, end); if (!g) break; end = g.end; }
+        skipOpts();
+        const g = readGroup(s, end); if (!g) return { html: '', end };
+        return { html: renderInline(ctx, g.content), end: g.end };
+      }
+      case 'footnotemark': {
+        const o = readOptional(s, end);
+        return { html: o ? `<sup>${esc(o.content)}</sup>` : '', end: o ? o.end : end };
+      }
+      case 'footnotetext': case 'blfootnote': {
+        const o = readOptional(s, end);
+        const a = readGroup(s, o ? o.end : end); if (!a) break;
+        ctx.footnotes.push(renderInline(ctx, a.content));
+        return { html: `<span id="${ctx.uid}-fnref${ctx.footnotes.length}"></span>`, end: a.end };
+      }
+      case 'IEEEPARstart': case 'lettrine': {
+        const o = readOptional(s, end);
+        const a = readGroup(s, o ? o.end : end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: renderInline(ctx, a.content + b.content), end: b.end };
+      }
+      case 'texorpdfstring': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: renderInline(ctx, a.content), end: b.end };
+      }
+      case 'captionof': {
+        const t = readGroup(s, end), o = t && readOptional(s, t.end), c = t && readGroup(s, o ? o.end : t.end); if (!c) break;
+        const kind = ctx.counters[t.content.trim()] != null ? t.content.trim() : 'figure';
+        const n = String(++ctx.counters[kind]);
+        ctx.currentRef = { num: n, type: kind };
+        return { html: `<span class="latex-caption"><span class="latex-cap-label">${capLabel(ctx, kind, n)}</span> ${renderInline(ctx, c.content)}</span>`, end: c.end };
+      }
+      case 'SI': case 'qty': case 'SIrange': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        return { html: `${renderInline(ctx, a.content)}&thinsp;${renderInline(ctx, b.content.replace(/\\([a-z]+)/g, (m, u) => ({ percent: '\\%', second: 's', metre: 'm', meter: 'm', kilo: 'k', giga: 'G', mega: 'M', milli: 'm', byte: 'B', hertz: 'Hz', gram: 'g', watt: 'W', hour: 'h', degreeCelsius: '°C' }[u] || u)))}`, end: b.end };
+      }
       case 'colorbox': {
         const col = readGroup(s, end); const txt = col && readArg(s, col.end);
         if (!txt) break;
@@ -1371,7 +1788,7 @@
         const url = unescapeUrl(u.content);
         return { html: `<a href="${esc(safeUrl(url))}" class="latex-url">${esc(url)}</a>`, end: u.end };
       }
-      case 'footnote': {
+      case 'footnote': case 'tablefootnote': {
         const o = readOptional(s, end); if (o) end = o.end;
         const a = readArg(s, end);
         ctx.footnotes.push(renderInline(ctx, a.content));
@@ -1391,13 +1808,13 @@
         if (ctx.headingLabels && ctx.headingLabels.has(key)) return { html: '', end: a.end };
         return { html: `<span id="${esc(ctx.uid + '-' + key)}"></span>`, end: a.end };
       }
-      case 'ref': case 'eqref': case 'autoref': case 'cref': case 'Cref': case 'pageref': case 'nameref': {
+      case 'ref': case 'eqref': case 'autoref': case 'cref': case 'Cref': case 'pageref': case 'nameref': case 'footref': case 'labelcref': case 'vref': case 'Autoref': case 'thref': case 'subref': case 'ref*': {
         const a = readGroup(s, end); if (!a) break;
         const keys = a.content.split(',').map(k => k.trim()).filter(Boolean);
         const html = keys.map(key => {
           const link = `<a class="latex-ref" href="#${esc(ctx.uid + '-' + key)}">${REF}${key}${REF}</a>`;
           if (name === 'eqref') return `(${link})`;
-          if (name === 'ref' || name === 'pageref' || name === 'nameref') return link;
+          if (!/^(?:autoref|cref|Cref|vref|Autoref|thref)$/.test(name)) return link;
           return `${REF}@type:${key}${REF}${link}`;
         }).join(', ');
         return { html, end: a.end };
@@ -1405,7 +1822,7 @@
       case 'cite': case 'citep': case 'citet': case 'parencite': case 'textcite': case 'autocite':
       case 'citealp': case 'citealt': case 'citeauthor': case 'citeyear': case 'citeyearpar':
       case 'Citet': case 'Citep': case 'Citealp': case 'Citealt': case 'Citeauthor':
-      case 'cite*': case 'citep*': case 'citet*': case 'Citet*': case 'Citep*': {
+      case 'citealp*': case 'citealt*': case 'citeauthor*': case 'citenum': case 'supercite': case 'footcite': case 'fullcite': case 'shortcite': case 'citeA': case 'Cite': case 'cite*': case 'citep*': case 'citet*': case 'Citet*': case 'Citep*': {
         const o = readOptional(s, end); if (o) end = o.end;
         const o2 = readOptional(s, end); if (o2) end = o2.end;
         const a = readGroup(s, end); if (!a) break;
@@ -1474,6 +1891,7 @@
       return { html: '', end };
     }
 
+    if (/^fa[A-Z]/.test(name)) return { html: '', end }; // Font Awesome
     // Unknown: keep the text of any immediately following {arguments}.
     let html = '';
     const o = readOptional(s, end);
@@ -1519,8 +1937,9 @@
     if (height) style.push(`height:${height[1]}${height[2]}`);
     const scale = /(?:^|,)\s*scale\s*=\s*([\d.]+)/.exec(opts);
     if (scale && !width) style.push(`width:${Math.min(100, Math.round(parseFloat(scale[1]) * 100))}%`);
+    const scaled = scale && !width ? ` data-scale="${scale[1]}"` : '';
     const alt = path.split('/').pop();
-    return `<img class="latex-img" src="${esc(path)}" alt="${esc(alt)}" loading="lazy"${style.length ? ` style="${style.join(';')}"` : ''}>`;
+    return `<img class="latex-img" src="${esc(path)}" alt="${esc(alt)}" loading="lazy"${scaled}${style.length ? ` style="${style.join(';')}"` : ''}>`;
   }
 
   hx.parseLatex = parseLatex;

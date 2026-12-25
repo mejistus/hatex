@@ -95,9 +95,15 @@ Every rewrite keeps the number of lines, so `data-line` still points at the righ
 
 `runtime.js` defines `HaTeX` and everything that needs a browser: `enhance`, `layout` (columns, fitting, slide scaling, `\jiazhu` splitting), TikZ loading, presenting, link scrolling, copy buttons and zoom. It installs three listeners on load: clicks on `document` (in-document links), window resize (layout), and TikZJax's `tikzjax-load-finished` event.
 
+### Before and after the core
+
+- `tex.js` (`hx.expand`) runs first: it expands the paper's own macros in running text, its environments, conditionals and acronyms, and leaves formulas and TikZ to KaTeX and TeX. It never changes the number of lines.
+- `paper.js` joins the `\input` files, finds figures and the bibliography, and makes the objects of `HaTeX.create` and `HaTeX.open`. `archive.js` reads and writes zips, by range from a server, and reads tar and gzip.
+- What is missing or fails is reported with `hx.report` and left out; only `hx.fail` throws, always a `HaTeXError`.
+
 ## Testing changes
 
-`npm test` covers `HaTeX.create` and its files in Node. The look of a page has no automated tests. Before committing:
+`npm test` covers `HaTeX.create`, `HaTeX.open` and the reading of files in Node. The look of a page has no automated tests. Before committing:
 
 1. `npm run build && npm test`.
 2. `npm start`, and check every page under `examples/`: `basic.html`, `editor.html`, `tikz.html` and `tikz.html?live`, and `document/`, which uses nearly every feature. Resize the window across 50rem to check the columns, and try dark mode in the editor.

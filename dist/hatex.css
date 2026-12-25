@@ -1,4 +1,4 @@
-/*! hatex v2.1.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.0.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -937,3 +937,36 @@
   .hatex-zoom,
   .hatex .hatex-copy { transition: none; }
 }
+
+/* ── Boxes, stacked cells, waiting images ── */
+.hatex .latex-stack { display: inline-block; vertical-align: middle; text-align: inherit; }
+.hatex .latex-box {
+  border: 1px solid var(--hx-border);
+  margin: 1.2rem 0;
+}
+.hatex .latex-box-title {
+  padding: 0.4rem 0.9rem;
+  border-bottom: 1px solid var(--hx-border);
+  font-weight: bold;
+}
+.hatex .latex-box-body { padding: 0.7rem 0.9rem; }
+.hatex .latex-box-body > :first-child { margin-top: 0; }
+.hatex .latex-box-body > :last-child { margin-bottom: 0; }
+.hatex .latex-caption { display: block; }
+
+/* A figure whose file is missing */
+.hatex .latex-missing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 60%;
+  max-width: 100%;
+  min-height: 9rem;
+  padding: 1rem;
+  border: 1px dashed var(--hx-border);
+  color: var(--hx-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.hatex .latex-subfloat .latex-missing { width: 100% !important; }

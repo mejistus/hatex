@@ -14,11 +14,20 @@ latex = paper.read("demo.tex")
 html = paper.parse(latex)
 ```
 
+A paper in one file, a zip or an arXiv source as downloaded:
+
+```python
+paper = hatex.open("2601.01234.tar.gz")
+print(paper.meta["title"])
+html = paper.standalone()
+```
+
 `\input` files, images, the `.bib` (or `.bbl`) and saved TikZ pictures are read from `workdir`. A missing file gives a Python warning, and the rest is rendered.
 
 | Call | Returns |
 |---|---|
 | `paper.read(name)` | The text of a file in the workdir |
+| `hatex.open(path)` | A paper in one file. `latex` can be left out below, and it has `main`, `meta` and `files` |
 | `paper.parse(latex)` | The HTML of the document, images inside, for a page that has KaTeX's stylesheet and `hatex.css` |
 | `paper.standalone(latex)` | One complete HTML file to open or share |
 | `paper.lint(latex)` | A list of problems, each with `file`, `line`, `severity` and `message` |

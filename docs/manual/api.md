@@ -7,7 +7,7 @@
 | `<script src="dist/hatex.js">` | `window.HaTeX` |
 | `require('hatex')` (CommonJS) | `HaTeX`, from `dist/hatex.js` |
 | `import HaTeX from 'hatex'` (ES module) | `HaTeX`, from `dist/hatex.mjs` |
-| `import { render, parse } from 'hatex'` | The same functions as named exports: `create`, `use`, `parse`, `render`, `enhance`, `layout`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
+| `import { render, parse } from 'hatex'` | The same functions as named exports: `create`, `open`, `pack`, `use`, `parse`, `render`, `enhance`, `layout`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
 
 The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's exports.
 
@@ -18,6 +18,8 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | Function | Needs a DOM | Summary |
 |---|---|---|
 | [`HaTeX.create(options?)`](#hatexcreate) | Only for `paper.render` | A paper that reads its files from a folder |
+| [`HaTeX.open(source, options?)`](#hatexopen) | Only for `paper.render` | A paper in one file: a zip or an arXiv source |
+| [`HaTeX.pack(files, options?)`](#hatexpack) | No | Files → one zip that `open` reads quickly |
 | [`HaTeX.render(target, source, options?)`](#hatexrender) | Yes | Parse into an element and enhance it |
 | [`HaTeX.parse(source, options?)`](#hatexparse) | No | LaTeX → HTML string |
 | [`HaTeX.enhance(root, options?)`](#hatexenhance) | Yes | Page behaviour for HTML already on the page |
@@ -29,7 +31,8 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.tikzSvgs(root)`](#hatextikzsvgs) | Yes | TikZ pictures compiled in this session, as files |
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
-| `HaTeX.version` | No | The version string, e.g. `"2.0.0"` |
+| [`HaTeX.Error`](#errors) | No | What HaTeX throws when there is nothing to render |
+| `HaTeX.version` | No | The version string, e.g. `"3.0.0"` |
 
 ---
 
@@ -73,7 +76,88 @@ Every method returns a promise, since the files have to be fetched. `latex` is a
 - **Images** and **`tikzSvgBase`** (`tikz/`) are relative to the workdir.
 - **The bibliography** is the `.bib` files named by `\bibliography` or `\addbibresource`. If there are none, a paper given by name or by `read` uses the `.bbl` of the same name (`main.tex`, `main.bbl`), as in an arXiv source.
 
-A missing file is reported to `onError(what, error)`, or in the console, and left out; the rest is rendered. The `\input` and bibliography files are read once per paper, so make a new paper to pick up changes. In a joined document, `data-line` counts lines after joining.
+- **Your own packages** (`\usepackage{ourmacros}` with `ourmacros.sty` in the workdir) are read for their macros.
+
+### What if something is missing
+
+HaTeX promises as little as it can and renders as much as it can:
+
+| Missing or broken | What the reader sees |
+|---|---|
+| An `\input` file | Nothing: the line is skipped |
+| A figure | A placeholder with the file's name, as wide as the figure would be |
+| A formula KaTeX can't set | The formula's source, in red |
+| An environment that can't be rendered | Its content, in plain layout |
+
+Each is reported to `onError(what, error)`, or in the console if you give none. Only when there is nothing to render at all does a call fail, with a [`HaTeX.Error`](#errors).
+
+The `\input` and bibliography files are read once per paper, so make a new paper to pick up changes. In a joined document, `data-line` counts lines after joining.
+
+## `HaTeX.open`
+
+```ts
+HaTeX.open(source: string | Blob | ArrayBuffer | Uint8Array, options?: OpenOptions): Promise<PaperFile>
+```
+
+Opens a paper that is **one file**: an [item](items.md), any other zip with a paper in it (Overleaf's "Download source"), or an arXiv source as downloaded (`.tar.gz`, or a single gzipped `.tex`).
+
+```js
+const paper = await HaTeX.open('paper.zip');
+await paper.render('#paper');
+```
+
+`source` is a URL (in Node, also a file name) or the bytes, for example a `File` from an `<input>`. From a URL, a zip is read in parts: first the text, then each figure when it is needed. If the server can't send parts, the whole file is fetched.
+
+The main file is `item.json`'s `main`, or `main.tex`, or the `.tex` file with `\documentclass` and `\begin{document}`.
+
+The options are those of [`create`](#hatexcreate), and:
+
+| Option | Default | Description |
+|---|---|---|
+| `head` | found out | The length of the text part, as given by [`pack`](#hatexpack). With it, one request gets all of the text. |
+| `fetch` | none | Options for the first `fetch`, such as `{ cache: 'no-cache' }`. |
+| `embedImages` | `true` | `'lazy'` reads each figure when it comes near the screen. |
+
+A `PaperFile` has the methods of a [paper](#hatexcreate). `latex` can be left out, and means the main file then: `paper.parse()`, `paper.render(target)`, `paper.standalone()`, `paper.lint()`. It also has:
+
+| Member | What it is |
+|---|---|
+| `paper.main` | The name of the main file |
+| `paper.meta()` | `{ title, date, tag, … }` from the front matter, or the title and abstract of the paper |
+| `paper.html(options?)` | The HTML at once, not as a promise. Images are still paths; `paper.enhance(el)` loads them |
+| `paper.enhance(el, options?)` | [`HaTeX.enhance`](#hatexenhance) with this paper's files |
+| `paper.source()` | The whole source, with the `\input` files in place |
+| `paper.text(name?)` | The text of one file; of the main file without a name |
+| `paper.files()`, `paper.bytes(name)` | Promises of the names of all files, and of the bytes of one |
+| `paper.write(name, content)`, `paper.remove(name)` | Change a file in memory |
+| `paper.pack()` | A promise of the changed paper as an item, `{ bytes, head, item }` |
+
+## `HaTeX.pack`
+
+```ts
+HaTeX.pack(files: Map | Record<string, string | Uint8Array | Blob>, options?: { main?, meta? }): Promise<{ bytes, head, item }>
+```
+
+Makes an [item](items.md) of the files. `bytes` is the zip and `head` the length of its text part. The same files always give the same bytes.
+
+## Errors
+
+```js
+try {
+  await (await HaTeX.open('paper.zip')).render('#paper');
+} catch (error) {
+  if (error instanceof HaTeX.Error) show(error.code, error.message);
+}
+```
+
+| `error.code` | Meaning |
+|---|---|
+| `'not-found'` | The paper itself can't be read |
+| `'bad-archive'` | The file is damaged, or neither a zip nor a tar |
+| `'no-source'` | There is no `.tex` file in it |
+| `'no-target'` | `render` found no element |
+
+`error.cause` is the error behind it, if there is one.
 
 ## `HaTeX.render`
 
@@ -330,8 +414,10 @@ Options are passed to `render` and `enhance`, and apply to that root.
 | `tikzLive` | `true` | Compile pictures that have no SVG in the browser with TikZJax. `false` leaves them empty (`data-tikz-state="missing"`). |
 | `tikzErrors` | `false` | Show TeX's error in place of a picture that fails to compile, and fire `hatex:tikz-error`. It works by wrapping `console.log`/`warn`/`error` (TikZJax prints TeX's log there), so it is meant for editors. |
 | `tikzjaxBase` | `'https://cdn.jsdelivr.net/npm/@drgrice1/tikzjax@1.0.0-beta24/dist/'` | Where `tikzjax.js` and `fonts.css` come from, for self-hosting. Keep the trailing slash. |
-| `embedImages` | `true` | Put the files of `\includegraphics` into the page as base64. `false` leaves ordinary links that load lazily. |
+| `embedImages` | `true` | Put the files of `\includegraphics` into the page as base64. `'lazy'` does it for each image when it comes near the screen. `false` leaves ordinary links that load lazily. |
 | `base`, `read`, `onError` | none | How images are read; see [`HaTeX.embedImages`](#hatexembedimages). |
+| `pdfjsBase` | PDF.js 4.10.38 on jsDelivr | The folder `pdf.min.mjs` comes from; it is loaded for PDF figures only. |
+| `tikzRead` | none | `(hash) => svg`, or a promise of it: supplies the pre-rendered TikZ pictures instead of `tikzSvgBase`. |
 | `copyButtons` | `true` | Add a "copy" button to each code block. |
 | `deckBar` | `true` | Show the bar above a slide deck (slide count, "double-click one to present from it", **Present** button). With `false` the deck starts with its first slide; a double-click on a slide still presents from it. |
 | `zoom` | `true` | Open an image or TikZ picture in a full-window overlay when it is clicked. |

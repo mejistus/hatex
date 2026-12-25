@@ -39,6 +39,15 @@ To put the paper on a page, this is a whole one:
 </script>
 ```
 
+A paper can also be **one file**, a zip with the text and the figures ([an item](docs/manual/items.md)) or an arXiv source as you download it. The text shows at once, and each figure is fetched when the reader gets to it:
+
+```js
+const paper = await HaTeX.open('paper.zip', { embedImages: 'lazy' });
+await paper.render('#post');
+```
+
+If a file is missing, HaTeX goes on: an `\input` is skipped, a figure leaves a placeholder, and `onError` hears of it. Only when there is nothing to show does a call throw, a [`HaTeX.Error`](docs/manual/api.md#errors).
+
 `render` loads KaTeX and the stylesheets if the page hasn't. For highlighted code, load [Prism](https://prismjs.com) too (no theme needed).
 
 The source can be any LaTeX body, with or without `\documentclass … \begin{document}`. The preamble is read for `\newcommand`, `\definecolor`, `\newtheorem` and `\usetikzlibrary`, and everything else in it is ignored.

@@ -6,6 +6,8 @@
     latex = paper.read("demo.tex")
     html = paper.parse(latex)
 
+    html = hatex.open("paper.zip").parse()      # or an arXiv source, .tar.gz
+
 HaTeX itself is JavaScript; each call runs it with Node.js (20.16 or later).
 """
 from __future__ import annotations
@@ -19,7 +21,7 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-__all__ = ["create", "Paper", "HatexError"]
+__all__ = ["create", "open", "Paper", "PaperFile", "HatexError"]
 
 _HERE = Path(__file__).resolve().parent
 
@@ -38,6 +40,23 @@ def _library() -> Path:
 
 def _camel(name: str) -> str:
     return re.sub(r"_([a-z])", lambda m: m.group(1).upper(), name)
+
+
+def _run(node: str | None, request: dict[str, Any]) -> Any:
+    node = node or shutil.which("node")
+    if not node:
+        raise HatexError("Node.js was not found; install it (https://nodejs.org) or pass node='/path/to/node'")
+    request = {"hatex": str(_library()), **request}
+    done = subprocess.run([node, str(_HERE / "bridge.cjs")], input=json.dumps(request).encode(), capture_output=True)
+    try:
+        answer = json.loads(done.stdout)
+    except ValueError:
+        raise HatexError(done.stderr.decode(errors="replace").strip() or f"node ended with code {done.returncode}") from None
+    if "error" in answer:
+        raise HatexError(answer["error"])
+    for problem in answer["problems"]:
+        warnings.warn(f"HaTeX: {problem}", stacklevel=4)
+    return answer["result"]
 
 
 class Paper:
@@ -74,27 +93,64 @@ class Paper:
         return self._call("lint", latex, options)
 
     def _call(self, method: str, latex: str, options: dict[str, Any]) -> Any:
-        node = self._node or shutil.which("node")
-        if not node:
-            raise HatexError("Node.js was not found; install it (https://nodejs.org) or pass node='/path/to/node'")
         merged = {_camel(k): v for k, v in {**self._options, **options}.items()}
-        request = {
-            "hatex": str(_library()),
+        return _run(self._node, {
             "method": method,
             "latex": latex,
             "name": self._names.get(latex),
             "options": {**merged, "workdir": str(self.workdir)},
-        }
-        done = subprocess.run([node, str(_HERE / "bridge.cjs")], input=json.dumps(request).encode(), capture_output=True)
-        try:
-            answer = json.loads(done.stdout)
-        except ValueError:
-            raise HatexError(done.stderr.decode(errors="replace").strip() or f"node ended with code {done.returncode}") from None
-        if "error" in answer:
-            raise HatexError(answer["error"])
-        for problem in answer["problems"]:
-            warnings.warn(f"HaTeX: {problem}", stacklevel=3)
-        return answer["result"]
+        })
+
+
+class PaperFile:
+    """A paper in one file: a zip (a HaTeX item) or an arXiv source."""
+
+    def __init__(self, path: str | os.PathLike[str], *, node: str | None = None, **options: Any):
+        self.path = Path(path).expanduser().resolve()
+        if not self.path.is_file():
+            raise FileNotFoundError(f"no such file: {self.path}")
+        self._node = node
+        self._options = options
+        self._about: dict[str, Any] | None = None
+
+    def __repr__(self) -> str:
+        return f"hatex.open({str(self.path)!r})"
+
+    @property
+    def main(self) -> str:
+        """The name of the main .tex file."""
+        return self._read()["main"]
+
+    @property
+    def meta(self) -> dict[str, Any]:
+        """Title, authors, date and so on, as far as the source has them."""
+        return self._read()["meta"]
+
+    @property
+    def files(self) -> list[str]:
+        """The names of the files in it."""
+        return self._read()["files"]
+
+    def parse(self, latex: str | None = None, **options: Any) -> str:
+        """The paper (or `latex`, with the paper's files) to HTML, images inside."""
+        return self._call("parse", latex, options)
+
+    def standalone(self, latex: str | None = None, **options: Any) -> str:
+        """One complete HTML file: styles, fonts, images and script inside."""
+        return self._call("standalone", latex, options)
+
+    def lint(self, latex: str | None = None, **options: Any) -> list[dict[str, Any]]:
+        """Problems in the source: [{file, line, severity, message}]."""
+        return self._call("lint", latex, options)
+
+    def _read(self) -> dict[str, Any]:
+        if self._about is None:
+            self._about = self._call("about", None, {})
+        return self._about
+
+    def _call(self, method: str, latex: str | None, options: dict[str, Any]) -> Any:
+        merged = {_camel(k): v for k, v in {**self._options, **options}.items()}
+        return _run(self._node, {"method": method, "latex": latex, "file": str(self.path), "options": merged})
 
 
 def create(workdir: str | os.PathLike[str] = ".", **options: Any) -> Paper:
@@ -104,3 +160,11 @@ def create(workdir: str | os.PathLike[str] = ".", **options: Any) -> Paper:
     theme="auto"), and `node`, the path of the node program.
     """
     return Paper(workdir, **options)
+
+
+def open(path: str | os.PathLike[str], **options: Any) -> PaperFile:  # noqa: A001
+    """A paper in one file: a zip, or an arXiv source as downloaded.
+
+    The options are those of `create`.
+    """
+    return PaperFile(path, **options)

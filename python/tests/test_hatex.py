@@ -3,6 +3,7 @@ import base64
 import tempfile
 import unittest
 import warnings
+import zipfile
 from pathlib import Path
 
 import hatex
@@ -45,6 +46,20 @@ class HatexTest(unittest.TestCase):
         self.write("part.tex", "One\n\\ref{lost}")
         problem = hatex.create(self.dir).lint("demo.tex")[0]
         self.assertEqual((problem["file"], problem["line"]), ("part.tex", 2))
+
+    def test_open(self):
+        with zipfile.ZipFile(self.dir / "p.zip", "w") as z:
+            for name in ("demo.tex", "part.tex", "demo.bbl", "a.png"):
+                z.write(self.dir / name, name)
+        paper = hatex.open(self.dir / "p.zip")
+        html = paper.parse()
+        for part in ("你好", "data:image/png;base64,", "From the bbl"):
+            self.assertIn(part, html)
+        self.assertEqual((paper.main, paper.meta["title"]), ("demo.tex", "题目"))
+        self.assertIn("a.png", paper.files)
+        (self.dir / "bad.zip").write_bytes(b"PK\x03\x04 broken")
+        with self.assertRaises(hatex.HatexError):
+            hatex.open(self.dir / "bad.zip").parse()
 
     def test_missing(self):
         paper = hatex.create(self.dir)

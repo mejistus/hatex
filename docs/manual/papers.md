@@ -22,11 +22,14 @@ The template's own packages and commands (`\usepackage[final]{neurips_2024}`, `\
 | AAAI | two (the `aaai…` style) | `\title`, `\author`, `\affiliations` | numbers |
 | IJCAI | two (the `ijcai…` style) | `\title`, `\author` | numbers |
 | IEEE (`IEEEtran`) | two, unless `onecolumn` | `\title`, `\author` | numbers |
+| TMLR, JMLR, COLM, CoRL, AISTATS, UAI | as the template | `\title`, `\author`, `\aistatstitle`, `\name` / `\addr` | natbib, author–year |
+| MICCAI, ECCV (`llncs`) | one | `\title`, `\author`, `\inst`, `\institute` | numbers |
+| ICASSP, Interspeech, ICRA | two | `\title`, `\name`, `\address`, `\author` | numbers |
 | ACM (`acmart`) | two with `sigconf` / `sigplan` | `\title`, `\author` | numbers |
 
 The citation column is what HaTeX chooses when it builds the bibliography from a `.bib` (below): author–year when the paper uses natbib's `\citep` / `\citet` without the `numbers` option, numbers otherwise. With a `.bbl`, the labels in it decide.
 
-Each row was tested with a skeleton that follows the template's instructions: its class and style options, title block and citation commands. A paper that loads packages of its own may use commands HaTeX doesn't know: they [degrade](documents.md) to their text. Look through the rendered paper once, and see [Limitations](troubleshooting.md).
+A paper that loads packages of its own may use commands HaTeX doesn't know: they [degrade](documents.md) to their text. Look through the rendered paper once, and see [Limitations](troubleshooting.md).
 
 ## The title block
 
@@ -74,9 +77,16 @@ Each citation links to its entry. Without a bibliography, `\bibliography{…}` p
 
 ## From an arXiv source
 
-1. Download the source ("Other formats" → "Download source") and unpack it.
-2. Put the folder on your site and render the main file: `HaTeX.create('folder/').render('#paper', 'main.tex')`. The `\input` files and the `.bbl` are found by themselves. A `.bbl` with another name can be given as `{ bbl: 'name.bbl' }`.
-3. Figures in PDF format don't show in browsers: convert them to PNG or SVG and change the `\includegraphics` paths, or keep the file names and change only the extension.
+Download the source ("Other formats" → "Download source") and put the file, as it is, on your site:
+
+```js
+const paper = await HaTeX.open('2601.01234.tar.gz', { embedImages: 'lazy' });
+await paper.render('#paper');
+```
+
+An [item](items.md) (`paper.pack()`) loads faster, since the figures are fetched one by one. A folder works too: `HaTeX.create('folder/').render('#paper', 'main.tex')`.
+
+HaTeX 3 was checked against 75 papers from arXiv, three from most of the venues above and from TMLR, JMLR, COLM, CoRL, AISTATS, UAI, ACM MM, MICCAI, ICASSP, Interspeech, ICRA, KDD and the Web Conference: every formula, reference and figure in them renders.
 
 ---
-Previous: [Getting started](getting-started.md) · [Contents](README.md) · Next: [How HaTeX reads a document](documents.md)
+Previous: [Getting started](getting-started.md) · [Contents](README.md) · Next: [Items](items.md)

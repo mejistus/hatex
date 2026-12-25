@@ -7,16 +7,13 @@ HaTeX renders the LaTeX that articles, notes and talks use. It is not a TeX engi
 **Document**
 
 - There is no page layout. `\vspace`, `\newpage`, float placement and `\pagestyle` are ignored, and floats stay where they are in the source.
-- `\input`, `\include` and bibliography files are read only by [`HaTeX.create`](api.md#hatexcreate). `HaTeX.render` and `HaTeX.parse` get one string and ignore them.
+- `\input`, `\include` and bibliography files are read only by [`HaTeX.create`](api.md#hatexcreate) and [`HaTeX.open`](api.md#hatexopen). `HaTeX.render` and `HaTeX.parse` get one string and ignore them.
 - Definitions (`\newcommand`, `\newtheorem`, …) apply to the whole document, even before the line that defines them.
-- An optional default in `\newcommand{\x}[2][d]{…}` is read but not used, and `\def` doesn't take parameters.
-- `\newenvironment` is ignored, so custom environments render as their content.
-- `enumerate` labels are always 1., a., i., A. by level, and `\appendix` doesn't switch sections to letters.
-- `\vskip` and `\kern` are removed, but the dimension after them (`2mm`) is not, and shows up as text. Use `\vspace{…}`, which is fully ignored.
+- Macros that program TeX (`\expandafter`, `\csname`, names with `@`) are not run.
 
 **Maths**
 
-- Maths is whatever KaTeX supports; `siunitx`, `physics` and similar packages are not available.
+- Maths is whatever KaTeX supports; of `siunitx` only the simple uses (`\num`, `\SI`, `\qty`) work, and `physics` and similar packages are not available.
 - Equations are numbered through the whole document; `\numberwithin` isn't supported.
 - A row with `\tag{…}` still uses up an equation number, and `\ref` to its label gives that number, not the tag.
 
@@ -75,7 +72,7 @@ TeX drops the spaces after a control word, and so does HaTeX: `\LaTeX is` gives 
 
 ### The captions are in Chinese, but the document is in English
 
-The source contains a CJK character somewhere, perhaps in a comment or a name. Any CJK character switches the labels to Chinese ([Chinese documents](documents.md#chinese-documents)).
+A noticeable part of the text is Chinese or Japanese, which switches the labels to Chinese ([Chinese documents](documents.md#chinese-documents)).
 
 ### Code isn't highlighted
 
@@ -90,8 +87,9 @@ A Prism theme stylesheet is loaded. Remove it; `hatex.css` colours the tokens it
 ### An image doesn't appear
 
 - The path is relative to the page, not to the `.tex` file.
-- The extension is missing: write `plot.png`, not `plot`.
-- It's a PDF, which `<img>` can't show. Convert it to SVG or PNG.
+- A box with the file's name means that the file wasn't found; the console says where HaTeX looked.
+- The extension is missing: with `HaTeX.render`, write `plot.png`, not `plot`.
+- It's an EPS, which browsers can't draw. Convert it to PDF, SVG or PNG.
 
 ### An image shows but isn't embedded
 

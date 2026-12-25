@@ -20,7 +20,11 @@ Without options, an image is shown at its natural size, but never wider than its
 
 **Paths are relative to the page, not to the `.tex` file.** HaTeX doesn't know where the source came from. If the page is `/posts/a.html` and it fetches `/posts/src/a.tex`, then `\includegraphics{fig.png}` loads `/posts/fig.png`. Absolute URLs (`https://…`) and `data:` URIs work too.
 
-**Write the file extension.** `\includegraphics{plot}` requests a file called `plot`, because a browser can't try `.pdf`, `.png` and `.jpg` in turn as LaTeX does. PDF images don't display in `<img>`, so convert them to SVG or PNG.
+**The file extension** can be left out in a paper from [`HaTeX.create`](api.md#hatexcreate) or [`HaTeX.open`](api.md#hatexopen): the paper looks for `plot.pdf`, `plot.png` and so on, also in the folders of `\graphicspath`. With `HaTeX.render` alone, write it out.
+
+**PDF figures** are drawn by [PDF.js](https://mozilla.github.io/pdf.js/), loaded from jsDelivr when a paper has one (option `pdfjsBase`). In Node, `pdftocairo` (Poppler) draws them. EPS figures need Ghostscript in Node and can't be shown in a browser.
+
+**A missing figure** leaves a placeholder with its name (class `latex-missing`), so the caption and the text keep their place.
 
 `HaTeX.images(source)` lists the local image paths in a source, so a build step can check that they exist; see [Checking sources](checking.md#images).
 
@@ -31,8 +35,8 @@ Clicking an image opens it full-size in an overlay, and a click or Esc closes it
 You write an ordinary `\includegraphics`; `HaTeX.render` and `HaTeX.enhance` read the file and replace the image's `src` with its content, `data:image/png;base64,…`. The document then no longer depends on the image files.
 
 - To get **one HTML file to share**, with the images, fonts, styles and TikZ pictures all inside, use [`HaTeX.standalone`](api.md#hatexstandalone).
-- An image that can't be read keeps its path, and the console says why: the file is missing, it is a PDF, the page was opened from disk (`file://`, where browsers forbid reading other files), or it is on another site that doesn't allow it (CORS).
-- Base64 is a third larger than the file, and all images are read at once rather than as the reader scrolls. For a page with many large images that nobody needs to save, `embedImages: false` ([option](api.md#options)) keeps ordinary links with lazy loading.
+- An image that can't be read keeps its path, and the console says why: the file is missing, it is an EPS, the page was opened from disk (`file://`, where browsers forbid reading other files), or it is on another site that doesn't allow it (CORS).
+- Base64 is a third larger than the file, and all images are read at once rather than as the reader scrolls. `embedImages: 'lazy'` reads each one as it comes near the screen. For a page with many large images that nobody needs to save, `embedImages: false` ([option](api.md#options)) keeps ordinary links with lazy loading.
 
 ## Figures
 

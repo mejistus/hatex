@@ -10,6 +10,8 @@
   const inBrowser = typeof document !== 'undefined';
   const URL_LIKE = /^(?:[a-z][a-z0-9+.-]+:|\/\/)/i; // two letters or more: C:\ is a path
 
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
   // ── Reading files ──
   function nodeModule(name) {
     const p = typeof process === 'object' && process;
@@ -57,6 +59,8 @@
       return toFile(await fs.readFile(resolvePath(decodeURI(path), base)));
     }
   }
+  const readBytes = async (path, options) => (await readFile(path, options)).bytes;
+  const toBytes = async (got) => (await toFile(got)).bytes;
   const readText = async (path, options) => new TextDecoder().decode((await readFile(path, options)).bytes);
 
   // ── Data URIs ──
@@ -74,7 +78,6 @@
     if (head.startsWith('GIF8')) return TYPES.gif;
     if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') return TYPES.webp;
     if (/^ftypavi[fs]/.test(head.slice(4))) return TYPES.avif;
-    if (head.startsWith('%PDF')) throw new Error('browsers can\'t show a PDF as an image; convert it to SVG or PNG');
     const text = new TextDecoder().decode(file.bytes.subarray(0, 4096)).replace(/^\ufeff/, '').trimStart();
     if (/^(?:<\?xml|<!--|<!doctype svg|<svg)/i.test(text) && /<svg[\s>]/i.test(new TextDecoder().decode(file.bytes))) return TYPES.svg;
     if (/^(?:<!doctype html|<html)/i.test(text)) throw new Error('got an HTML page instead of an image');
@@ -93,15 +96,75 @@
   }
   const dataUri = (bytes, type) => `data:${type};base64,${base64(bytes)}`;
 
+  // ── PDF and EPS figures ──
+  // Browsers can't show them as images. In a browser PDF.js draws the first
+  // page; in Node the usual command-line tools do, if they are installed.
+  const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
+  let pdfjs = null;
+  async function drawPdf(bytes, options) {
+    if (!inBrowser) {
+      const run = (cmd, args) => new Promise((resolve, reject) => {
+        const child = nodeModule('node:child_process').execFile(cmd, args, { encoding: 'buffer', maxBuffer: 1 << 28 },
+          (error, out) => (error || !out.length ? reject(error || new Error('no output')) : resolve(new Uint8Array(out))));
+        child.stdin.on('error', () => {});
+        child.stdin.end(bytes);
+      });
+      const eps = bytes[0] !== 0x25 || bytes[1] !== 0x50 || bytes[2] !== 0x44; // not %PD(F)
+      try {
+        if (eps) return dataUri(await run('gs', ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dEPSCrop', '-r200', '-sDEVICE=png16m', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-sOutputFile=-', '-']), TYPES.png);
+        const svg = await run('pdftocairo', ['-svg', '-f', '1', '-l', '1', '-', '-']);
+        if (svg.length < 1.5e6) return dataUri(svg, TYPES.svg);
+        return dataUri(await run('pdftocairo', ['-png', '-singlefile', '-r', '200', '-', '-']), TYPES.png);
+      } catch (error) {
+        throw new Error(error.code === 'ENOENT' ? `drawing it needs ${eps ? 'gs (Ghostscript)' : 'pdftocairo (Poppler)'}` : `it can't be drawn: ${error.message}`);
+      }
+    }
+    if (bytes[1] !== 0x50 || bytes[2] !== 0x44) throw new Error('browsers can\'t show EPS figures; convert it to PDF, SVG or PNG');
+    const base = (options && options.pdfjsBase) || PDFJS;
+    pdfjs = pdfjs || import(/* @vite-ignore */ /* webpackIgnore: true */ base + 'pdf.min.mjs').then(lib => {
+      lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+      return lib;
+    });
+    pdfjs.catch(() => { pdfjs = null; });
+    // PDF.js takes the bytes over, so it gets a copy.
+    const task = (await pdfjs).getDocument({ data: bytes.slice(), isEvalSupported: false, cMapUrl: base.replace(/legacy\/build\/$/, 'cmaps/'), cMapPacked: true, standardFontDataUrl: base.replace(/legacy\/build\/$/, 'standard_fonts/') });
+    try {
+      const page = await (await task.promise).getPage(1);
+      const natural = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(4, Math.max(1, 1600 / natural.width)) });
+      const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) });
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      const uri = canvas.toDataURL('image/png');
+      naturalWidth.set(uri, natural.width);
+      return uri;
+    } finally { task.destroy(); }
+  }
+  const isPdfOrEps = (b) => /^(?:%PDF|%!PS|\xc5\xd0\xd3\xc6)/.test(String.fromCharCode(...b.subarray(0, 4)));
+
+  const naturalWidth = new Map(); // drawn PDF → its width in points
+
   async function imageUri(path, options) {
     const file = await readFile(path, options);
     if (!file.bytes.length) throw new Error('the file is empty');
+    if (isPdfOrEps(file.bytes)) return drawPdf(file.bytes, options);
     return dataUri(file.bytes, imageType(path, file));
   }
 
-  function report(options, what, error) {
-    if (options && options.onError) options.onError(what, error);
-    else console.warn(`HaTeX: ${what} could not be embedded: ${error.message}`);
+  const report = (options, what, error) => hx.report(options, what, error);
+
+  // ── Missing figures ──
+  // A box with the file's name stands where the figure would be, as wide as
+  // the figure, so that the caption and the text around it keep their place.
+  const nameOf = (path) => path.split(/[?#]/)[0].split('/').pop() || path;
+  function placeholder(path, style) {
+    const name = nameOf(path);
+    const width = (/(?:^|;)\s*(width:[^;"]+)/.exec(style || '') || [])[1];
+    return `<span class="latex-missing" role="img" data-path="${esc(path)}" aria-label="Missing figure: ${esc(name)}"${width ? ` style="${width}"` : ''}><span>${esc(name)}</span></span>`;
+  }
+  function showMissing(img, path) {
+    const holder = document.createElement('div');
+    holder.innerHTML = placeholder(path, img.getAttribute('style'));
+    img.replaceWith(holder.firstChild);
   }
 
   // ── Images ──
@@ -118,17 +181,23 @@
   }
 
   // Nothing is left to load later, and a lazy image could print as a blank.
+  // An image that waits to be read has its path in data-src.
+  const srcOf = (img) => img.dataset.src || img.getAttribute('src') || '';
   function setUri(img, uri) {
+    delete img.dataset.src;
     img.removeAttribute('loading');
+    // scale=0.3 of a page 468 points wide, as in most papers.
+    if (img.dataset.scale && naturalWidth.has(uri)) img.style.width = `${Math.min(100, Math.round(naturalWidth.get(uri) * img.dataset.scale / 4.68))}%`;
     img.src = uri;
   }
 
+  // options.only: just these images, for loading them as they come into view.
   async function embedInElement(root, options) {
     const cache = cacheFor(options);
     const jobs = new Map();
     const failed = [];
-    root.querySelectorAll('img.latex-img').forEach(img => {
-      const src = img.getAttribute('src') || '';
+    ((options && options.only) || root.querySelectorAll('img.latex-img')).forEach(img => {
+      const src = srcOf(img);
       if (!src || isData(src)) return;
       let key;
       try { key = resolvePath(src, options && options.base); } catch (_) { return; }
@@ -149,15 +218,25 @@
     });
     await Promise.all([...jobs.values()].map(async ({ src, ready, imgs }) => {
       const uri = await ready;
-      if (!uri) { failed.push(src); return; }
+      if (!uri) {
+        failed.push(src);
+        imgs.forEach(img => {
+          if (!img.isConnected) return;
+          // Another site may let the page show an image it can't read.
+          if (options && options.own && !URL_LIKE.test(src)) { showMissing(img, src); return; }
+          img.onerror = () => showMissing(img, src);
+          delete img.dataset.src;
+          img.src = src;
+        });
+        return;
+      }
       // The page may have given the image another source in the meantime.
-      imgs.forEach(img => { if (img.getAttribute('src') === src) setUri(img, uri); });
+      imgs.forEach(img => { if (srcOf(img) === src) setUri(img, uri); });
     }));
     return failed;
   }
 
   const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const IMG = /(<img class="latex-img" src=")([^"]*)("[^>]*>)/g;
 
   async function embedInHtml(html, options) {
@@ -168,7 +247,8 @@
       catch (error) { report(options, unesc(src), error); }
     }));
     return html.replace(IMG, (m, before, src, after) =>
-      uris.get(src) ? before + uris.get(src) + after.replace(' loading="lazy"', '') : m);
+      uris.get(src) ? before + uris.get(src) + after.replace(' loading="lazy"', '')
+        : !src || isData(src) || URL_LIKE.test(unesc(src)) ? m : placeholder(unesc(src), (/style="([^"]*)"/.exec(after) || [])[1]));
   }
 
   // ── One file ──
@@ -211,11 +291,11 @@
 
     // hatex.css and hatex.js, from where this script was loaded.
     const home = o.hatexBase != null ? o.hatexBase : dirOf(tools.selfUrl || '');
-    if (!home) throw new Error('HaTeX.standalone: pass `hatexBase`, the folder with hatex.js and hatex.css');
+    if (!home) throw hx.fail('not-found', 'HaTeX.standalone: pass `hatexBase`, the folder with hatex.js and hatex.css');
     // These come from the library's own folder, not from the document's.
     const lib = { read: o.read, onError: o.onError };
     const need = (path) => readText(path, lib).catch(error => {
-      throw new Error(`HaTeX.standalone: can't read ${path}: ${error.message}`);
+      throw hx.fail('not-found', `HaTeX.standalone: can't read ${path}: ${error.message}`, error);
     });
     const katexLink = inBrowser && document.querySelector('link[href*="katex"][href*=".css"]');
     const katexCss = o.katexCss || (katexLink && katexLink.href) ||
@@ -281,5 +361,5 @@ ${body}
   // Every image path in an HTML string through `fn`.
   const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
 
-  hx.embed = { embedInElement, embedInHtml, mapImages, readText, standalone };
+  hx.embed = { embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
 })();

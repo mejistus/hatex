@@ -12,7 +12,7 @@ const { version } = JSON.parse(read('package.json'));
 
 // The modules share one private object, `hx`; only HaTeX is public. Order
 // matters only for the runtime, which picks up hx.Bib when it loads.
-const MODULES = ['src/tikz-nn.js', 'src/latex.js', 'src/extend.js', 'src/lint.js', 'src/bib.js', 'src/embed.js', 'src/paper.js', 'src/runtime.js'];
+const MODULES = ['src/tikz-nn.js', 'src/tex.js', 'src/latex.js', 'src/extend.js', 'src/lint.js', 'src/bib.js', 'src/embed.js', 'src/archive.js', 'src/paper.js', 'src/runtime.js'];
 const banner = `/*! hatex v${version} — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */\n`;
 const body = MODULES.map(p => `// ── ${p} ──\n${read(p).trim()}\n`).join('\n').replace('__VERSION__', version);
 
@@ -22,7 +22,7 @@ const host = `typeof window !== 'undefined' ? window : globalThis`;
 const here = `typeof document !== 'undefined' ? (document.currentScript ? document.currentScript.src : '') : typeof __filename === 'string' ? __filename : ''`;
 const script = `${banner}(function (window, hatexUrl) {\nconst hx = {};\n${body}}).call(this, ${host}, ${here});\n`;
 const esm = `${banner}const HaTeX = (function (window, hatexUrl) {\nconst hx = {};\n${body}return window.HaTeX;\n}).call(undefined, ${host}, import.meta.url);\n` +
-  `export default HaTeX;\nexport const { create, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs, Bib } = HaTeX;\n`;
+  `export default HaTeX;\nexport const { create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs, Bib } = HaTeX;\n`;
 
 mkdirSync(join(root, 'dist'), { recursive: true });
 writeFileSync(join(root, 'dist/hatex.js'), script);

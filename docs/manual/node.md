@@ -44,6 +44,8 @@ latex = paper.read("demo.tex")
 html = paper.parse(latex)
 ```
 
+A paper in one file, an [item](items.md) or an arXiv download, is `hatex.open("paper.zip").parse()`.
+
 The Python package runs HaTeX with Node.js 20.16 or later and brings KaTeX with it, so nothing is installed from npm. `paper.read`, `parse`, `standalone` and `lint` do what they do in JavaScript, without `await`; there is no `render`, since there is no page. Options are in snake_case, such as `embed_images=False`, and a missing file gives a Python warning.
 
 To write a file you can open:
@@ -113,7 +115,7 @@ HaTeX.use({ katex });
 HaTeX.render(document.querySelector('#post'), source);
 ```
 
-The library is about 190 KB before minification (plus 28 KB of CSS) and has no dependencies of its own. TikZJax is not bundled; it is loaded from `tikzjaxBase` when needed.
+The library is about 290 KB before minification (plus 28 KB of CSS) and has no dependencies of its own. TikZJax is not bundled; it is loaded from `tikzjaxBase` when needed.
 
 A `.tex` file can be imported as a string with your bundler's raw import, e.g. `import source from './post.tex?raw'` in Vite.
 

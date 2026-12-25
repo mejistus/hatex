@@ -112,7 +112,7 @@
     // \vskip 0.3in: the core drops the command; the length goes too.
     each(/\\vskip\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|fil+))*/g,
       (x) => edit(x.index, x.index + x[0].length, ''));
-    if (!info.beamer) preparePaper(src, m, info, edit, each);
+    if (!info.beamer) preparePaper(src, m, info, edit, each, edits);
     if (!info.beamer && (options.bib || options.bbl)) prepareBibliography(src, m, info, edit, each, options);
 
     // ── multicols, and figure*/table* spanning both columns ──
@@ -177,22 +177,58 @@
   // \title, \author (\and, \And, \AND, \thanks), \date, AAAI's \affiliations,
   // and ICML's \icmltitle / \icmlauthor / \icmlaffiliation, shown where
   // \maketitle (or \icmltitle) stands. The core drops them all otherwise.
-  function preparePaper(src, m, info, edit, each) {
+  function preparePaper(src, m, info, edit, each, edits) {
     const p = { title: null, author: null, date: null, affiliations: null, icml: null, at: -1 };
     const arg = (x) => {
       const short = bracket(m, src, x.index + x[0].length, '[', ']');
       return group(m, src, short ? short.end : x.index + x[0].length);
     };
+    // authblk: \author[1]{…} … \affil[1]{…}; Springer: \inst and \institute.
+    const affil = [];
+    each(/\\(aistatstitle|aistatsauthor|aistatsaddress|runningtitle|runningauthor|cortext|titlenote|authornote|authornotemark|subtitle)(?![a-zA-Z])/g, (x) => {
+      const o = bracket(m, src, x.index + x[0].length, '[', ']');
+      const g = group(m, src, o ? o.end : x.index + x[0].length);
+      if (g && /^aistats/.test(x[1])) {
+        if (x[1] === 'aistatstitle') { if (!p.title) { p.title = g.text; p.at = x.index; } }
+        else if (x[1] === 'aistatsauthor') p.author = p.author || g.text;
+        else if (!affil.length) affil.push(...g.text.split(/\\And(?![a-zA-Z])/).map(t => t.replace(/\\hspace\*?\s*\{[^}]*\}/g, '').trim()).filter(Boolean));
+      }
+      edit(x.index, g ? g.end : o ? o.end : x.index + x[0].length, '');
+    });
+    each(/\\affil(?![a-zA-Z])/g, (x) => {
+      const o = bracket(m, src, x.index + x[0].length, '[', ']');
+      const g = group(m, src, o ? o.end : x.index + x[0].length); if (!g) return;
+      affil.push((o ? `\\textsuperscript{${o.text}}` : '') + g.text);
+      edit(x.index, g.end, '');
+    });
+    each(/\\institute(?![a-zA-Z])/g, (x) => {
+      const g = group(m, src, x.index + x[0].length); if (!g) return;
+      const all = g.text.split(/\\and(?![a-zA-Z])/).map(t => t.trim()).filter(Boolean);
+      if (!info.beamer) affil.push(...all.map((t, n) => (all.length > 1 ? `\\textsuperscript{${n + 1}}` : '') + t.replace(/\\email\s*(?=\{)/g, '\\texttt').replace(/\\\\/g, ' ')));
+      edit(x.index, g.end, '');
+    });
+    // ICASSP and Interspeech: \name{A, B} \address{…}
+    each(/\\(name|address)(?=\s*\{)/g, (x) => {
+      if (!/\\(?:usepackage[^\n]*(?:spconf|interspeech)|documentclass[^\n]*interspeech)/i.test(m)) return;
+      const g = group(m, src, x.index + x[0].length); if (!g) return;
+      if (x[1] === 'name') p.author = g.text; else affil.push(...g.text.split(/\\\\/).map(t => t.trim()).filter(Boolean));
+      edit(x.index, g.end, '');
+    });
+    p.affil = affil;
     const authors = []; // every \author, for ACM's one-per-author style
     each(/\\(title|author|date|affiliations)(?![a-zA-Z])/g, (x) => {
       const g = arg(x); if (!g) return;
-      p[x[1]] = g.text;
-      if (x[1] === 'author') authors.push({ at: x.index, name: g.text, lines: [] });
+      const o = x[1] === 'author' && bracket(m, src, x.index + x[0].length, '[', ']');
+      const mark = o && /^[\s\d,*†‡a-z]{1,12}$/.test(o.text) && /\\affil(?![a-zA-Z])/.test(m) ? `\\textsuperscript{${o.text.trim()}}` : '';
+      p[x[1]] = g.text + mark;
+      if (x[1] === 'author') authors.push({ at: x.index, name: g.text + mark, lines: [] });
       edit(x.index, g.end, '');
     });
     // ACM: \email, \affiliation{\institution{…}\city{…}…} and \orcid follow
     // the \author they belong to.
     each(/\\(email|affiliation|additionalaffiliation|orcid)(?![a-zA-Z])/g, (x) => {
+      // Inside an \author or \institute it belongs to that text.
+      if (edits.some(e => x.index >= e[0] && x.index < e[1])) return;
       const g = group(m, src, x.index + x[0].length); if (!g) return;
       const owner = authors.filter(a => a.at < x.index).pop();
       if (owner && x[1] !== 'orcid') {
@@ -293,6 +329,9 @@
   }
 
   function titleBlock(p, inline) {
+    // JMLR's \name, \email and \addr, and IEEE's lists inside \thanks.
+    const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|IEEEcompsoc(?:itemizethanks|thanksitem))(?![a-zA-Z])/g, ' ').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
+    p = Object.assign({}, p, { author: plain(p.author), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: plain(a.name) })) });
     const notes = [];
     const SYM = ['*', '†', '‡', '§', '¶', '‖'];
     // \thanks{…} becomes a symbol, and its text a note under the authors.
@@ -348,6 +387,7 @@
       }).join('') + '</div>';
       if (p.affiliations) affils = p.affiliations.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean).map(l => `<div>${inline(l)}</div>`).join('');
     }
+    if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
     const title = p.title ? `<div class="hatex-title" role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
     const date = p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
     return `<div class="hatex-span hatex-titleblock">${title}${authors}` +
@@ -366,7 +406,10 @@
     if (!at) return;
     let bib = '';
     if (options.bbl) {
-      bib = String(options.bbl).replace(/(^|[^\\])%[^\n]*/g, '$1');
+      bib = hx.expand(String(options.bbl), options).replace(/(^|[^\\])%[^\n]*/g, '$1');
+      // The definitions before the first entry are for BibTeX's own page.
+      const list = /\\begin\{thebibliography\}\s*\{[^{}]*\}/.exec(bib), first = bib.indexOf('\\bibitem');
+      if (list && first > 0) bib = list[0] + bib.slice(first);
     } else if (hx.Bib) {
       const entries = hx.Bib.parse(String(options.bib));
       const byKey = new Map(entries.map(e => [e.key, e]));

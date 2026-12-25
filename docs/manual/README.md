@@ -10,6 +10,7 @@ The [README](../../README.md) is the short tour. [`docs/syntax.md`](../syntax.md
 
 1. [Getting started](getting-started.md): loading the files, a first page, where the source can come from, and serving locally
 2. [Papers](papers.md): conference templates, the title block, citations from a `.bib` or `.bbl`, and putting an arXiv source on the web
+   - [Items](items.md): a paper in one zip file, the text at once and the figures on demand
 3. [How HaTeX reads a document](documents.md): the preamble, comments, paragraphs, sectioning, text formatting, lists and Chinese documents
 4. [Maths](maths.md): inline and display maths, numbered environments, macros and what KaTeX can't do
 5. [Tables](tables.md): `tabular` and its relatives, rules, spans, colours and fitting wide tables
