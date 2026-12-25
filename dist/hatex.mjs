@@ -1,4 +1,4 @@
-/*! hatex v2.0.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v2.1.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 const HaTeX = (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -4069,7 +4069,7 @@ ${body}
   }
 
   const HaTeX = {
-    version: '2.0.0',
+    version: '2.1.0',
     create, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };

@@ -15,6 +15,7 @@ src/hatex.css     styles for the output
 dist/             built files, committed
 docs/             syntax.md (cheat sheet) and this manual
 examples/         runnable examples
+python/           the Python package: runs dist/hatex.js with Node (pyproject.toml is at the top)
 test/             tests for Node (node --test)
 scripts/          build.mjs, serve.mjs, docs.mjs (+ docs.css)
 ```

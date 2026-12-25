@@ -19,6 +19,16 @@ const html  = await paper.parse(latex);
 
 `workdir` is the folder your `.tex` lives in: a URL in the browser, a directory in Node. Everything the source names is read from there: `\input` files, images (put into the HTML as base64), the `.bib` or `.bbl`, and saved TikZ pictures.
 
+The same in Python, which runs HaTeX with the Node.js on your computer ([python/](python/README.md)):
+
+```python
+import hatex                                   # pip install git+https://github.com/mejistus/hatex
+
+paper = hatex.create(workdir="/path/")
+latex = paper.read("demo.tex")
+html = paper.parse(latex)
+```
+
 To put the paper on a page, this is a whole one:
 
 ```html
@@ -133,6 +143,7 @@ HaTeX is not a TeX engine: there is no page layout, maths is whatever KaTeX supp
 | Command | |
 |---|---|
 | `npm test` | Runs the tests (after `npm install`). |
+| `python -m unittest discover python/tests` | Tests the Python package (after `pip install .`). |
 | `npm run build` | Builds `src/` into `dist/hatex.js` (a classic script, also usable from CommonJS), `dist/hatex.mjs` (an ES module) and `dist/hatex.css`. |
 | `npm start` | Serves the repo at <http://localhost:8000/examples/>. |
 | `npm run docs [-- path/to/out]` | Builds the manual into HTML pages for the project site (default `../mejistus.github.io/hatex/docs`). |

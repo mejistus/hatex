@@ -1,0 +1,66 @@
+"""python -m unittest discover python/tests   (with hatex installed, or PYTHONPATH=python)"""
+import base64
+import tempfile
+import unittest
+import warnings
+from pathlib import Path
+
+import hatex
+
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+
+
+class HatexTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.write("demo.tex", "\\title{题目}\n\\input{part}\n\\includegraphics{a.png}\nSee \\cite{k}.\n\\bibliography{refs}")
+        self.write("part.tex", "你好 $x^2$")
+        self.write("demo.bbl", "\\begin{thebibliography}{1}\\bibitem{k} From the bbl.\\end{thebibliography}")
+        (self.dir / "a.png").write_bytes(PNG)
+
+    def write(self, name, text):
+        (self.dir / name).write_text(text, encoding="utf-8")
+
+    def test_three_lines(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            paper = hatex.create(workdir=self.dir)
+            latex = paper.read("demo.tex")
+            html = paper.parse(latex)
+        for part in ("你好", 'class="katex"', "data:image/png;base64,", "From the bbl"):
+            self.assertIn(part, html)
+
+    def test_options(self):
+        self.assertIn('src="a.png"', hatex.create(self.dir, embed_images=False).parse("demo.tex"))
+
+    def test_standalone(self):
+        html = hatex.create(self.dir).standalone("demo.tex")
+        self.assertTrue(html.startswith("<!doctype html>"))
+        self.assertIn("font/woff2", html)
+        self.assertNotIn("url(fonts/", html)
+
+    def test_lint(self):
+        self.write("part.tex", "One\n\\ref{lost}")
+        problem = hatex.create(self.dir).lint("demo.tex")[0]
+        self.assertEqual((problem["file"], problem["line"]), ("part.tex", 2))
+
+    def test_missing(self):
+        paper = hatex.create(self.dir)
+        with self.assertWarnsRegex(UserWarning, "gone.tex"):
+            self.assertIn("after", paper.parse("\\input{gone} after"))
+        with self.assertRaisesRegex(hatex.HatexError, "gone.tex"):
+            paper.parse("gone.tex")
+        with self.assertRaises(FileNotFoundError):
+            paper.read("gone.tex")
+        with self.assertRaises(NotADirectoryError):
+            hatex.create("/no/such/folder")
+        with self.assertRaisesRegex(hatex.HatexError, "Node.js"):
+            import unittest.mock
+            with unittest.mock.patch("shutil.which", return_value=None):
+                paper.parse("x")
+
+
+if __name__ == "__main__":
+    unittest.main()

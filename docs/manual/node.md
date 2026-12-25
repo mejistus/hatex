@@ -34,6 +34,25 @@ loadLanguages(['python', 'bash']);
 HaTeX.create({ workdir: 'posts/', Prism });
 ```
 
+## From Python
+
+```python
+import hatex                                   # pip install git+https://github.com/mejistus/hatex
+
+paper = hatex.create(workdir="/path/")
+latex = paper.read("demo.tex")
+html = paper.parse(latex)
+```
+
+The Python package runs HaTeX with Node.js 20.16 or later and brings KaTeX with it, so nothing is installed from npm. `paper.read`, `parse`, `standalone` and `lint` do what they do in JavaScript, without `await`; there is no `render`, since there is no page. Options are in snake_case, such as `embed_images=False`, and a missing file gives a Python warning.
+
+To write a file you can open:
+
+```python
+from pathlib import Path
+Path("demo.html").write_text(paper.standalone("demo.tex"), encoding="utf-8")
+```
+
 ## One file to share
 
 `paper.standalone` renders a source to a single HTML file with the images, fonts, styles, script and saved TikZ pictures inside:
