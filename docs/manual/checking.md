@@ -31,7 +31,7 @@ It needs no DOM and no KaTeX, so it runs in an editor, in a build step, or in a 
 | `Citation "key" is not in the bibliography` | A `\cite` (or `\citep`, `\citet`, `\parencite`, `\textcite`, `\autocite`) key missing from `thebibliography`, the `.bib` and the `.bbl` |
 | `Citation "key" but there is no bibliography` | Citations without any bibliography |
 | `TikZ can't typeset "字": pictures are compiled by plain TeX, so labels must be ASCII` | A non-ASCII character in a `tikzpicture` or `tikzcd`; the picture would fail to compile |
-| `Row has n cells, but the table has m columns` | A tabular row with the wrong number of `&`. `\multicolumn{k}` counts as `k` cells, and rule-only rows are skipped. |
+| `Row has n cells, but the table has m columns` | A tabular row with too many `&`; LaTeX stops there with an error. A row with fewer is fine. `\multicolumn{k}` counts as `k` cells, and rule-only rows are skipped. |
 
 ### Front matter
 

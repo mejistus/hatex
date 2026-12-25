@@ -314,6 +314,12 @@
       if (store.text) {
         const bbls = [own, ...wanted.map(w => w.replace(/bib$/i, 'bbl')), ...[...store.text.keys()].filter(n => /\.bbl$/i.test(n))];
         const bbl = bbls.map(n => n && store.lookup(n)).find(usable);
+        // An older .bbl can lack a paper that was added to the .bib since.
+        const bib = wanted.map(path => get(path, file, true)).filter(Boolean).join('\n');
+        const has = (text, key) => text.includes(`{${key}`);
+        const late = bbl && [...m.matchAll(/\\[a-zA-Z]*cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/g)]
+          .some(x => x[1].split(',').map(k => k.trim()).some(k => k && !has(bbl, k) && has(bib, k)));
+        if (late) { o.bib = bib; return; }
         if (bbl) { o.bbl = bbl; return; }
       }
       const texts = wanted.map(path => get(path, file, true));

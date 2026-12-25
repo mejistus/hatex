@@ -33,9 +33,30 @@
     return out;
   }
 
+  // The {groups} that follow each other from i on: at most two, { text, end }.
+  function groupsAt(s, i) {
+    const out = [];
+    while (out.length < 2) {
+      while (/\s/.test(s[i] || '')) i++;
+      if (s[i] === '[') { i = s.indexOf(']', i) + 1; continue; }
+      if (s[i] !== '{') break;
+      let depth = 0, k = i;
+      for (; k < s.length; k++) {
+        if (s[k] === '\\') k++;
+        else if (s[k] === '{') depth++;
+        else if (s[k] === '}' && --depth === 0) break;
+      }
+      if (k >= s.length) break;
+      out.push({ text: s.slice(i + 1, k), end: k + 1 });
+      i = k + 1;
+    }
+    return out;
+  }
+
   function lintLatex(text, known) {
     const problems = [];
-    const src = mask(text);
+    // LaTeX stops reading at the first \end{document}.
+    const src = mask(text).replace(/(\n[ \t]*\\end\s*\{document\})[\s\S]*$/, '$1');
 
     // \begin / \end pairing
     const stack = [];
@@ -92,9 +113,10 @@
         problems.push({ line: lineOf(src, m.index), severity: 'warning', message: `Duplicate \\label{${key}} (first on line ${labels.get(key)})` });
       } else labels.set(key, lineOf(src, m.index));
     }
+    for (const m of src.matchAll(/[[,]\s*label\s*=\s*\{?([^,{}\]]+)/g)) if (!labels.has(m[1].trim())) labels.set(m[1].trim(), lineOf(src, m.index));
     for (let m, re = /\\(?:eq|auto|c|C|page|name)?ref\{([^}]*)\}/g; (m = re.exec(src));) {
       m[1].split(',').map(k => k.trim()).filter(Boolean).forEach(key => {
-        if (!labels.has(key)) problems.push({ line: lineOf(src, m.index), severity: 'warning', message: `Reference to unknown label "${key}"` });
+        if (!labels.has(key) && !key.includes('#')) problems.push({ line: lineOf(src, m.index), severity: 'warning', message: `Reference to unknown label "${key}"` });
       });
     }
     const bib = new Set();
@@ -125,9 +147,13 @@
     for (let m; (m = tabRe.exec(src));) {
       const endIdx = src.indexOf('\\end{' + m[1] + '}', m.index);
       const body = src.slice(m.index + m[0].length, endIdx < 0 ? src.length : endIdx);
-      const specM = /^\s*(?:\{[^{}]*\}\s*)?(?:\[[^\]]*\]\s*)?\{([\s\S]*?)\}/.exec(body);
-      if (!specM) continue;
-      let spec = specM[1].replace(/[@!><]\{[^{}]*\}/g, '').replace(/\|/g, '');
+      if (/\\begin\{(?:tabular|longtable)/.test(body)) continue; // the inner table is checked by itself
+      const before = /^\s*(?:\[[^\]]*\]\s*)?/.exec(body)[0].length;
+      let args = groupsAt(body, before);
+      if (/[*xy]$/.test(m[1]) && args.length > 1) args = args.slice(1); // the width
+      if (!args.length) continue;
+      const specM = [body.slice(0, args[0].end), args[0].text];
+      let spec = specM[1].replace(/[@!><]\s*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g, '').replace(/([pmbXSwW])\s*(?:\{(?:[^{}]|\{[^{}]*\})*\})+/g, '$1').replace(/\|/g, '');
       spec = spec.replace(/\*\{(\d+)\}\{([^{}]*)\}/g, (x, n, sub) => sub.repeat(+n));
       const cols = (spec.match(/[lcrpmbXSJ]/g) || []).length;
       if (!cols) continue;
@@ -150,7 +176,7 @@
         }
         let cells = count + 1;
         for (let mm, mre = /\\multicolumn\s*\{(\d+)\}/g; (mm = mre.exec(clean));) cells += +mm[1] - 1;
-        if (cells !== cols) {
+        if (cells > cols) { // fewer is fine: the rest of the row is empty
           problems.push({ line: lineOf(src, start + (row.length - row.trimStart().length)), severity: 'warning',
             message: `Row has ${cells} cell${cells === 1 ? '' : 's'}, but the table has ${cols} columns` });
         }

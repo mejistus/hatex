@@ -130,3 +130,17 @@ test('linesOf: data-line counts the lines of the file that is open in an editor'
   assert.equal(lines(), '1 3 5');
   assert.equal(lines({ linesOf: 'a.tex' }), '1 3');
 });
+
+test('a % in a URL is not a comment, and rows may be short', async () => {
+  const src = 'See {\\small \\url{https://x.org/a%2Fb}} here.\n\n\\begin{tabular}{|>{\\raggedright\\arraybackslash}m{0.1\\linewidth}|p{2cm}|}\na & b \\\\\nc \\\\\nd & e & f \\\\\n\\end{tabular}\n';
+  assert.match(text(HaTeX.parse(src)), /a%2Fb here/);
+  assert.deepEqual(HaTeX.lint(src).map(p => p.message), ['Row has 3 cells, but the table has 2 columns']);
+});
+
+test('a paper added to the .bib after the .bbl was made is found', async () => {
+  const bbl = '\\begin{thebibliography}{1}\n\\bibitem{old} Old One. 2001.\n\\end{thebibliography}\n';
+  const bib = '@article{old, title={Old}, author={A, B}, year={2001}}\n@article{new, title={Fresh Title}, author={C, D}, year={2026}}\n';
+  const p = async (cites) => text(await (await open((await pack({ 'main.tex': `\\cite{${cites}}\n\\bibliography{r}\n`, 'main.bbl': bbl, 'r.bib': bib })).bytes, quiet())).parse());
+  assert.match(await p('old'), /Old One/);
+  assert.match(await p('old,new'), /Fresh Title/);
+});
