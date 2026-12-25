@@ -371,7 +371,8 @@
       const n = doc ? 2 : parseInt(getComputedStyle(box).getPropertyValue('--hx-cols'), 10) || 2;
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const gap = (doc ? 2.4 : 2) * rem;
-      if (n < 2 || flow.clientWidth < (doc ? 50 : 32) * rem) return;
+      const min = doc ? parseFloat(getComputedStyle(box).getPropertyValue('--hx-cols-min')) || 50 : 32;
+      if (n < 2 || flow.clientWidth < min * rem) return;
 
       const chunks = [];
       let chunk = null;

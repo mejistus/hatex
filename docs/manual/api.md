@@ -34,7 +34,7 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
 | [`HaTeX.Error`](#errors) | No | What HaTeX throws when there is nothing to render |
-| `HaTeX.version` | No | The version string, e.g. `"3.1.0"` |
+| `HaTeX.version` | No | The version string, e.g. `"3.1.1"` |
 
 ---
 

@@ -185,6 +185,10 @@
     };
     const pieces = join(source, file, [], get, path => problem(path, 'it includes itself, so it is left out here'));
     const joined = pieces.map(p => p.text).join('');
+    // A class that comes with the paper says itself that it is two-column.
+    const cls = find.names && /\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/.exec(hx.mask(joined));
+    const own = cls && find.get(cls[1].trim() + '.cls');
+    if (own && /\\LoadClass\s*\[[^\]]*\btwocolumn\b/.test(hx.mask(own))) o.classIsTwoColumn = true;
     bibliography(joined, file, o, find, get, problem);
     return { source: joined, lines: lineMap(pieces), file, o };
   }

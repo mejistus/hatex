@@ -1,4 +1,4 @@
-/*! hatex v3.1.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.1.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 const HaTeX = (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -1782,7 +1782,7 @@ const hx = {};
   // "0.45\linewidth" → "45%", "5cm" → "5cm"
   function cssWidth(w) {
     const rel = /^\s*([\d.]*)\s*\\(linewidth|textwidth|columnwidth|hsize)/.exec(w);
-    if (rel) return Math.round(parseFloat(rel[1] || '1') * 1000) / 10 + '%';
+    if (rel) return Math.floor(parseFloat(rel[1] || '1') * 1000 + 1e-6) / 10 + '%';
     const abs = /^\s*([\d.]+)\s*(cm|mm|in|pt|em|px)\s*$/.exec(w);
     return abs ? abs[1] + abs[2] : '';
   }
@@ -2575,13 +2575,18 @@ const hx = {};
   function imageTag(path, opts) {
     const style = [];
     const width = /(?:^|,)\s*width\s*=\s*([\d.]*)\s*\\(linewidth|textwidth|columnwidth|hsize)/.exec(opts);
-    if (width) style.push(`width:${Math.round((parseFloat(width[1] || '1')) * 100)}%`);
+    if (width) style.push(`width:${Math.floor(parseFloat(width[1] || '1') * 1000 + 1e-6) / 10}%`);
     else {
       const abs = /(?:^|,)\s*width\s*=\s*([\d.]+)\s*(cm|mm|in|pt|em|px)/.exec(opts);
       if (abs) style.push(`width:${abs[1]}${abs[2]}`);
     }
     const height = /(?:^|,)\s*height\s*=\s*([\d.]+)\s*(cm|mm|in|pt|em|px)/.exec(opts);
     if (height) style.push(`height:${height[1]}${height[2]}`);
+    else {
+      // Of the page's height or width: those of letter paper.
+      const part = /(?:^|,)\s*height\s*=\s*([\d.]*)\s*\\(textheight|textwidth|linewidth|columnwidth)/.exec(opts);
+      if (part) style.push(`height:${Math.round(parseFloat(part[1] || '1') * { textheight: 9, textwidth: 6.5 }[part[2]] * 100 || parseFloat(part[1] || '1') * 330) / 100}in`);
+    }
     const scale = /(?:^|,)\s*scale\s*=\s*([\d.]+)/.exec(opts);
     if (scale && !width) style.push(`width:${Math.min(100, Math.round(parseFloat(scale[1]) * 100))}%`);
     const scaled = scale && !width ? ` data-scale="${scale[1]}"` : '';
@@ -2674,7 +2679,8 @@ const hx = {};
       info.twocolumn = !info.beamer && (list.includes('twocolumn') ||
         // IEEE's class is two-column unless told otherwise; ACM's in its
         // proceedings formats.
-        (name === 'IEEEtran' && !list.includes('onecolumn') && !list.includes('draftcls')) ||
+        (/^(?:IEEEtran|ieeeconf)$/.test(name) && !list.includes('onecolumn') && !list.includes('draftcls')) ||
+        /^(?:interspeech|uai\d*)$/i.test(name) ||
         (name === 'acmart' && list.some(o => /^(sigconf|sigplan)$/.test(o))));
       // Slide sizes are beamer's own (in mm, 6px per mm), so text keeps the
       // same proportion to the slide in every format; W:H (for example
@@ -2694,6 +2700,7 @@ const hx = {};
     each(/\\usepackage\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g, (x) => {
       if (!info.beamer && x[1].split(',').some(p => /^(acl|aaai\d*|ijcai\d*|spconf)$/.test(p.trim()))) info.twocolumn = true;
     });
+    if (!info.beamer && options.classIsTwoColumn && !(cls && /\bonecolumn\b/.test(cls[1] || ''))) info.twocolumn = true;
     each(/\\(twocolumn|onecolumn)(?![a-zA-Z])/g, (x) => {
       if (x[1] === 'twocolumn') info.twocolumn = !info.beamer;
       // \twocolumn[…] sets its argument across both columns: keep what is in
@@ -2723,6 +2730,28 @@ const hx = {};
     each(/\\columnbreak(?![a-zA-Z])/g, (x) => edit(x.index, x.index + x[0].length, mark('COLBREAK')));
     each(/\\begin\{(figure|table)\*\}/g, (x) => edit(x.index, x.index, mark('SPAN') + ' '));
     each(/\\end\{(figure|table)\*\}/g, (x) => edit(x.index + x[0].length, x.index + x[0].length, ' ' + mark('SPANEND')));
+
+    // In a float that fills one column, \textwidth is still the whole page:
+    // two pictures of 0.24\textwidth fill the column, not half of it.
+    if (info.twocolumn) {
+      const share = (w) => Math.min(1, Math.round(parseFloat(w || '1') * 2070) / 1000) + '\\linewidth';
+      each(/\\begin\{(figure|table)\}([\s\S]*?)\\end\{\1\}/g, (x) => {
+        const from = x.index + x[0].indexOf(x[2], x[1].length + 8);
+        // Inside a minipage or subfigure \textwidth is that box's own width.
+        const inner = [];
+        const boxes = /\\(begin|end)\{(?:minipage|subfigure|subtable)\}(?:\s*\[[^\]]*\])*(?:\s*\{[^{}]*\})?/g;
+        for (let b, depth = 0, at = 0; (b = boxes.exec(x[2]));) {
+          if (b[1] === 'begin') { if (!depth++) at = b.index + b[0].length; }
+          else if (depth && !--depth) inner.push([at, b.index]);
+        }
+        const widths = /(\bwidth\s*=\s*|\\begin\{(?:minipage|subfigure|subtable)\}(?:\s*\[[^\]]*\])*\s*\{\s*)([\d.]*)\s*\\textwidth/g;
+        for (let w; (w = widths.exec(x[2]));) {
+          if (inner.some(([a, b]) => w.index >= a && w.index < b)) continue;
+          const start = from + w.index + w[1].length;
+          edit(start, from + w.index + w[0].length, share(w[2]));
+        }
+      });
+    }
 
     // ── Blocks and columns (beamer's, usable anywhere) ──
     each(/\\begin\{(block|alertblock|exampleblock)\}/g, (x) => {
@@ -3558,6 +3587,10 @@ const hx = {};
     };
     const pieces = join(source, file, [], get, path => problem(path, 'it includes itself, so it is left out here'));
     const joined = pieces.map(p => p.text).join('');
+    // A class that comes with the paper says itself that it is two-column.
+    const cls = find.names && /\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/.exec(hx.mask(joined));
+    const own = cls && find.get(cls[1].trim() + '.cls');
+    if (own && /\\LoadClass\s*\[[^\]]*\btwocolumn\b/.test(hx.mask(own))) o.classIsTwoColumn = true;
     bibliography(joined, file, o, find, get, problem);
     return { source: joined, lines: lineMap(pieces), file, o };
   }
@@ -5399,7 +5432,8 @@ ${body}
       const n = doc ? 2 : parseInt(getComputedStyle(box).getPropertyValue('--hx-cols'), 10) || 2;
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const gap = (doc ? 2.4 : 2) * rem;
-      if (n < 2 || flow.clientWidth < (doc ? 50 : 32) * rem) return;
+      const min = doc ? parseFloat(getComputedStyle(box).getPropertyValue('--hx-cols-min')) || 50 : 32;
+      if (n < 2 || flow.clientWidth < min * rem) return;
 
       const chunks = [];
       let chunk = null;
@@ -6039,7 +6073,7 @@ ${body}
   }
 
   const HaTeX = {
-    version: '3.1.0',
+    version: '3.1.1',
     Error: hx.Error,
     toHTML, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,

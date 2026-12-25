@@ -1145,7 +1145,7 @@
   // "0.45\linewidth" → "45%", "5cm" → "5cm"
   function cssWidth(w) {
     const rel = /^\s*([\d.]*)\s*\\(linewidth|textwidth|columnwidth|hsize)/.exec(w);
-    if (rel) return Math.round(parseFloat(rel[1] || '1') * 1000) / 10 + '%';
+    if (rel) return Math.floor(parseFloat(rel[1] || '1') * 1000 + 1e-6) / 10 + '%';
     const abs = /^\s*([\d.]+)\s*(cm|mm|in|pt|em|px)\s*$/.exec(w);
     return abs ? abs[1] + abs[2] : '';
   }
@@ -1938,13 +1938,18 @@
   function imageTag(path, opts) {
     const style = [];
     const width = /(?:^|,)\s*width\s*=\s*([\d.]*)\s*\\(linewidth|textwidth|columnwidth|hsize)/.exec(opts);
-    if (width) style.push(`width:${Math.round((parseFloat(width[1] || '1')) * 100)}%`);
+    if (width) style.push(`width:${Math.floor(parseFloat(width[1] || '1') * 1000 + 1e-6) / 10}%`);
     else {
       const abs = /(?:^|,)\s*width\s*=\s*([\d.]+)\s*(cm|mm|in|pt|em|px)/.exec(opts);
       if (abs) style.push(`width:${abs[1]}${abs[2]}`);
     }
     const height = /(?:^|,)\s*height\s*=\s*([\d.]+)\s*(cm|mm|in|pt|em|px)/.exec(opts);
     if (height) style.push(`height:${height[1]}${height[2]}`);
+    else {
+      // Of the page's height or width: those of letter paper.
+      const part = /(?:^|,)\s*height\s*=\s*([\d.]*)\s*\\(textheight|textwidth|linewidth|columnwidth)/.exec(opts);
+      if (part) style.push(`height:${Math.round(parseFloat(part[1] || '1') * { textheight: 9, textwidth: 6.5 }[part[2]] * 100 || parseFloat(part[1] || '1') * 330) / 100}in`);
+    }
     const scale = /(?:^|,)\s*scale\s*=\s*([\d.]+)/.exec(opts);
     if (scale && !width) style.push(`width:${Math.min(100, Math.round(parseFloat(scale[1]) * 100))}%`);
     const scaled = scale && !width ? ` data-scale="${scale[1]}"` : '';

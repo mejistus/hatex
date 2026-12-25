@@ -12,11 +12,11 @@
 \end{document}
 ```
 
-`\documentclass[twocolumn]{…}`, or `\twocolumn` anywhere in the source, sets the whole document in two columns. `\twocolumn` can't be switched off halfway: `\onecolumn` is removed and does nothing. The content of `\twocolumn[…]` is kept (ICML puts its title block there). Conference styles that are two-column by themselves are recognised too: `acl`, `aaai…`, `ijcai…`, the `IEEEtran` class and `acmart` with `sigconf`; see [Papers](papers.md#conference-templates). In a beamer document, `twocolumn` is ignored.
+`\documentclass[twocolumn]{…}`, or `\twocolumn` anywhere in the source, sets the whole document in two columns. `\twocolumn` can't be switched off halfway: `\onecolumn` is removed and does nothing. The content of `\twocolumn[…]` is kept (ICML puts its title block there). Conference styles that are two-column by themselves are recognised too: `acl`, `aaai…`, `ijcai…`, the `IEEEtran`, `ieeeconf`, `Interspeech` and `uai…` classes and `acmart` with `sigconf`. So is a class file that comes with the paper and loads its base class with `twocolumn`; see [Papers](papers.md#conference-templates). In a beamer document, `twocolumn` is ignored.
 
 ### When the columns appear
 
-The columns need room. A two-column document is laid out in two columns only while its container is at least **50rem** wide (800px at the default font size), and in one column below that, e.g. on a phone. The check is redone whenever the window is resized.
+The columns need room. A two-column document is laid out in two columns only while its container is at least **50rem** wide (800px at the default font size), and in one column below that, e.g. on a phone. The CSS variable `--hx-cols-min` changes the limit: `--hx-cols-min: 36` on the container means 36rem. A smaller font goes well with it. The check is redone whenever the window is resized.
 
 ### What spans both columns
 
@@ -49,6 +49,8 @@ The runtime measures the stretch and picks the break closest to half its height.
 - inside a paragraph, just before or just after a display equation.
 
 A column never breaks inside a line of text, and never directly after a heading. When the break falls inside a list or theorem, the element is split into two copies (the second has the class `hatex-split-after`), and a numbered list continues its numbering in the second column.
+
+In a `figure` or `table` (without the star), `\textwidth` is the width of the whole page, as in LaTeX: two pictures of `0.24\textwidth` fill the column.
 
 ## multicols
 

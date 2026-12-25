@@ -79,7 +79,8 @@
       info.twocolumn = !info.beamer && (list.includes('twocolumn') ||
         // IEEE's class is two-column unless told otherwise; ACM's in its
         // proceedings formats.
-        (name === 'IEEEtran' && !list.includes('onecolumn') && !list.includes('draftcls')) ||
+        (/^(?:IEEEtran|ieeeconf)$/.test(name) && !list.includes('onecolumn') && !list.includes('draftcls')) ||
+        /^(?:interspeech|uai\d*)$/i.test(name) ||
         (name === 'acmart' && list.some(o => /^(sigconf|sigplan)$/.test(o))));
       // Slide sizes are beamer's own (in mm, 6px per mm), so text keeps the
       // same proportion to the slide in every format; W:H (for example
@@ -99,6 +100,7 @@
     each(/\\usepackage\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g, (x) => {
       if (!info.beamer && x[1].split(',').some(p => /^(acl|aaai\d*|ijcai\d*|spconf)$/.test(p.trim()))) info.twocolumn = true;
     });
+    if (!info.beamer && options.classIsTwoColumn && !(cls && /\bonecolumn\b/.test(cls[1] || ''))) info.twocolumn = true;
     each(/\\(twocolumn|onecolumn)(?![a-zA-Z])/g, (x) => {
       if (x[1] === 'twocolumn') info.twocolumn = !info.beamer;
       // \twocolumn[…] sets its argument across both columns: keep what is in
@@ -128,6 +130,28 @@
     each(/\\columnbreak(?![a-zA-Z])/g, (x) => edit(x.index, x.index + x[0].length, mark('COLBREAK')));
     each(/\\begin\{(figure|table)\*\}/g, (x) => edit(x.index, x.index, mark('SPAN') + ' '));
     each(/\\end\{(figure|table)\*\}/g, (x) => edit(x.index + x[0].length, x.index + x[0].length, ' ' + mark('SPANEND')));
+
+    // In a float that fills one column, \textwidth is still the whole page:
+    // two pictures of 0.24\textwidth fill the column, not half of it.
+    if (info.twocolumn) {
+      const share = (w) => Math.min(1, Math.round(parseFloat(w || '1') * 2070) / 1000) + '\\linewidth';
+      each(/\\begin\{(figure|table)\}([\s\S]*?)\\end\{\1\}/g, (x) => {
+        const from = x.index + x[0].indexOf(x[2], x[1].length + 8);
+        // Inside a minipage or subfigure \textwidth is that box's own width.
+        const inner = [];
+        const boxes = /\\(begin|end)\{(?:minipage|subfigure|subtable)\}(?:\s*\[[^\]]*\])*(?:\s*\{[^{}]*\})?/g;
+        for (let b, depth = 0, at = 0; (b = boxes.exec(x[2]));) {
+          if (b[1] === 'begin') { if (!depth++) at = b.index + b[0].length; }
+          else if (depth && !--depth) inner.push([at, b.index]);
+        }
+        const widths = /(\bwidth\s*=\s*|\\begin\{(?:minipage|subfigure|subtable)\}(?:\s*\[[^\]]*\])*\s*\{\s*)([\d.]*)\s*\\textwidth/g;
+        for (let w; (w = widths.exec(x[2]));) {
+          if (inner.some(([a, b]) => w.index >= a && w.index < b)) continue;
+          const start = from + w.index + w[1].length;
+          edit(start, from + w.index + w[0].length, share(w[2]));
+        }
+      });
+    }
 
     // ── Blocks and columns (beamer's, usable anywhere) ──
     each(/\\begin\{(block|alertblock|exampleblock)\}/g, (x) => {
