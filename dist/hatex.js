@@ -3357,7 +3357,7 @@ const hx = {};
       let spec = specM[1].replace(/[@!><]\s*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g, '').replace(/([pmbXSwW])\s*(?:\{(?:[^{}]|\{[^{}]*\})*\})+/g, '$1').replace(/\|/g, '');
       spec = spec.replace(/\*\{(\d+)\}\{([^{}]*)\}/g, (x, n, sub) => sub.repeat(+n));
       const cols = (spec.match(/[lcrpmbXSJ]/g) || []).length;
-      if (!cols) continue;
+      if (!cols || /[a-zA-Z]/.test(spec.replace(/[lcrpmbXSJwW]/g, ''))) continue; // \newcolumntype: unknown here
       const rows = body.slice(specM[0].length).split(/\\\\/);
       let offset = m.index + m[0].length + specM[0].length;
       rows.forEach((row, i) => {
