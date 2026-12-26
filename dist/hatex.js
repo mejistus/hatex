@@ -1,4 +1,4 @@
-/*! hatex v3.2.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.2.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -1588,7 +1588,20 @@ const hx = {};
     if (name) at.name = name;
     if (sep) at.sep = { period: '.', colon: ':', endash: ' –', none: '', space: '', quad: '', newline: '' }[sep];
     if (fmt) at.bare = fmt === 'empty';
+    const just = optionOf(opts, 'justification'), single = optionOf(opts, 'singlelinecheck') || optionOf(opts, 'slc');
+    if (just) at.just = /^cent(?:ering|erfirst)$/i.test(just) ? 'center' : /^raggedright$/i.test(just) ? 'left' : /^raggedleft$/i.test(just) ? 'right' : '';
+    if (single) at.flush = /^(?:false|off|no|0)$/i.test(single);
   }
+
+  // How a caption is set. As in LaTeX one that fits on a line is centred and a
+  // longer one is a justified block (hatex.css); these are the exceptions.
+  function capClasses(ctx, kind, tex) {
+    const own = { ...ctx.captions[''], ...ctx.captions[kind] };
+    const said = /^\s*(?:\u0005\d+\u0005\s*)?\{?\s*\\(centering|raggedright)(?![a-zA-Z])/.exec(tex);
+    const just = said ? (said[1] === 'centering' ? 'center' : 'left') : own.just;
+    return (just ? ` latex-cap-${just}` : '') + (own.flush ? ' latex-cap-flush' : '');
+  }
+  const capAttr = (ctx, kind, tex) => { const c = capClasses(ctx, kind, tex).trim(); return c ? ` class="${c}"` : ''; };
 
   // \resizebox{w}{h}{X}, \scalebox{s}{X}, \adjustbox{opts}{X}, \rotatebox{a}{X} → X
   function unwrapBoxes(s) {
@@ -2593,7 +2606,7 @@ const hx = {};
   const SUBFLOAT_ENVS = ['subfigure', 'subtable', 'minipage'];
 
   // \caption{...} → a block slot rendered in place (above or below the content).
-  function replaceCaptions(ctx, body, label) {
+  function replaceCaptions(ctx, body, label, kind) {
     const bare = []; // \caption*{…} has no number
     let seen = 0, done = 0;
     body = body.replace(/\\caption(of\*?\s*\{[^}]*\}|\*)?\s*(?:\[(?:[^\[\]]|\[[^\]]*\])*\])?\s*(?=\{)/g, (m, x) => { if (x && x.includes('*')) bare.push(seen); seen++; return '\\caption'; });
@@ -2607,7 +2620,7 @@ const hx = {};
       if (t) out = out.slice(0, t.index);
       const words = renderInline(ctx, g.content);
       if (ctx.currentRef) ctx.currentRef.title = words;
-      const cap = `<figcaption${t ? ` data-line="${t[1]}"` : ''}>${label && !bare.includes(done++) ? `<span class="latex-cap-label">${label}</span> ` : ''}` +
+      const cap = `<figcaption${capAttr(ctx, kind, g.content)}${t ? ` data-line="${t[1]}"` : ''}>${label && !bare.includes(done++) ? `<span class="latex-cap-label">${label}</span> ` : ''}` +
         words + '</figcaption>';
       out += '\n\n' + slot(ctx, cap, true) + '\n\n';
       i = g.end;
@@ -2690,7 +2703,7 @@ const hx = {};
       return slot(ctx, renderSubfloat(ctx, e === 'subtable' ? 'table' : kind, n || upcoming(), b), true);
     });
 
-    const lab = takeLabels(ctx, n || /\\caption(?:of)?\*/.test(top) ? replaceCaptions(ctx, top, n ? capLabel(ctx, kind, n) : '') : top, n, kind);
+    const lab = takeLabels(ctx, n || /\\caption(?:of)?\*/.test(top) ? replaceCaptions(ctx, top, n ? capLabel(ctx, kind, n) : '', kind) : top, n, kind);
     const html = kind === 'algorithm' && ALG2E.test(lab.body) && !/\\begin\{algorithmic/.test(lab.body)
       ? renderAlgorithm2e(ctx, lab.body) : renderBlocks(ctx, lab.body);
     ctx.currentRef = prev;
@@ -2718,7 +2731,7 @@ const hx = {};
     const letter = own !== undefined ? plainText(ctx, withNumbers(ctx, own).replace(/\$/g, '')).replace(/^\((.*)\)$/, '$1') : String.fromCharCode(97 + ((n - 1) % 26));
     const prev = ctx.currentRef;
     ctx.currentRef = { num: parentNum + letter, type: kind, sub: `(${letter})` };
-    body = replaceCaptions(ctx, body, `(${letter})`);
+    body = replaceCaptions(ctx, body, `(${letter})`, 'sub' + kind);
     const lab = takeLabels(ctx, body, parentNum + letter, kind);
     const html = renderBlocks(ctx, lab.body);
     ctx.currentRef = prev;
@@ -3096,7 +3109,7 @@ const hx = {};
       const before = ctx.currentRef;
       if (!capAt[1]) { step(ctx, 'table'); ctx.currentRef = { num: theOf(ctx, 'table'), type: 'table' }; }
       const label = capAt[1] ? '' : capLabel(ctx, 'table', ctx.currentRef.num);
-      captionHtml = `<figcaption>${label ? `<span class="latex-cap-label">${label}</span> ` : ''}${renderInline(ctx, cap)}`;
+      captionHtml = `<figcaption${capAttr(ctx, 'table', cap)}>${label ? `<span class="latex-cap-label">${label}</span> ` : ''}${renderInline(ctx, cap)}`;
       const lab = takeLabels(ctx, body.slice(0, capAt.index) + body.slice(capText.end).replace(/^\s*((?:\\label\{[^}]*\})?)\s*\\\\/, '$1'), capAt[1] ? null : ctx.currentRef.num, 'table');
       body = lab.body;
       captionHtml = [captionHtml + '</figcaption>', lab.id];
@@ -3597,7 +3610,7 @@ const hx = {};
         step(ctx, kind);
         const n = theOf(ctx, kind);
         ctx.currentRef = { num: n, type: kind };
-        return { html: `<span class="latex-caption"><span class="latex-cap-label">${capLabel(ctx, kind, n)}</span> ${renderInline(ctx, c.content)}</span>`, end: c.end };
+        return { html: `<span class="latex-caption${capClasses(ctx, kind, c.content)}"><span class="latex-cap-label">${capLabel(ctx, kind, n)}</span> ${renderInline(ctx, c.content)}</span>`, end: c.end };
       }
       case 'colorbox': {
         const o = readOptional(s, end), col = readGroup(s, o ? o.end : end); const txt = col && readArg(s, col.end);
@@ -7309,7 +7322,7 @@ ${body}
   }
 
   const HaTeX = {
-    version: '3.2.0',
+    version: '3.2.1',
     Error: hx.Error,
     toHTML, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,

@@ -52,8 +52,9 @@ You write an ordinary `\includegraphics`; `HaTeX.render` and `HaTeX.enhance` rea
 - **It is numbered only if it has a `\caption`.** Figures, tables and algorithms each have their own counter ("Figure 1", "Table 1", "Algorithm 1").
 - The caption appears where you wrote it, above or below the content.
 - `\caption[short]{…}` shows the long caption. `\caption*{…}` has no number, and `\captionof{figure}{…}` gives a caption outside a float.
-- `\captionsetup{…}` sets `labelsep`, `labelformat=empty`, `name`, `font` and `justification`, and `\renewcommand{\figurename}{Fig.}` changes the word.
+- `\captionsetup{…}` sets `labelsep`, `labelformat=empty`, `name`, `justification` and `singlelinecheck`, and `\renewcommand{\figurename}{Fig.}` changes the word.
 - `\ContinuedFloat` keeps the number of the float before, and `\DeclareNewFloatType` or `\newfloat` makes a new kind of float with its own counter.
+- As in LaTeX, a caption that fits on one line is centred, and a longer one fills the width and is justified. `\captionsetup{justification=centering}`, or `\centering` at the start of the caption, centres all of its lines.
 - `\label` inside the float, before or after the caption, makes the float the target of `\ref`.
 - The placement (`[htbp]`, `[H]`) is dropped. Floats stay exactly where they are in the source: a web page has no pages to float them to.
 - `wrapfigure` and `wraptable` stand at the side they ask for (`{r}{0.4\textwidth}`), and the text flows around them. On a narrow screen, in columns and in slides they are ordinary figures.

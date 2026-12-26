@@ -392,4 +392,6 @@ x=1
   ['ref', r`\begin{thebibliography}{1}\bibitem{a} A. \newblock {\em T}. \newblock \doi{10.1/x}.\end{thebibliography}`, /A\.\s*T\.\s*10\.1\/x/],
   ['float', r`\DeclareNewFloatType{prog}{name=Program}\begin{prog}x\caption{c}\end{prog}`, /^x\s*Program 1: c$/],
   ['math', r`$X\begin{cases*}a&if $x$\end{cases*}+1$ and $y$`, /and/, /aria-label="X\\begin\{cases\}[\s\S]*\+1"[\s\S]*aria-label="y"/],
+  ['float', r`\captionsetup{justification=centering}\begin{figure}x\caption{c}\end{figure}\begin{figure}\captionsetup{justification=justified,singlelinecheck=false}x\caption{d}\end{figure}`, /c[\s\S]*d/, /<figcaption class="latex-cap-center">[\s\S]*<figcaption class="latex-cap-flush">/],
+  ['float', r`\begin{figure}x\caption{\centering c}\end{figure}\begin{figure}x\caption{d}\end{figure}`, /c[\s\S]*d/, /<figcaption class="latex-cap-center">[\s\S]*<figcaption>/],
 ];

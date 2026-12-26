@@ -1,4 +1,4 @@
-/*! hatex v3.2.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.2.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -432,15 +432,19 @@
   margin: 2rem 0;
   text-align: center;
 }
+/* As in LaTeX: a caption of one line is centred (the box is as wide as the
+   line), a longer one fills the width and is justified. */
 .hatex .latex-float figcaption {
   margin: 0.7rem auto;
-  max-width: 42rem;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  text-align: justify;
   font-size: 0.85rem;
   line-height: 1.6;
   color: var(--hx-text);
 }
 .hatex .latex-float-algorithm figcaption {
-  margin: 0 auto 0.4rem;
+  margin: 0 0 0.4rem;
   text-align: left;
 }
 .hatex .latex-cap-label {
@@ -996,14 +1000,19 @@
 .hatex .latex-box-body > :last-child { margin-bottom: 0; }
 .hatex .latex-caption {
   display: block;
-  max-width: 42rem;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   margin: 0.6rem auto 0;
   font-size: 0.85rem;
   line-height: 1.6;
-  text-align: center;
+  text-align: justify;
   color: var(--hx-text);
 }
-.hatex .hatex-span > .latex-center > p > .latex-caption { max-width: none; }
+/* \captionsetup{justification=…, singlelinecheck=false} */
+.hatex :is(figcaption, .latex-caption).latex-cap-flush { inline-size: auto; }
+.hatex :is(figcaption, .latex-caption).latex-cap-center { text-align: center; }
+.hatex :is(figcaption, .latex-caption).latex-cap-left { text-align: left; }
+.hatex :is(figcaption, .latex-caption).latex-cap-right { text-align: right; }
 
 /* A figure whose file is missing */
 .hatex .latex-missing {
