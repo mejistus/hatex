@@ -55,3 +55,32 @@ test('pageSetup: the page of the class, and what the document changes', () => {
   assert.equal(at('\\documentclass[conference]{IEEEtran}').name, 'ieee');
   assert.equal(at('').columns, 1);
 });
+
+test('pageSetup: fonts, floats, line breaking and the running heads', () => {
+  const at = (s, o) => HaTeX.pageSetup(s, o);
+  const iclr = at('\\documentclass{article}\\usepackage{iclr2026_conference,times}\\iclrfinalcopy\\begin{document}\\end{document}');
+  assert.equal(iclr.name, 'iclr');
+  assert.match(iclr.running.first.head.join(''), /Published as a conference paper at ICLR 2026/);
+  assert.match(iclr.running.first.foot.join(''), /data-page/);
+  assert.ok(iclr.running.rule);
+  const own = at('\\documentclass{article}\\usepackage{fancyhdr}\\pagestyle{fancy}\\fancyhead[L]{Left \\textbf{head}}\\begin{document}\\end{document}');
+  assert.match(own.running.odd.head[0], /Left .*head/);
+  const none = at('\\documentclass{article}\\pagestyle{empty}\\begin{document}\\end{document}');
+  assert.equal([...none.running.odd.head, ...none.running.odd.foot].join(''), '');
+  const floats = at('\\documentclass{article}\\renewcommand{\\topfraction}{0.9}\\setcounter{topnumber}{5}\\begin{document}\\end{document}');
+  assert.equal(floats.floats[0], 0.9);
+  assert.equal(floats.floats[5], 5);
+  assert.equal(at('\\documentclass{article}\\widowpenalty=10000').tex.widow, 10000);
+  assert.ok(iclr.fonts.length && iclr.tex.lineHeight > 0);
+});
+
+test('page numbers, listings and quotes as LaTeX has them', () => {
+  assert.match(toHTML('a\n\n\\pagenumbering{roman}\n\nb'), /data-break="number"/);
+  const listing = (o) => toHTML(`\\begin{lstlisting}[${o}]\nx\n\\end{lstlisting}`);
+  assert.doesNotMatch(listing('caption={One}'), /data-place/);
+  assert.match(listing('caption={One}'), /Listing 1:/);
+  assert.match(listing('float=tp, caption={One}'), /data-place="tp"/);
+  assert.match(listing('float, caption={One}'), /data-place="tbp"/);
+  assert.doesNotMatch(listing('floatplacement=t, caption={One}'), /data-place/);
+  assert.match(textOf(toHTML('\\documentclass{article}\\begin{document}a "b" c\\end{document}')), /a ”b” c/);
+});

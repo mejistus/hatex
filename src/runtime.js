@@ -136,6 +136,9 @@
   function layout(root) {
     if (!root || !hasDOM) return;
     requestAnimationFrame(() => {
+      // An app that has dealt the text out over pages of its own marks the
+      // element: nothing on them is moved or fitted again.
+      if (root.hasAttribute('data-hatex-pages')) { root.querySelectorAll('.hatex-deck').forEach(fitDeck); return; }
       unpaginate(root);
       layoutNotes(root);
       paginate(root);

@@ -197,7 +197,7 @@
     delete img.dataset.src;
     img.removeAttribute('loading');
     // scale=0.3 of a page 468 points wide, as in most papers.
-    if (img.dataset.scale && naturalWidth.has(uri)) img.style.width = `${Math.min(100, Math.round(naturalWidth.get(uri) * img.dataset.scale / 4.68))}%`;
+    if (img.dataset.scale && !img.hasAttribute('width') && naturalWidth.has(uri)) img.style.width = `${Math.min(100, Math.round(naturalWidth.get(uri) * img.dataset.scale / 4.68))}%`;
     img.src = uri;
   }
 
@@ -259,6 +259,96 @@
     return html.replace(IMG, (m, before, src, after) =>
       uris.get(src) ? before + uris.get(src) + after.replace(' loading="lazy"', '')
         : !src || isData(src) || URL_LIKE.test(unesc(src)) ? m : placeholder(unesc(src), (/style="([^"]*)"/.exec(after) || [])[1]));
+  }
+
+  // ── How large a picture is before it is drawn ──
+  // In CSS pixels, as pdfLaTeX counts: a PDF by its CropBox, a bitmap by the
+  // resolution it names, or 72 dots per inch. null when the file doesn't say.
+  async function imageSize(bytes) {
+    const at = (i) => (bytes[i] << 8) | bytes[i + 1], long = (i) => at(i) * 65536 + at(i + 2);
+    const latin = (b) => { let t = ''; for (let i = 0; i < b.length; i += 0x8000) t += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return t; };
+    const sized = (w, h, x, y) => (w > 0 && h > 0 ? { w: w * 96 / (x || 72), h: h * 96 / (y || x || 72) } : null);
+    if (bytes[0] === 0x89 && bytes[1] === 0x50) {
+      let x = 0, y = 0;
+      for (let i = 8; i + 12 < bytes.length;) {
+        const type = latin(bytes.subarray(i + 4, i + 8));
+        if (type === 'pHYs' && bytes[i + 16] === 1) { x = Math.round(long(i + 8) * 0.0254); y = Math.round(long(i + 12) * 0.0254); }
+        if (type === 'IDAT') break;
+        i += 12 + long(i);
+      }
+      return sized(long(16), long(20), x, y);
+    }
+    if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+      let x = 0, y = 0;
+      for (let i = 2; i + 9 < bytes.length;) {
+        if (bytes[i] !== 0xff) { i++; continue; }
+        const m = bytes[i + 1];
+        if (m === 0xff || (m >= 0xd0 && m <= 0xd9)) { i += m === 0xff ? 1 : 2; continue; }
+        if (m === 0xe0 && latin(bytes.subarray(i + 4, i + 8)) === 'JFIF') { const k = { 1: 1, 2: 2.54 }[bytes[i + 11]]; if (k) { x = at(i + 12) * k; y = at(i + 14) * k; } }
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return sized(at(i + 7), at(i + 5), x, y);
+        i += 2 + at(i + 2);
+      }
+      return null;
+    }
+    if (bytes[0] === 0x47 && bytes[1] === 0x49) return sized(bytes[6] | (bytes[7] << 8), bytes[8] | (bytes[9] << 8));
+    if (bytes[0] === 0x25 && bytes[1] === 0x50) {
+      const text = latin(bytes);
+      const box = (t) => {
+        const num = '\\s*(-?[\\d.]+)', find = (name) => new RegExp(`/${name}\\s*\\[${num}${num}${num}${num}`).exec(t), m = find('CropBox') || find('MediaBox');
+        if (!m) return null;
+        const w = Math.abs(m[3] - m[1]), h = Math.abs(m[4] - m[2]);
+        return /\/Rotate\s+-?(?:90|270)\b/.test(t) ? sized(h, w) : sized(w, h);
+      };
+      const got = box(text);
+      if (got) return got;
+      // The page is in a compressed part of the file.
+      for (const m of text.matchAll(/\/Type\s*\/ObjStm\b[^]{0,400}?stream\r?\n/g)) {
+        const from = m.index + m[0].length, to = text.indexOf('endstream', from);
+        if (to < 0) break;
+        const inner = new DecompressionStream('deflate'), out = new Response(inner.readable).arrayBuffer().catch(() => null), pen = inner.writable.getWriter();
+        pen.write(bytes.slice(from, to)).catch(() => {});
+        pen.close().catch(() => {});
+        // Bytes after the end of the data are an error to some browsers.
+        const plain = await out, size = plain && box(latin(new Uint8Array(plain)));
+        if (size) return size;
+      }
+      return null;
+    }
+    const svg = /<svg\b[^>]*>/.exec(latin(bytes.subarray(0, 6000)));
+    if (svg) {
+      const view = /viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(svg[0]);
+      const side = (k) => { const m = new RegExp(`\\s${k}\\s*=\\s*["']([\\d.]+)(px|pt|in|cm|mm)?["']`).exec(svg[0]); return m ? m[1] * { px: 1, pt: 4 / 3, in: 96, cm: 37.795, mm: 3.7795 }[m[2] || 'px'] : 0; };
+      const w = side('width'), h = side('height');
+      if (w && h) return { w, h };
+      if (view) return { w: +view[1], h: +view[2] };
+    }
+    return null;
+  }
+  // Writes the size of each picture into its tag, so that a page can be laid
+  // out before the pictures are drawn. `wait`: at most so many milliseconds;
+  // the promise is fulfilled with { html, rest }, rest being a promise of the
+  // same with those that took longer, or null.
+  async function sizeInHtml(html, options, wait) {
+    const sizes = new Map();
+    for (const m of html.matchAll(IMG)) if (m[2] && !isData(m[2])) sizes.set(m[2], undefined);
+    if (!sizes.size) return { html, rest: null };
+    const all = Promise.all([...sizes.keys()].map(async (src) => {
+      let size = null;
+      try { size = await imageSize((await readFile(unesc(src), options)).bytes); } catch (_) { /* shown as missing later */ }
+      sizes.set(src, size);
+    }));
+    const write = () => html.replace(IMG, (m, before, src, after) => {
+      const size = sizes.get(src);
+      if (!size) return m;
+      const scale = /data-scale="([\d.]+)"/.exec(after);
+      let tail = after.replace(/>$/, ` width="${+size.w.toFixed(1)}" height="${+size.h.toFixed(1)}">`);
+      if (scale) tail = tail.replace(/width:[\d.]+%/, `width:${+(size.w * scale[1]).toFixed(1)}px`);
+      else tail = tail.replace(/style="(height:[^";]+)"/, 'style="$1;width:auto"');
+      return before + src + tail;
+    });
+    if (wait) await Promise.race([all, new Promise(done => setTimeout(done, wait))]); else await all;
+    const open = [...sizes.values()].includes(undefined);
+    return { html: write(), rest: open ? all.then(() => ({ html: write(), rest: null })) : null };
   }
 
   // ── One file ──
@@ -351,7 +441,7 @@
 <meta name="generator" content="HaTeX ${tools.version}">
 <title>${esc(o.title || titleOf(source) || 'Document')}</title>
 <style>${maths}</style>
-${tikzFonts ? `<style data-hatex-tikz-fonts>${tikzFonts}</style>\n` : ''}<style>${css}</style>
+${tikzFonts ? `<style data-hatex-tikz-fonts>${tikzFonts}</style>\n` : ''}<style>${css.replace(/@font-face\s*\{[^}]*url\("fonts\/[^}]*\}\n?/g, '')}</style>
 <style>
 body { max-width: ${wide}; margin: 3rem auto; padding: 0 1.25rem; }
 ${o.css || ''}
@@ -371,5 +461,5 @@ ${body}
   // Every image path in an HTML string through `fn`.
   const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
 
-  hx.embed = { forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
+  hx.embed = { imageSize, sizeInHtml, forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
 })();

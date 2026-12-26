@@ -559,13 +559,13 @@
 .hatex .latex-table .a-right { text-align: right !important; }
 .hatex .latex-table .vl { border-left: 1px solid var(--hx-ink) !important; }
 .hatex .latex-table .vr { border-right: 1px solid var(--hx-ink) !important; }
-.hatex .latex-table tr.rule-top > * { border-top: 1px solid var(--hx-ink) !important; }
+.hatex .latex-table tr.rule-top > * { border-top: 1px solid var(--hx-rule, var(--hx-ink)) !important; }
 .hatex .latex-table tr.rule-top.rule-heavy > * { border-top-width: 1.5px !important; }
-.hatex .latex-table tr.rule-top.rule-double > * { border-top: 3px double var(--hx-ink) !important; }
+.hatex .latex-table tr.rule-top.rule-double > * { border-top: 3px double var(--hx-rule, var(--hx-ink)) !important; }
 /* A \multirow cell that reaches the last row carries the rule itself. */
-.hatex .latex-table :is(tr.rule-bottom > *, .rule-bottom:not(tr)) { border-bottom: 1px solid var(--hx-ink) !important; }
+.hatex .latex-table :is(tr.rule-bottom > *, .rule-bottom:not(tr)) { border-bottom: 1px solid var(--hx-rule-low, var(--hx-ink)) !important; }
 .hatex .latex-table :is(tr.rule-bottom.rule-heavy > *, .rule-bottom.rule-heavy:not(tr)) { border-bottom-width: 1.5px !important; }
-.hatex .latex-table :is(tr.rule-bottom.rule-double > *, .rule-bottom.rule-double:not(tr)) { border-bottom: 3px double var(--hx-ink) !important; }
+.hatex .latex-table :is(tr.rule-bottom.rule-double > *, .rule-bottom.rule-double:not(tr)) { border-bottom: 3px double var(--hx-rule-low, var(--hx-ink)) !important; }
 /* @{} takes the space between two columns away. */
 .hatex .latex-table .np-l { padding-left: 0; }
 .hatex .latex-table .np-r { padding-right: 0; }
@@ -1040,6 +1040,86 @@
 }
 .hatex .latex-subfloat .latex-missing { width: 100% !important; }
 
+/* The fonts pdfLaTeX embeds (scripts/fonts.py). A browser loads only those a
+   page uses. */
+@font-face { font-family: "HaTeX Roman 5"; src: url("fonts/roman5.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 5"; src: url("fonts/roman7-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 5"; src: url("fonts/roman8-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 5"; src: url("fonts/roman10-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 6"; src: url("fonts/roman6.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 6"; src: url("fonts/roman7-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 6"; src: url("fonts/roman8-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 6"; src: url("fonts/roman10-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 7"; src: url("fonts/roman7.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 7"; src: url("fonts/roman7-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 7"; src: url("fonts/roman8-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 7"; src: url("fonts/roman10-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 8"; src: url("fonts/roman8.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 8"; src: url("fonts/roman8-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 8"; src: url("fonts/roman8-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 8"; src: url("fonts/roman10-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 9"; src: url("fonts/roman9.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 9"; src: url("fonts/roman9-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 9"; src: url("fonts/roman9-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 9"; src: url("fonts/roman10-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 10"; src: url("fonts/roman10.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 10"; src: url("fonts/roman10-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 10"; src: url("fonts/roman10-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 10"; src: url("fonts/roman10-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 12"; src: url("fonts/roman12.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 12"; src: url("fonts/roman12-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 12"; src: url("fonts/roman12-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 12"; src: url("fonts/roman10-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 17"; src: url("fonts/roman17.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 17"; src: url("fonts/roman12-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 17"; src: url("fonts/roman12-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Roman 17"; src: url("fonts/roman10-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 8"; src: url("fonts/sans8.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 8"; src: url("fonts/sans10-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 8"; src: url("fonts/sans10-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 9"; src: url("fonts/sans9.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 9"; src: url("fonts/sans10-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 9"; src: url("fonts/sans10-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 10"; src: url("fonts/sans10.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 10"; src: url("fonts/sans10-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 10"; src: url("fonts/sans10-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 12"; src: url("fonts/sans12.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 12"; src: url("fonts/sans10-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 12"; src: url("fonts/sans10-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 17"; src: url("fonts/sans17.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 17"; src: url("fonts/sans10-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Sans 17"; src: url("fonts/sans10-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Mono 8"; src: url("fonts/mono8.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Mono 8"; src: url("fonts/mono10-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Mono 8"; src: url("fonts/mono10-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Mono 9"; src: url("fonts/mono9.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Mono 9"; src: url("fonts/mono10-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Mono 9"; src: url("fonts/mono10-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Mono 10"; src: url("fonts/mono10.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Mono 10"; src: url("fonts/mono10-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Mono 10"; src: url("fonts/mono10-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Times"; src: url("fonts/times.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Times"; src: url("fonts/times-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Times"; src: url("fonts/times-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Times"; src: url("fonts/times-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Palatino"; src: url("fonts/palatino.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Palatino"; src: url("fonts/palatino-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Palatino"; src: url("fonts/palatino-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Palatino"; src: url("fonts/palatino-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Helvetica"; src: url("fonts/helvetica.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Helvetica"; src: url("fonts/helvetica-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Helvetica"; src: url("fonts/helvetica-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Helvetica"; src: url("fonts/helvetica-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Libertine"; src: url("fonts/libertine.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Libertine"; src: url("fonts/libertine-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Libertine"; src: url("fonts/libertine-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Libertine"; src: url("fonts/libertine-bolditalic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Biolinum"; src: url("fonts/biolinum.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Biolinum"; src: url("fonts/biolinum-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Biolinum"; src: url("fonts/biolinum-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "HaTeX Courier"; src: url("fonts/courier.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Courier"; src: url("fonts/courier-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
 /* ── Pages, as pdfLaTeX sets them ──
    For text dealt out over sheets inside .latex-page, whose --pg-* variables
    come from HaTeX.pageSetup(source).vars (src/layout.js): the class's fonts,
@@ -1056,7 +1136,22 @@
   overflow-wrap: break-word;
   text-wrap: wrap;
   font-kerning: normal;
+  text-rendering: geometricPrecision;
+  --hx-font-mono: var(--pg-mono);
 }
+/* Text broken into lines by TeX's rules (the app puts in the <br>s): each line
+   is filled up to the margin, the last one by a filler. */
+.hatex .latex-page .pg-tex { white-space: nowrap; hyphens: manual; }
+.hatex .latex-page .pg-tex :not(.katex-display, .katex-display *) { white-space: inherit; }
+.hatex .latex-page .pg-tex:not(.pg-ragged) { text-align: justify; text-align-last: justify; }
+.hatex .latex-page .pg-tex .katex .base { margin-block: -9em; }
+.hatex .latex-page .pg-tex .katex { text-align-last: auto; word-spacing: 0; letter-spacing: 0; }
+.hatex .latex-page .pg-x { font-feature-settings: "liga" 1; }
+.hatex .latex-page .pg-tex .katex-display { white-space: normal; text-align-last: auto; word-spacing: 0; }
+.hatex .latex-page .pg-tex .katex-display .base { margin-block: 0; }
+.hatex .latex-page .pg-hy::after { content: "-"; }
+.hatex .latex-page :is(.pg-fill, .pg-up) { display: inline-block; height: 0; }
+.hatex .latex-page .pg-up { width: 0; }
 .hatex .latex-page p { margin: 0 0 var(--pg-skip); color: inherit; text-align: inherit; text-indent: var(--pg-indent); hyphens: inherit; }
 .hatex .latex-page p.latex-first { text-indent: var(--pg-first); }
 .hatex .latex-page :is(p.latex-noindent, .hatex-split-after, .hatex-split-after p:first-child) { text-indent: 0; }
@@ -1069,8 +1164,9 @@
 .hatex .latex-page :is(.latex-cite-link, .latex-url) { display: inline; line-height: inherit; text-indent: 0; }
 .hatex .latex-page :is(sup, sub) { line-height: 0; }
 .hatex .latex-page .latex-cite { white-space: normal; }
+.hatex .latex-page .latex-table :not(.wraps) > .latex-cite { white-space: nowrap; }
 .hatex .latex-page .katex { font-size: 1em; }
-.hatex .latex-page .katex-display { margin: var(--pg-eq-gap) 0; padding: 0; text-indent: 0; }
+.hatex .latex-page .katex-display { margin: var(--pg-eq-gap) 0 var(--pg-eq-below); padding: 0; text-indent: 0; }
 
 /* Headings */
 .hatex .latex-page :is(h2, h3, h4) { color: var(--hx-ink); hyphens: none; padding: 0; border: 0; letter-spacing: normal; text-wrap: wrap; }
@@ -1079,6 +1175,8 @@
 .hatex .latex-page h4 { font: var(--pg-h3-font); text-align: var(--pg-h3-align); text-transform: var(--pg-h3-case); margin: var(--pg-h3-above) 0 var(--pg-h3-below) var(--pg-h3-indent); }
 .hatex .latex-page.h3-run h4 { float: left; margin-right: 0.6em; }
 .hatex .latex-page.h3-run h4 + p { clear: none; margin-top: var(--pg-h3-above); text-indent: 0; }
+.hatex .latex-page :is(h1, h2, h3, h4) + :is(h2, h3, h4, h5, p.latex-runin) { margin-top: 0; }
+.hatex .latex-page.h3-run :is(h1, h2, h3) + h4 + p { margin-top: 0; }
 .hatex .latex-page .latex-secnum { color: inherit; margin-right: 1em; font-variant-numeric: normal; }
 .hatex .latex-page:is(.latex-look-cvpr, .latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf, .latex-look-icml, .latex-look-interspeech) .latex-secnum { margin-right: 0.35em; }
 .hatex .latex-page:is(.latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf) h4::after { content: ":"; }
@@ -1108,28 +1206,39 @@
 .hatex .latex-page:is(.latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf, .latex-look-ieeecs) .latex-abstract-title::after { content: "—"; }
 
 /* Lists, quotations, theorems, code */
-@counter-style latex-alph { system: extends lower-alpha; prefix: "("; suffix: ") "; }
-.hatex .latex-page :is(ul, ol) { margin: var(--pg-list-gap) 0; padding: 0 0 0 var(--pg-list-inset); color: inherit; }
+@counter-style latex-num { system: extends decimal; suffix: ".\2002"; }
+@counter-style latex-alph { system: extends lower-alpha; prefix: "("; suffix: ")\2002"; }
+@counter-style latex-roman { system: extends lower-roman; suffix: ".\2002"; }
+@counter-style latex-upper { system: extends upper-alpha; suffix: ".\2002"; }
+.hatex .latex-page :is(ul, ol, dl) { --li-top: var(--pg-list-gap); --li-gap: var(--pg-item-gap); --li-in: var(--pg-list-inset); }
+.hatex .latex-page :is(ul, ol) { margin: var(--li-top) 0; padding: 0 0 0 var(--li-in); color: inherit; }
 .hatex .latex-page :is(p, li) + :is(ul, ol), .hatex .latex-page :is(ul, ol) + p { margin-top: 0; }
-.hatex .latex-page :is(ul, ol):not(:first-child) { margin-top: var(--pg-list-gap); }
-.hatex .latex-page li { margin: 0 0 var(--pg-item-gap); }
+.hatex .latex-page :is(ul, ol):not(:first-child) { margin-top: var(--li-top); }
+.hatex .latex-page li { margin: 0 0 var(--li-gap); }
 .hatex .latex-page li:last-child { margin-bottom: 0; }
 .hatex .latex-page li > p { text-indent: 0; }
 .hatex .latex-page li > p + p { text-indent: var(--pg-first); }
 .hatex .latex-page li > :last-child { margin-bottom: 0; }
-.hatex .latex-page li > :is(ul, ol) { margin-block: calc(var(--pg-list-gap) / 2); }
+.hatex .latex-page li :is(ul, ol) { --li-top: calc(var(--pg-list-gap) / 2); }
+.hatex .latex-page li > :is(ul, ol) { margin-block: var(--li-top); }
 .hatex .latex-page ul > li { list-style-type: var(--pg-bullet); }
 .hatex .latex-page ul > li::marker { content: var(--pg-bullet) "\2002"; font-family: var(--pg-bullet-font); }
 .hatex .latex-page ul ul > li::marker { content: "–\2002"; font-weight: 700; }
-.hatex .latex-page ol ol { list-style-type: latex-alph; }
+.hatex .latex-page ol { list-style-type: latex-num; }
+.hatex .latex-page ol[type="a" s] { list-style-type: latex-alph; }
+.hatex .latex-page ol[type="i" s] { list-style-type: latex-roman; }
+.hatex .latex-page ol[type="A" s] { list-style-type: latex-upper; }
+.hatex .latex-page .latex-list[data-wide] { list-style-position: inside; }
+.hatex .latex-page .latex-list[data-wide] > li { text-indent: var(--pg-indent); }
 .hatex .latex-page li.latex-custom-label::marker { content: none; }
-.hatex .latex-page .latex-item-label { margin-left: calc(-1 * var(--pg-list-inset)); min-width: calc(var(--pg-list-inset) - 0.5em); display: inline-block; text-align: right; margin-right: 0.5em; text-indent: 0; }
-.hatex .latex-page.lists-flush ul { padding-left: 0.85em; }
-.hatex .latex-page.lists-flush ol { padding-left: 1.25em; }
+.hatex .latex-page [data-wide] > li > .latex-item-label { margin-left: 0; min-width: 0; }
+.hatex .latex-page .latex-item-label { margin-left: calc(-1 * var(--li-in)); min-width: calc(var(--li-in) - 0.5em); display: inline-block; text-align: right; margin-right: 0.5em; text-indent: 0; }
+.hatex .latex-page.lists-flush ul { --li-in: 0.85em; }
+.hatex .latex-page.lists-flush ol { --li-in: 1.25em; }
 .hatex .latex-page dt { font-weight: 700; float: left; margin-right: 0.5em; }
-.hatex .latex-page dd { margin: 0 0 var(--pg-item-gap) var(--pg-list-inset); }
-.hatex .latex-page dl.latex-list { margin: var(--pg-list-gap) 0; }
-.hatex .latex-page dd > p { text-indent: calc(-1 * var(--pg-list-inset)); }
+.hatex .latex-page dd { margin: 0 0 var(--li-gap) var(--li-in); }
+.hatex .latex-page dl.latex-list { margin: var(--li-top) 0; }
+.hatex .latex-page dd > p { text-indent: calc(-1 * var(--li-in)); }
 .hatex .latex-page blockquote { margin: var(--pg-list-gap) var(--pg-list-inset); padding: 0; border: 0; background: none; font-style: inherit; color: inherit; }
 .hatex .latex-page blockquote > p:first-child { text-indent: 0; }
 .hatex .latex-page .latex-theorem { margin: 0.8em 0; padding: 0; border: 0; background: none; }
@@ -1189,10 +1298,14 @@
 .hatex .latex-page .latex-fn-back { display: none; }
 .hatex .latex-page .latex-footnotes { margin: 0; padding: 0; border: 0; font: var(--pg-note-font); text-indent: 0; }
 .hatex .latex-page .latex-footnotes:empty { display: none; }
-.hatex .latex-page .latex-footnotes::before { content: ""; display: block; width: 40%; border-top: 0.6px solid var(--hx-ink); margin-bottom: 0.35em; }
-.hatex .latex-page .latex-footnotes > * { display: block; margin: 0; text-indent: 1.2em; }
-.hatex .latex-page .latex-footnotes > [data-n]::before { content: attr(data-n); vertical-align: super; font-size: 0.7em; line-height: 0; }
-.hatex .latex-page .latex-footnotes :is(.latex-fn-mark, .hatex-sym) { position: static; margin: 0; vertical-align: super; font-size: 0.75em; line-height: 0; }
+.hatex .latex-page .latex-footnotes::before { content: ""; display: block; width: var(--pg-note-rule, 40%); border-top: 0.53px solid var(--hx-ink); margin-bottom: 0.35em; }
+.hatex .latex-page .latex-footnotes > * { display: block; margin: 0; text-indent: 1.8em; }
+.hatex .latex-page .latex-footnotes.a4-low::before { display: none; }
+.hatex .latex-page .latex-footnotes.a4-low > * { text-indent: 0; }
+/* \@makefntext: the mark ends 1.8em in, where the text begins. */
+.hatex .latex-page .latex-footnotes > [data-n]::before { content: attr(data-n); font-size: 0.75em; }
+.hatex .latex-page .latex-footnotes :is(.latex-fn-mark, .hatex-sym) { inset: auto; margin: 0; font-size: 0.75em; }
+.hatex .latex-page .latex-footnotes :is(.latex-fn-mark, .hatex-sym), .hatex .latex-page .latex-footnotes > [data-n]::before { position: absolute; line-height: 1; text-indent: 0; transform: translateX(-100%); }
 .hatex .latex-page .latex-footnotes p { margin: 0; }
 /* A paragraph that goes on in the next column fills its last line here. */
 .hatex .latex-page p.pg-cut { text-align-last: justify; }

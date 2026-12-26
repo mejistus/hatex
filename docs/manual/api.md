@@ -35,7 +35,7 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
 | [`HaTeX.Error`](#errors) | No | What HaTeX throws when there is nothing to render |
-| `HaTeX.version` | No | The version string, e.g. `"3.4.0"` |
+| `HaTeX.version` | No | The version string, e.g. `"3.5.0"` |
 
 ---
 
@@ -285,11 +285,11 @@ new ResizeObserver(() => HaTeX.layout(el)).observe(el);
 ## `HaTeX.pageSetup`
 
 ```ts
-HaTeX.pageSetup(source: string, options?: { columns?: 1 | 2 }): PageSetup
+HaTeX.pageSetup(source: string, options?: { columns?: 1 | 2, style?: (name) => string }): PageSetup
 paper.pageSetup(options?): PageSetup      // the same for a paper from create or open
 ```
 
-The page that pdfLaTeX would print the document on, for an app that shows a paper as sheets. It reads the document class, the conference style, `geometry`, `fullpage`, the font packages, `\setlength`, `\linespread` and `\captionsetup`. All sizes are in CSS pixels.
+The page that pdfLaTeX would print the document on, for an app that shows a paper as sheets. It reads the document class, the conference style, `geometry`, `fullpage`, the font packages, `\setlength`, `\linespread` and `\captionsetup`. All sizes are in CSS pixels. `style(name)` returns the text of a `.sty` or `.cls` file: conference styles keep the words of their running heads there. A paper from `create` or `open` passes its own.
 
 | Field | Meaning |
 |---|---|
@@ -299,9 +299,19 @@ The page that pdfLaTeX would print the document on, for an app that shows a pape
 | `left`, `top`, `textWidth`, `textHeight` | The text block on it |
 | `foot`, `numbered` | How far the page number stands below the text, and whether there is one |
 | `floatText`, `floatGap`, `topFraction` | The white around floats, and how much of a column those at its top may fill |
+| `floats` | LaTeX's rules for floats: `[\topfraction, \bottomfraction, \textfraction, \floatpagefraction, \dbltopfraction, topnumber, totalnumber, dbltopnumber, bottomnumber]` |
+| `running` | What the class prints around the text; see below |
+| `tex` | For breaking lines and pages as TeX does: `tolerance`, `hyphen`, `widow`, `club` and the other penalties, `emergency` (`\emergencystretch`), `micro` (microtype is on), `flush` (`\flushbottom`), `lineHeight`, and the stretch of the white space |
+| `fonts` | The fonts of the page, for `document.fonts.load(…)` before anything is measured |
 | `classes`, `vars` | Classes and CSS variables (`--pg-…`) for an element with the class `latex-page` |
 
-With `latex-page`, `classes` and `vars` on an element inside `.hatex`, `hatex.css` sets the text in there like the PDF: type sizes, line spacing, headings, captions, lists and bibliography. Dealing the text out over sheets is up to the app. The editor of [mejistus.github.io](https://github.com/mejistus/mejistus.github.io/blob/main/assets/pages.js) is an example.
+`running` holds the heads and feet as HTML: `first`, `odd` and `even`, each `{ head: [left, middle, right], foot: [left, middle, right] }`. `<i data-page></i>` stands for the page number, `<i data-mark="1"></i>` and `"2"` for the current section and subsection. `y` is the baseline of the heads from the top of the page, `rule` the line under them (`[thickness, distance]`, or nothing), and `font` a CSS `font`. `low` (`{ html, rule, extra }`) is the notice at the foot of the first column, such as the ACM permission block, and `notes` lists notices among the footnotes of page 1. They come from the conference style, `fancyhdr`, `\markboth` and `\pagestyle`.
+
+With `latex-page`, `classes` and `vars` on an element inside `.hatex`, `hatex.css` sets the text in there like the PDF: type sizes, line spacing, headings, captions, lists and bibliography. Dealing the text out over sheets is up to the app. [mejistus.github.io](https://github.com/mejistus/mejistus.github.io) is an example: [`pages.js`](https://github.com/mejistus/mejistus.github.io/blob/main/assets/pages.js) fills the pages and places the floats, [`typeset.js`](https://github.com/mejistus/mejistus.github.io/blob/main/assets/typeset.js) breaks the paragraphs into lines. While an element has the attribute `data-hatex-pages`, `HaTeX.layout` leaves its columns to the app.
+
+The text is set in the fonts pdfLaTeX uses, from `dist/fonts/` next to `hatex.css` (1.1 MB in 53 files; a page loads the few it needs).
+
+`paper.measure(html, wait?)` returns the HTML with the size of every figure written into it, so that nothing moves when the images arrive. It gives up after `wait` milliseconds.
 
 ## `HaTeX.lint`
 

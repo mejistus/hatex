@@ -160,7 +160,7 @@
           if (b[1] === 'begin') { if (!depth++) at = b.index + b[0].length; }
           else if (depth && !--depth) inner.push([at, b.index]);
         }
-        const widths = /(\bwidth\s*=\s*|\\begin\{(?:minipage|subfigure|subtable)\}(?:\s*\[[^\]]*\])*\s*\{\s*)([\d.]*)\s*\\textwidth/g;
+        const widths = /(\bwidth\s*=\s*|\\resizebox\*?\s*\{\s*|\\begin\{(?:minipage|subfigure|subtable)\}(?:\s*\[[^\]]*\])*\s*\{\s*)([\d.]*)\s*\\textwidth/g;
         for (let w; (w = widths.exec(x[2]));) {
           if (inner.some(([a, b]) => w.index >= a && w.index < b)) continue;
           const start = from + w.index + w[1].length;
@@ -318,7 +318,7 @@
     });
     each(/\\icmlcorrespondingauthor(?![a-zA-Z])/g, (x) => {
       const a = group(m, src, x.index + x[0].length), b = a && group(m, src, a.end); if (!b) return;
-      icml.corr.push(`${a.text} (${b.text})`);
+      icml.corr.push(`${a.text.trim()} \\textless{}${b.text.trim()}\\textgreater{}`);
       edit(x.index, b.end, '');
     });
     // The rest of ICML's title-block commands carry nothing to show.
@@ -339,6 +339,8 @@
       }
       edit(x.index, x.index + x[0].length, '');
     });
+    each(/\\maketitlesupplementary(?![a-zA-Z])/g, (x) => edit(x.index, x.index + x[0].length,
+      `\\newpage ${mark('SPAN')} \\begin{center}\\Large\\textbf{${(p.title || '').replace(/\\thanks\s*\{[^{}]*\}/g, '').replace(/\s*\n\s*/g, ' ')}}\\\\[0.5em]Supplementary Material\\\\[1em]\\end{center} ${mark('SPANEND')} `));
     if (p.at >= 0 && info.titleBlock && (p.title || p.author || p.icml || p.authors)) {
       info.paper = p;
       edit(p.at, p.at, mark('TITLEBLOCK'));
@@ -416,7 +418,7 @@
         Object.keys(p.icml.symbols).filter(k => used.has(k)).forEach(k =>
           notes.push(`<span class="hatex-sym">${p.icml.symbols[k]}</span>${k === 'equal' ? 'Equal contribution' : inline(k)}`));
       }
-      if (p.icml.corr.length) notes.push('Correspondence to: ' + p.icml.corr.map(c => inline(c)).join('; '));
+      if (p.icml.corr.length) notes.push('Correspondence to: ' + p.icml.corr.map(c => inline(c)).join(', ') + '.');
     } else if (p.authors) {
       authors = '<div class="hatex-authors">' + p.authors.map(a =>
         `<div class="hatex-author"><div class="hatex-author-name">${inline(thanks(a.name))}</div>` +
@@ -475,15 +477,15 @@
       });
       const keys = (all ? cited.concat(entries.map(e => e.key).filter(k => !cited.includes(k))) : cited).filter(k => byKey.has(k));
       const style = (/\\bibliographystyle\s*\{([^}]*)\}/.exec(m) || [])[1] || '';
-      const natOpts = (/\\usepackage\s*\[([^\]]*)\]\s*\{natbib\}/.exec(m) || [])[1] || '';
-      const numeric = /\bnumbers\b/.test(natOpts) || /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:cvpr|iccv|wacv)\}/.test(m) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
+      const cites = hx.citeStyle(hx.printing || src), aaai = hx.venueOf(hx.printing || src) === 'aaai';
+      const numeric = cites.mode ? cites.mode === 'numbers' || (cites.mode === 'authoryear' && cites.nat && hx.numbersOnly(style.trim())) : /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:cvpr|iccv|wacv)\}/.test(m) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
         /^(plain|unsrt|abbrv|alpha)$|^(ieee|IEEE|splncs|ACM-Reference-Format)/.test(style.trim());
       const last = (a) => a.replace(/[{}]/g, '').trim().split(/\s+/).pop() || '';
       const year = (e) => (e.fields.year || (e.fields.date || '').slice(0, 4) || '').replace(/[^\d]/g, '') || 'n.d.';
       const shortOf = (e) => {
         const a = hx.Bib.authorList(e.fields.author || e.fields.editor || '').map(last);
         return a.length === 0 ? (e.fields.title || e.key).split(/\s+/).slice(0, 3).join(' ') :
-          a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} and ${a[1]}` : `${a[0]} et~al.`;
+          a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} and ${a[1]}` : aaai && a.length === 3 ? `${a[0]}, ${a[1]}, and ${a[2]}` : `${a[0]} et~al.`;
       };
       let list = keys.map(k => byKey.get(k));
       if (!numeric) list.sort((a, b) => shortOf(a).localeCompare(shortOf(b)) || year(a).localeCompare(year(b)));
@@ -505,7 +507,7 @@
       const items = list.map(e => {
         const text = hx.Bib.entry(e, style);
         let label = '';
-        if (!numeric) {
+        if (!numeric || cites.nat) {
           const t = shortOf(e) + '|' + year(e);
           const suffix = seen[t] > 1 ? String.fromCharCode(97 + (n[t] = (n[t] || 0) + 1) - 1) : '';
           label = `[${shortOf(e)}(${year(e)}${suffix})]`;

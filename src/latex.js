@@ -116,6 +116,7 @@
     WarningFilter: 2, PassOptionsToPackage: 2, RequirePackage: 1, theoremheaderfont: 1, theorembodyfont: 1, thickhline: 0, definecolorset: 4, tablehead: 1, tabletail: 1, tablefirsthead: 1, tablelasttail: 1, bottomcaption: 1, qedhere: 0, ContinuedFloat: 0, NiceMatrixOptions: 1, SetTblrInner: 1, SetTblrOuter: 1, UseTblrLibrary: 1,
  bibliography: 1,
     graphicspath: 1, hypersetup: 1, geometry: 1, lstset: 1, setminted: 1,
+    hxlist: 1, setitemize: 1, setenumerate: 1, setdescription: 1,
     usetikzlibrary: 1, addbibresource: 1, printbibliography: 0,
     vskip: 0, kern: 0, index: 1, nocite: 1, input: 1, include: 1, usepackage: 1,
     documentclass: 1, newenvironment: 3, renewenvironment: 3, linespread: 1,
@@ -151,8 +152,18 @@
     if (!label) return null;
     let l = stripMarks(label).trim();
     if (l[0] === '{' && l[l.length - 1] === '}') l = l.slice(1, -1).trim();
+    // \citeauthoryear{Long}{Short}{Year} of named.bst and its kind.
+    const c = /\\citeauthoryear\s*(?=\{)/.exec(l);
+    if (c) {
+      const parts = [];
+      for (let g, at = c.index + c[0].length; (g = readGroup(l, at)); at = g.end) parts.push(g.content.trim());
+      if (parts.length > 1) return { short: parts[parts.length - 2], year: parts[parts.length - 1] };
+    }
     const m = /^([\s\S]*?)\(([^()]*)\)[\s\S]*$/.exec(l);
-    return m && m[1].trim() && m[2].trim() ? { short: m[1].trim(), year: m[2].trim() } : null;
+    if (m && m[1].trim() && m[2].trim()) return { short: m[1].trim(), year: m[2].trim() };
+    // apalike's "Rashid et al., 2018a"
+    const a = /^([^]*\S)\s*,\s*(\d{4}[a-z]?|to appear|in press)$/i.exec(l);
+    return a ? { short: a[1], year: a[2] } : null;
   }
 
   // ── Low-level scanning helpers ──
@@ -289,6 +300,8 @@
       counters: { part: 0, chapter: 0, section: 0, subsection: 0, subsubsection: 0, paragraph: 0, figure: 0, table: 0, equation: 0, algorithm: 0, listing: 0, footnote: 0, page: 1,
         enumi: 0, enumii: 0, enumiii: 0, enumiv: 0, secnumdepth: 3, tocdepth: 3 },
       bib: {},
+      bibNames: {}, // key → { short, year }, for \citet in numbered papers too
+      quote: '&quot;',
       bibAY: {},  // key → { short, year } for natbib author-year entries
       inMath: [],
       tikzLibs: new Set(),
@@ -317,7 +330,7 @@
 
     // 1. Verbatim-like content first, before comments or math touch it.
     s = s.replace(/\\begin\{([vV]erbatim\*?|lstlisting|minted)\}([\s\S]*?)\\end\{\1\}/g, (m, env, body) => {
-      let lang = '', caption = '', label = '';
+      let lang = '', caption = '', label = '', place = '';
       if (env === 'lstlisting') {
         const opt = readOptional(body, 0);
         if (opt) {
@@ -326,6 +339,8 @@
           if (l) lang = l[1];
           caption = optionOf(opt.content, 'caption');
           label = optionOf(opt.content, 'label');
+          const f = /(?:^|,)\s*float(\*)?\s*(?:=\s*\{?\s*(\*)?\s*([!htbpH]*)\s*\}?\s*)?(?=,|$)/.exec(opt.content);
+          if (f) place = (f[1] || f[2] || '') + (f[3] || 'tbp');
         }
       } else if (/^V/.test(env)) body = body.replace(/^\s*\[[^\]]*\]/, '');
       else if (env === 'minted') {
@@ -334,9 +349,9 @@
       }
       body = stripMarks(body);
       const code = slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang), true);
-      if (!caption && !label) return code;
+      if (!caption && !label && !place) return code;
       // A listing with a caption: numbered like a figure, once macros are known.
-      return `\\begin{hxlisting}{${stripMarks(caption)}}{${stripMarks(label)}}${code}\\end{hxlisting}`;
+      return `\\begin{hxlisting}{${stripMarks(caption)}}{${stripMarks(label)}}{${place}}${code}\\end{hxlisting}`;
     });
     s = s.replace(/\\(?:verb\*?|lstinline)([^a-zA-Z\s{])([\s\S]*?)\1/g, (m, d, code) =>
       slot(ctx, '<code>' + esc(stripMarks(code)) + '</code>', false));
@@ -427,8 +442,13 @@
       if (ctx.bib[key]) continue;
       ctx.bib[key] = Object.keys(ctx.bib).length + 1;
       const ay = natbibLabel(b[1]);
-      if (ay) ctx.bibAY[key] = ay;
+      if (ay) ctx.bibNames[key] = ay;
     }
+    // Author and year only if the document cites by them, and all entries can.
+    ctx.citing = hx.citeStyle(hx.printing || s);
+    // The " of plain TeX's fonts is a closing quote; T1's and other engines' is straight.
+    if (/\\documentclass/.test(hx.printing || s) && !/\\documentclass[^{}]*\{acmart\}|\\usepackage\s*\[[^\]]*T1[^\]]*\]\s*\{fontenc\}|\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:[^{}]*,)?\s*(?:fontspec|ctex|xeCJK|CJKutf8)/.test((hx.printing || s).replace(/(^|[^\\])%.*/g, '$1'))) ctx.quote = '”';
+    if (ctx.citing.mode !== 'numbers' && (ctx.citing.mode !== 'authoryear' || Object.keys(ctx.bibNames).length === Object.keys(ctx.bib).length)) { ctx.bibAY = ctx.bibNames; if (!ctx.citing.mode) Object.assign(ctx.citing, { open: '(', close: ')' }); }
 
     // 3. Preamble: keep only the document body when there is one.
     const docStart = s.indexOf('\\begin{document}');
@@ -437,7 +457,6 @@
       counterCommands(ctx, pre);
       for (const m of pre.matchAll(/\\hxtab\{(\w+)\}\{([^{}]*)\}/g)) setTab(ctx, m[1], m[2]);
       ctx.links = linkColours(pre);
-      ctx.citing = citingOf(s.slice(0, docStart));
       const cref = /\\usepackage\s*(?:\[([^\]]*)\])?\s*\{(?:[^{}]*,)?\s*cleveref\s*(?:,[^{}]*)?\}/.exec(s.slice(0, docStart));
       if (cref) ctx.cleveref = { capital: /capitali[sz]e(?!\s*=\s*false)/i.test(cref[1] || ''), full: /noabbrev/.test(cref[1] || '') };
       const bodyStart = docStart + '\\begin{document}'.length;
@@ -491,15 +510,6 @@
       if (url) html = html.replace(/<a href="(?!#)([^"]*)"( class="latex-url)?"?/g, (m, u, c) => `<a href="${u}" class="${c ? 'latex-url ' : ''}latex-color" ${ink(url)}`);
     }
     return html;
-  }
-
-  // How numbers in one \cite are set: natbib's sort&compress (and the styles
-  // that load it so), the cite package, and IEEEtran's [1], [2].
-  function citingOf(pre) {
-    const natbib = (/\\(?:usepackage|PassOptionsToPackage)\s*[\[{]([^\]}]*)[\]}]\s*\{natbib\}/.exec(pre) || [])[1] || '';
-    const venue = /\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^{}]*\b(?:cvpr|iccv|wacv|corl)/.test(pre);
-    const cite = /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:[^{}]*,)?\s*cite\s*(?:,[^{}]*)?\}/.test(pre);
-    return { sort: venue || cite || /\bsort\b/.test(natbib), compress: venue || cite || /compress/.test(natbib), apart: /\\documentclass\s*(?:\[[^\]]*\])?\s*\{(?:IEEEtran|ieeeconf|spconf)\}/.test(pre) };
   }
 
   // The colours hyperref is told to give to links, or null when it isn't:
@@ -1368,7 +1378,7 @@
 
   // ── Block level ──
 
-  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\vspace\*?\s*\{[^{}]*\}|\\(?:small|med|big)skip(?![a-zA-Z])|\\appendix(?![a-zA-Z])|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage|cleardoublepage|pagebreak(?!\s*\[))\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
+  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\vspace\*?\s*\{[^{}]*\}|\\(?:small|med|big)skip(?![a-zA-Z])|\\appendix(?![a-zA-Z])|\\pagenumbering\s*\{[^{}]*\}|\\setcounter\s*\{page\}\s*\{\d+\}|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage|cleardoublepage|pagebreak(?!\s*\[))\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
 
   // \vspace{-2mm}: nothing on a web page, some room on a printed one.
   function vskip(tex) {
@@ -1455,6 +1465,11 @@
         flush();
         out += tagLine(renderHeading(ctx, m[2], !!m[3], title.content, s.slice(last)), line);
         joined = 'first';
+      } else if (/^\\(?:pagenumbering|setcounter\s*\{page)/.test(tok)) {
+        // The number of this page, and how the pages are numbered from here.
+        flush();
+        const n = /(\d+)\}$/.exec(tok), how = /^\\pagenumbering\s*\{\s*(\w+)/.exec(tok);
+        out += `<div class="latex-break" data-break="number" data-page="${n ? n[1] : 1}"${how ? ` data-style="${esc(how[1])}"` : ''}></div>`;
       } else if (/^\\(?:new|clear|cleardouble)page|^\\pagebreak/.test(tok)) {
         // For an app that shows pages; nothing in the normal view.
         flush();
@@ -1561,13 +1576,13 @@
         renderBlocks(ctx, body) + '</div>';
     }
     if (env === 'hxlisting') {
-      const c = readGroup(body, 0), l = readGroup(body, c.end), key = l.content.trim();
-      step(ctx, 'listing');
+      const c = readGroup(body, 0), l = readGroup(body, c.end), p = readGroup(body, l.end), key = l.content.trim(), place = p.content.trim();
+      if (c.content.trim() || key) step(ctx, 'listing');
       const num = theOf(ctx, 'listing');
       if (key) ctx.labels[key] = { num, type: 'listing' };
-      return `<figure class="latex-float latex-listing"${key ? ` id="${esc(ctx.uid + '-' + key)}"` : ''}>` +
+      return `<figure class="latex-float latex-listing"${place[0] === '*' ? ' data-wide=""' : ''}${place ? ` data-place="${esc(place.replace('*', ''))}"` : ''}${key ? ` id="${esc(ctx.uid + '-' + key)}"` : ''}>` +
         (c.content.trim() ? `<figcaption><span class="latex-cap-label">${ctx.names.listing} ${num}${ctx.zh ? '' : ':'}</span> ${renderInline(ctx, c.content)}</figcaption>` : '') +
-        `${body.slice(l.end).trim()}</figure>`;
+        `${body.slice(p.end).trim()}</figure>`;
     }
     if (env === 'appendices') return renderBlocks(ctx, '\\appendix ' + body);
     if (/^(?:acks?|acknowledg(?:e)?ments?)$/i.test(env)) return `<h2>${esc(ctx.zh ? '致谢' : 'Acknowledgments')}</h2>` + renderBlocks(ctx, body);
@@ -1644,6 +1659,53 @@
     return `<span class="latex-overpic"${width ? ` style="${width[1]}"` : ''}>${img.replace(/ style="[^"]*"/, '')}${labels.join('')}</span>`;
   }
 
+  // How a list is spaced on a page, from the options of enumitem ("nosep",
+  // "leftmargin=*", …) and lengths set inside it: a style attribute, which only
+  // printed pages use.
+  function listStyle(env, depth, opts, inside, label) {
+    const kind = { compactitem: 'itemize', compactenum: 'enumerate', compactdesc: 'description' }[env] || env;
+    const all = hx.listSettings ? hx.listSettings(hx.printing).filter(d => !d.names.length || (d.names.some(n => n === kind || (/^\d$/.test(n) && +n === depth && d.names.length === 1)) && d.names.every(n => !/^\d$/.test(n) || +n === depth))).map(d => d.keys) : [];
+    if (env.startsWith('compact')) all.push('nosep');
+    const text = [...all, opts, inside].filter(Boolean).join(',');
+    if (!text) return '';
+    const css = (v) => {
+      const m = /^\s*([-+]?[\d.]*)\s*(pt|bp|in|cm|mm|pc|em|ex|\\[a-zA-Z]+)/.exec(v);
+      if (!m) return /^\s*-?0*\.?0*\s*$/.test(v) && v.trim() ? '0px' : null;
+      const n = m[1] === '' || m[1] === '+' ? 1 : m[1] === '-' ? -1 : parseFloat(m[1]);
+      if (Number.isNaN(n)) return null;
+      if (m[2] === 'em') return `${n}em`;
+      if (m[2] === 'ex') return `${+(n * 0.44).toFixed(3)}em`;
+      const one = { pt: 1.3284, bp: 1.3333, in: 96, cm: 37.795, mm: 3.7795, pc: 15.94 }[m[2]];
+      if (one) return `${+(n * one).toFixed(2)}px`;
+      const own = { '\\parindent': '--pg-indent', '\\baselineskip': '--pg-line', '\\parskip': '--pg-skip', '\\leftmargini': '--pg-list-inset', '\\labelsep': '' }[m[2]];
+      return own === undefined ? null : own ? `calc(${n} * var(${own}, 0px))` : `${n * 0.5}em`;
+    };
+    const HALF = 'calc(var(--pg-item-gap) / 2)';
+    const set = {};
+    for (const m of text.matchAll(/(?:^|,)\s*([a-zA-Z]+\*?)\s*(?:=\s*(\{[^{}]*\}|(?:\{[^{}]*\}|[^,{])*))?/g)) {
+      const k = m[1], v = (m[2] || '').replace(/^\{|\}\s*$/g, '').trim();
+      if (k === 'nosep') Object.assign(set, { top: '0px', item: '0px', par: '0px' });
+      else if (k === 'noitemsep') Object.assign(set, { item: '0px', par: '0px' });
+      else if (k === 'topsep' || k === 'itemsep' || k === 'parsep' || k === 'labelsep') { const c = css(v); if (c) set[k.slice(0, -3).replace('label', 'sep')] = c; }
+      else if (k === 'leftmargin' || k === 'left') {
+        if (v === '*' || k === 'left' || v === '!') set.in = `${k === 'left' ? css(v.split('..')[0]) || '0px' : '0px'}|*`;
+        else { const c = css(v); if (c) set.in = c; }
+        if (k === 'left' && / *\.\. */.test(v)) { const c = css(v.split('..')[1]); if (c) set.in = c; }
+      } else if (k === 'wide') set.wide = true;
+    }
+    const out = [];
+    if (set.top !== undefined) out.push(`--li-top:${set.top}`);
+    if (set.item !== undefined || set.par !== undefined) out.push(`--li-gap:${set.item === '0px' && set.par === '0px' ? '0px' : `calc(${set.item || HALF} + ${set.par || HALF})`}`);
+    if (set.wide) out.push('--li-in:0px');
+    else if (set.in) {
+      const [a, star] = set.in.split('|');
+      let w = 0;
+      for (const c of label) w += /[.,:;']/.test(c) ? 0.25 : /[ijlt]/.test(c) ? 0.28 : /[()[\]rfI]/.test(c) ? 0.333 : /[A-Zm]/.test(c) ? 0.7 : 0.5;
+      out.push(`--li-in:${star ? `calc(${a} + ${+w.toFixed(3)}em + ${set.sep || '0.5em'})` : a}`);
+    }
+    return out.length ? ` style="${out.join(';')}"${set.wide ? ' data-wide' : ''}` : '';
+  }
+
   function renderList(ctx, env, body) {
     const tag = LIST_ENVS[env];
     const chunks = splitTopLevel(body, (s, k) => {
@@ -1669,7 +1731,8 @@
       pattern = g ? g.content.trim() : '';
       const own = set && /\\usecounter\s*\{([^{}]*)\}/.exec(set.content);
       if (own) ctx.counters[own[1].trim()] = 0;
-      return `<ul class="latex-list">${items.map((raw, n) => {
+      const inside = [...(set ? set.content : '').matchAll(/\\hxlist\{([^{}]*)\}/g)].map(m => m[1]).join(',');
+      return `<ul class="latex-list"${listStyle('list', 0, '', inside, '')}>${items.map((raw, n) => {
         const o = readOptional(raw, 0);
         if (own) step(ctx, own[1].trim());
         return listItem(ctx, o ? raw.slice(o.end) : raw, lines[n], o ? o.content : withNumbers(ctx, pattern));
@@ -1731,7 +1794,9 @@
         return listItem(ctx, raw, lines[n], label, tag, value);
       }).join('');
       const type = tag === 'ol' ? ` type="${types[(ctx.listDepth - 1) % 4]}"` : '';
-      html = `<${tag} class="latex-list"${type}${tag === 'ol' && first !== 1 && !pattern ? ` start="${first}"` : ''}>${inner}</${tag}>`;
+      const inside = [...(chunks[0] + (items[0] || '').split('\\begin')[0]).matchAll(/\\hxlist\{([^{}]*)\}/g)].map(m => m[1]).join(',');
+      const widest = tag === 'dl' ? '' : pattern ? plainText(ctx, numbered ? labelOf() : pattern) || '•' : tag === 'ol' ? `${next - 1}.` : '•';
+      html = `<${tag} class="latex-list"${listStyle(env, ctx.listDepth, opts, inside, widest)}${type}${tag === 'ol' && first !== 1 && !pattern ? ` start="${first}"` : ''}>${inner}</${tag}>`;
       ctx.listDepth--;
     }
     ctx.depths[kind]--;
@@ -2091,7 +2156,7 @@
       const key = readGroup(raw, o ? o.end : 0);
       if (!key) return '';
       const k = key.content.trim();
-      const num = ctx.bibAY[k] ? '' : `<span class="latex-bib-num">[${ctx.bib[k]}]</span>`;
+      const num = ctx.bibAY[k] ? (ctx.citing.mode === 'named' ? `[${renderInline(ctx, ctx.bibAY[k].short)}, ${renderInline(ctx, ctx.bibAY[k].year)}] ` : '') : `<span class="latex-bib-num">[${ctx.bib[k]}]</span>`;
       return `<li id="${esc(ctx.uid + '-bib-' + k)}"${lines[n] ? ` data-line="${lines[n]}"` : ''}>${num}` +
         renderInline(ctx, raw.slice(key.end).trim()) + '</li>';
     }).join('');
@@ -2275,7 +2340,7 @@
     });
 
     const rows = [], colors = ctx.rowColors;
-    let pending = [];
+    let pending = [], ruleColor = null; // \arrayrulecolor{…}: from here on
     rawRows.forEach(raw => {
       const lm = /\u0005(\d+)\u0005/.exec(raw);
       let rest = stripMarks(raw).replace(/^\s*(?:\\par(?![a-zA-Z])\s*)+/, '');
@@ -2283,7 +2348,11 @@
       while ((m = RULE_RE.exec(rest))) {
         let j = m[0].length;
         const kind = { Xhline: 'toprule', hlineB: 'toprule', thickhline: 'toprule', Hline: 'hline', Cline: 'cline', Xcline: 'cline', hhline: 'hline', hdashline: 'hline', cdashline: 'cline', firsthline: 'hline', lasthline: 'hline' }[m[1]] || m[1];
-        if (/^(?:Xhline|hlineB|noalign|arrayrulecolor|RowStyle)$/.test(m[1])) { while (m[1] === 'RowStyle' && readOptional(rest, j)) j = readOptional(rest, j).end; const g = readGroup(rest, j); if (g) j = g.end; }
+        if (m[1] === 'arrayrulecolor') {
+          const o = readOptional(rest, j), g = readGroup(rest, o ? o.end : j);
+          if (g) { ruleColor = /^\s*black\s*$/.test(g.content) ? null : safeColor(g.content.trim(), o && o.content); rest = rest.slice(g.end); continue; }
+        }
+        if (/^(?:Xhline|hlineB|noalign|RowStyle)$/.test(m[1])) { while (m[1] === 'RowStyle' && readOptional(rest, j)) j = readOptional(rest, j).end; const g = readGroup(rest, j); if (g) j = g.end; }
         if (/^(?:hdashline|cdashline|toprule|midrule|bottomrule|cmidrule|arrayrulecolor)$/.test(m[1])) { const o = readOptional(rest, j); if (o) j = o.end; }
         let trim = '';
         if (kind === 'cmidrule') {
@@ -2308,7 +2377,7 @@
         }
         if (kind === 'specialrule') { for (let a = 0; a < 3; a++) { const g = readGroup(rest, j); if (g) j = g.end; } }
         if (kind === 'addlinespace') { const o = readOptional(rest, j); if (o) j = o.end; }
-        if (!/^(addlinespace|endhead|endfirsthead|endfoot|endlastfoot|morecmidrules|noalign|arrayrulecolor|RowStyle|pagebreak|nopagebreak)$/.test(kind)) pending.push({ kind, range, trim });
+        if (!/^(addlinespace|endhead|endfirsthead|endfoot|endlastfoot|morecmidrules|noalign|arrayrulecolor|RowStyle|pagebreak|nopagebreak)$/.test(kind)) pending.push({ kind, range, trim, color: ruleColor });
         rest = rest.slice(j);
       }
       // \rowcolor must open the row.
@@ -2367,6 +2436,11 @@
     const rowspanLeft = [];
     const lastRules = ruleClass(bottomRules).replace(/rule-top/g, 'rule-bottom');
     const covered = (raw) => !raw.replace(/\\cellcolor\s*(?:\[[^\]]*\])?\s*\{[^}]*\}/g, '').trim();
+    const tint = (rules) => (rules.find(x => !x.range && x.color) || {}).color;
+    const styled = (row, r) => {
+      const all = [row.bg && `background-color:${row.bg}`, tint(row.rules) && `--hx-rule:${tint(row.rules)}`, r === rows.length - 1 && tint(bottomRules) && `--hx-rule-low:${tint(bottomRules)}`].filter(Boolean);
+      return all.length ? ` style="${all.join(';')}"` : '';
+    };
     const trHtml = rows.map((row, r) => {
       const isHead = r < headerCount;
       const tag = isHead ? 'th' : 'td';
@@ -2451,7 +2525,7 @@
       });
       // class stays first: the bottom-rule pass below merges into it.
       const near = [topClass, rows[r + 1] && rows[r + 1].rules.length && 'rule-next'].filter(Boolean).join(' ');
-      return `<tr${near ? ` class="${near}"` : ''}${row.line ? ` data-line="${row.line}"` : ''}${row.bg ? ` style="background-color:${row.bg}"` : ''}>${cells.join('')}</tr>`;
+      return `<tr${near ? ` class="${near}"` : ''}${row.line ? ` data-line="${row.line}"` : ''}${styled(row, r)}>${cells.join('')}</tr>`;
     });
 
     ctx.tab = tab;
@@ -2524,7 +2598,7 @@
       if (c === '&') { out += '&amp;'; continue; }
       if (c === '<') { out += '&lt;'; continue; }
       if (c === '>') { out += '&gt;'; continue; }
-      if (c === '"') { out += '&quot;'; continue; }
+      if (c === '"') { out += ctx.quote; continue; }
       out += c;
     }
     return out;
@@ -2597,7 +2671,8 @@
       if (/^(?:makecell|shortstack|thead|Centerstack)$/.test(name)) { if (s[end] === '*') end++; const o = readOptional(s, end); if (o) end = o.end; }
       const a = readArg(s, end);
       const [open, close] = WRAPPERS[name];
-      return { html: open + renderInline(ctx, a.content) + close, end: a.end };
+      const body = renderInline(ctx, a.content);
+      return { html: open + (name === 'texttt' ? body.replace(/”/g, '&quot;') : body) + close, end: a.end };
     }
     if (SYMBOLS[name] != null) {
       // TeX drops the spaces after a control word: "\textbackslash hline" → "\hline".
@@ -2853,27 +2928,39 @@
         const keys = a.content.split(',').map(k => k.trim()).filter(Boolean);
         const href = (k) => esc(ctx.uid + '-bib-' + k);
         const post = (o2 || o) && (o2 || o).content.trim() ? renderInline(ctx, (o2 || o).content) : '';
+        const star = name.endsWith('*'), base = name.replace(/\*$/, '').toLowerCase(), how = ctx.citing;
+        const kind = { yrcite: 'citeyear', citea: 'citep', smartcite: 'citep', cites: 'citep', parencite: 'citep', autocite: 'citep', footcite: 'citep', textcite: 'citet', shortcite: 'citeyearpar', cite: how.short ? 'citep' : 'citet' }[base] || base;
+        const names = (k) => renderInline(ctx, star && ctx.bibNames[k].long || ctx.bibNames[k].short), yearOf = (k) => renderInline(ctx, ctx.bibNames[k].year);
         // natbib author-year, when every key has a label like Vaswani et~al.(2017).
         if (keys.length && keys.every(k => ctx.bibAY[k])) {
-          const kind = { yrcite: 'citeyear', smartcite: 'citep', cites: 'citep', parencite: 'citep', autocite: 'citep', textcite: 'citet', cite: 'citet' }[name.replace(/\*$/, '').toLowerCase()] ||
-            name.replace(/\*$/, '').toLowerCase();
-          const pre = o2 && o.content.trim() ? renderInline(ctx, o.content) + ' ' : '';
-          const A = (k) => renderInline(ctx, ctx.bibAY[k].short), Y = (k) => renderInline(ctx, ctx.bibAY[k].year);
+          const pre = o2 && o.content.trim() ? renderInline(ctx, o.content) + ' ' : '', { open, close } = how;
           const L = (k, inner) => `<a class="latex-cite-link" href="#${href(k)}">${inner}</a>`;
-          const N = post ? ', ' + post : '';
-          const last = keys.length - 1;
+          const N = post ? ', ' + post : '', sep = how.sep + ' ', ay = how.aysep + ' ';
+          if (how.sort) keys.sort((x, y) => ctx.bib[x] - ctx.bib[y]);
+          // Works of the same authors in a row share the names: 2020a,b; 2020, 2021.
+          const groups = [];
+          for (const k of keys) {
+            const g = groups[groups.length - 1];
+            if (g && ctx.bibNames[g[0]].short === ctx.bibNames[k].short && how.mode !== 'named') g.push(k); else groups.push([k]);
+          }
+          const years = (g) => g.map((k, n) => {
+            const plain = (x) => ctx.bibNames[x].year.replace(/\\natexlab|[{}\s]/g, ''), y = plain(k), was = n ? plain(g[n - 1]) : '', same = n && /^\d{4}[a-z]$/.test(y) && was.slice(0, 4) === y.slice(0, 4);
+            return (n ? how.yysep + (same ? '' : ' ') : '') + L(k, same ? y.slice(4) : yearOf(k));
+          }).join('');
+          const both = (g, between) => (g.length > 1 ? `${L(g[0], names(g[0]))}${between}${years(g)}` : L(g[0], `${names(g[0])}${between}${yearOf(g[0])}`));
+          const last = groups.length - 1;
           let html;
-          if (kind === 'citet') html = keys.map((k, n) => L(k, `${A(k)} (${Y(k)}${n === last ? N : ''})`)).join(', ');
-          else if (kind === 'citep') html = `(${pre}${keys.map(k => L(k, `${A(k)}, ${Y(k)}`)).join('; ')}${N})`;
-          else if (kind === 'citealp') html = `${pre}${keys.map(k => L(k, `${A(k)}, ${Y(k)}`)).join('; ')}${N}`;
-          else if (kind === 'citealt') html = `${pre}${keys.map(k => L(k, `${A(k)} ${Y(k)}`)).join('; ')}${N}`;
-          else if (kind === 'citeauthor') html = keys.map(k => L(k, A(k))).join(', ');
-          else if (kind === 'citeyear') html = keys.map(k => L(k, Y(k))).join(', ');
-          else html = `(${keys.map(k => L(k, Y(k))).join(', ')}${N})`; // citeyearpar
+          if (kind === 'citet') html = groups.map((g, n) => (g.length > 1 ? `${L(g[0], names(g[0]))} ${open}${years(g)}${n === last ? N : ''}${close}` : L(g[0], `${names(g[0])} ${open}${n === last && pre}${yearOf(g[0])}${n === last ? N : ''}${close}`.replace('false', '')))).join(sep);
+          else if (kind === 'citep') html = `${open}${pre}${groups.map(g => both(g, ay)).join(sep)}${N}${close}`;
+          else if (kind === 'citealp') html = `${pre}${groups.map(g => both(g, ay)).join(sep)}${N}`;
+          else if (kind === 'citealt') html = `${pre}${groups.map(g => both(g, ' ')).join(sep)}${N}`;
+          else if (kind === 'citeauthor') html = keys.map(k => L(k, names(k))).join(sep);
+          else if (kind === 'citeyear') html = keys.map(k => L(k, yearOf(k))).join(sep);
+          else html = `${open}${pre}${keys.map(k => L(k, yearOf(k))).join(sep)}${N}${close}`; // citeyearpar
           return { html: `<span class="latex-cite latex-cite-ay">${html}</span>`, end: a.end };
         }
-        const how = ctx.citing, link = (k) => `<a class="latex-cite-link" href="#${href(k)}">${ctx.bib[k] || esc(k)}</a>`;
-        const note = post ? ', ' + post : '';
+        const link = (k) => `<a class="latex-cite-link" href="#${href(k)}">${ctx.bib[k] || esc(k)}</a>`;
+        const note = post ? ', ' + post : '', before = o2 && how.nat && o.content.trim() ? renderInline(ctx, o.content) + ' ' : '';
         const known = how.sort ? keys.filter(k => ctx.bib[k]).sort((x, y) => ctx.bib[x] - ctx.bib[y]).concat(keys.filter(k => !ctx.bib[k])) : keys;
         // Three numbers in a row or more are a range.
         const parts = [];
@@ -2882,8 +2969,14 @@
           while (how.compress && ctx.bib[known[j + 1]] === ctx.bib[known[j]] + 1) j++;
           if (j - i > 1) { parts.push([link(known[i]), link(known[j])]); i = j + 1; } else parts.push([link(known[i++])]);
         }
+        // \citet and its kind name the authors in numbered papers too.
+        const named = keys.length && keys.every(k => ctx.bibNames[k]), number = (k) => `${how.open}${link(k)}${how.close}`;
+        if (named && (base === 'citet' || base === 'textcite')) return { html: `<span class="latex-cite">${keys.map((k, n) => `${names(k)} ${n === keys.length - 1 && note ? number(k).replace(/([^>])$/, `${note}$1`) : number(k)}`).join(', ')}</span>`, end: a.end };
+        if (named && /^citeauthor$/.test(base)) return { html: `<span class="latex-cite">${keys.map(names).join(', ')}</span>`, end: a.end };
+        if (named && /^citeyear(?:par)?$/.test(base)) return { html: `<span class="latex-cite">${base === 'citeyear' ? '' : how.open}${keys.map(yearOf).join(', ')}${base === 'citeyear' ? '' : how.close}</span>`, end: a.end };
+        if (/^cite(?:alp|alt|num)$/.test(base)) return { html: `<span class="latex-cite">${parts.map(p => p.join('–')).join(', ')}${note}</span>`, end: a.end };
         const html = how.apart ? parts.map((p, i) => p.map((x, k) => `[${x}${note && i === parts.length - 1 && k === p.length - 1 ? note : ''}]`).join('–')).join(', ')
-          : `[${parts.map(p => p.join('–')).join(', ')}${note}]`;
+          : `${how.mode === 'numbers' ? how.open : '['}${before}${parts.map(p => p.join('–')).join(', ')}${note}${how.mode === 'numbers' ? how.close : ']'}`;
         return { html: `<span class="latex-cite">${html}</span>`, end: a.end };
       }
       case 'caption': {

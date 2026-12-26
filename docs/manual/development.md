@@ -16,7 +16,7 @@ src/archive.js    zip and tar.gz: HaTeX.open and HaTeX.pack
 src/paper.js      HaTeX.create: a paper and the files in its workdir
 src/runtime.js    the HaTeX API and page behaviour
 src/hatex.css     styles for the output
-dist/             built files, committed
+dist/             built files, committed; dist/fonts/ comes from scripts/fonts.py
 docs/             syntax.md (cheat sheet) and this manual
 examples/         runnable examples
 python/           the Python package: runs dist/hatex.js with Node (pyproject.toml is at the top)
@@ -36,6 +36,8 @@ HaTeX was taken out of the blog [mejistus.github.io](https://mejistus.github.io)
 | `npm run docs [-- path/to/out]` | Builds this manual into HTML pages (default `../mejistus.github.io/hatex/docs`) |
 | `npm install && npm run prerender` | Renders `examples/document/example.tex` to `examples/document/static.html`, one self-contained file |
 
+`python3 scripts/fonts.py` makes `dist/fonts/`, the text fonts of pdfLaTeX as WOFF2. It needs fonttools, brotli and a TeX Live, and has to run again only when the fonts change.
+
 The build has no dependencies. `npm install` only installs KaTeX, for the prerender example.
 
 ## How the build works
@@ -43,7 +45,7 @@ The build has no dependencies. `npm install` only installs KaTeX, for the preren
 `scripts/build.mjs` concatenates the modules in this order:
 
 ```
-src/tikz-nn.js → src/tex.js → src/packages.js → src/layout.js → src/latex.js → src/extend.js → src/bib.js → src/html.js
+src/tikz-nn.js → src/tex.js → src/packages.js → src/layout.js → src/running.js → src/latex.js → src/extend.js → src/bib.js → src/html.js
   → src/lint.js → src/embed.js → src/archive.js → src/paper.js → src/runtime.js
 ```
 
@@ -125,7 +127,7 @@ Every rewrite keeps the number of lines, so `data-line` still points at the righ
 4. Commit `src/`, `dist/` and the docs together, with a message in the form `hatex 1.4.0: vertical Chinese in the manner of old books`, and a body listing the changes.
    Tag the commit (`git tag -a v2.0.0`) and push the tag.
 5. Publish on the site: in mejistus.github.io, point the `hatex/core` submodule at the new commit (the blog and the project page both load `hatex/core/dist/`), and run `npm run docs` to rebuild the manual pages in its `hatex/docs/`.
-6. Copy `dist/hatex.js` and `dist/hatex.css` to `lib/` in [hatex-demo](https://github.com/mejistus/hatex-demo) too, which keeps its own copy, and point the site's `hatex/demo` submodule at the new commit.
+6. Copy `dist/hatex.js`, `dist/hatex.css` and `dist/fonts/` to `lib/` in [hatex-demo](https://github.com/mejistus/hatex-demo) too, which keeps its own copy, and point the site's `hatex/demo` submodule at the new commit.
 
 ---
 Previous: [Limitations and troubleshooting](troubleshooting.md) · [Contents](README.md)

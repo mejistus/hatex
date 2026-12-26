@@ -296,6 +296,13 @@
       .replace(/^<p\b[^>]*>([\s\S]*)<\/p>$/, '$1').trim();
   }
 
+  // The same with the document's own macros at hand, for src/running.js.
+  hx.inlineIn = (macros, tex) => {
+    const before = hx.printing;
+    hx.printing = '';
+    try { return inline(hx.expand(`${macros}\n\\begin{document}\n${tex}\n\\end{document}`, {})); } finally { hx.printing = before; }
+  };
+
   // An assembled document → HTML. o.sizes: { figure: [width, height] };
   // o.figure(name) → the URL to use for it.
   const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');

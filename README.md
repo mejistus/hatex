@@ -24,7 +24,7 @@ const html = HaTeX.toHTML(null, {               // null: find the main .tex file
 });
 ```
 
-If this is all you need, load `dist/hatex.core.js` (about 330 KB instead of 440), which has only `toHTML` and `use`. `dist/hatex.js` adds two layers: finding a paper's files (`create`, `open`) and page behaviour (`enhance`, `render`).
+If this is all you need, load `dist/hatex.core.js` (about 380 KB instead of 490), which has only `toHTML` and `use`. `dist/hatex.js` adds two layers: finding a paper's files (`create`, `open`) and page behaviour (`enhance`, `render`).
 
 ## Quick start
 
@@ -156,6 +156,8 @@ The options are `embedImages`, `tikzSvgBase`, `tikzLive`, `tikzErrors`, `tikzjax
 ## License
 
 HaTeX is released under the [MIT License](LICENSE): use, copy, modify and sell it for any purpose, as long as the copyright notice travels with it. It is original code, not a modification of another project. KaTeX and Prism (MIT) and TikZJax (GPL-3.0-or-later) are loaded from a CDN at runtime, and none of them is bundled into `dist/`, so their licenses apply to them alone. If you bundle any of them yourself, keep its license with it.
+
+The fonts in `dist/fonts/` have licenses of their own: Latin Modern and TeX Gyre are under the GUST Font License, Linux Libertine and Biolinum under the SIL Open Font License. They were changed (subset, TeX's metrics) and renamed, as both ask; the texts are in that folder.
 
 Nothing more is required. If HaTeX is useful to you, a ⭐ on [GitHub](https://github.com/mejistus/hatex) is the nicest way to say thanks.
 

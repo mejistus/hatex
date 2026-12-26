@@ -115,7 +115,7 @@ HaTeX.use({ katex });
 HaTeX.render(document.querySelector('#post'), source);
 ```
 
-The library is about 440 KB before minification (plus 48 KB of CSS) and has no dependencies of its own. TikZJax is not bundled; it is loaded from `tikzjaxBase` when needed.
+The library is about 490 KB before minification (plus 61 KB of CSS) and has no dependencies of its own. TikZJax is not bundled; it is loaded from `tikzjaxBase` when needed.
 
 A `.tex` file can be imported as a string with your bundler's raw import, e.g. `import source from './post.tex?raw'` in Vite.
 
