@@ -1,4 +1,4 @@
-/*! hatex v3.1.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.1.3 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -178,7 +178,7 @@
 /* Author-chosen backgrounds (\rowcolor, \cellcolor, \colorbox, \hl) are light,
    so their text turns dark on a dark page. */
 .hatex .latex-table [style*="background"],
-.hatex .latex-table tr[style*="background"] > *,
+.hatex .latex-table tr[style*="background"] > :is(td, th),
 .hatex .latex-colorbox,
 .hatex mark {
   color: var(--hx-on-highlight, currentColor);

@@ -1,4 +1,4 @@
-/*! hatex v3.1.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.1.3 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -3773,7 +3773,7 @@ const hx = {};
 (function () {
   'use strict';
   const HaTeX = {
-    version: '3.1.2',
+    version: '3.1.3',
     Error: hx.Error,
     toHTML: hx.toHTML,
     // Hand in KaTeX / Prism where they aren't globals.

@@ -177,7 +177,7 @@
 /* Author-chosen backgrounds (\rowcolor, \cellcolor, \colorbox, \hl) are light,
    so their text turns dark on a dark page. */
 .hatex .latex-table [style*="background"],
-.hatex .latex-table tr[style*="background"] > *,
+.hatex .latex-table tr[style*="background"] > :is(td, th),
 .hatex .latex-colorbox,
 .hatex mark {
   color: var(--hx-on-highlight, currentColor);

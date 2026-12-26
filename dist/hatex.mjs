@@ -1,4 +1,4 @@
-/*! hatex v3.1.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.1.3 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 const HaTeX = (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -5587,20 +5587,24 @@ ${body}
   // narrow screen) is scaled down until it fits, number included. It never
   // scrolls: a typeset page has no scrollbars.
   function fitDisplays(root) {
-    root.querySelectorAll('.katex-display').forEach(d => {
-      d.style.zoom = '';
-      // Both on screen, so a scaled slide or column measures alike.
-      const need = displayWidth(d), room = d.getBoundingClientRect().width;
+    // All are measured, then all are scaled: in turns, the browser would lay
+    // the whole paper out again for every equation.
+    const all = [...root.querySelectorAll('.katex-display')];
+    all.forEach(d => { if (d.style.zoom) d.style.zoom = ''; });
+    // Both on screen, so a scaled slide or column measures alike.
+    const sizes = all.map(d => [displayWidth(d), d.getBoundingClientRect().width]);
+    all.forEach((d, i) => {
+      const [need, room] = sizes[i];
       if (need > room && room > 0) d.style.zoom = (Math.floor(room / need * 1000) / 1000).toString();
     });
   }
 
   function fitBoxesNow(root) {
-    root.querySelectorAll('.latex-fit').forEach(box => {
-      const inner = box.firstElementChild;
-      if (!inner) return;
-      inner.style.zoom = '';
-      const avail = box.clientWidth, need = inner.scrollWidth;
+    const all = [...root.querySelectorAll('.latex-fit')].filter(box => box.firstElementChild);
+    all.forEach(box => { if (box.firstElementChild.style.zoom) box.firstElementChild.style.zoom = ''; });
+    const sizes = all.map(box => [box.clientWidth, box.firstElementChild.scrollWidth]);
+    all.forEach((box, i) => {
+      const inner = box.firstElementChild, [avail, need] = sizes[i];
       if (avail > 0 && need > avail) inner.style.zoom = Math.max(0.55, avail / need).toFixed(3);
     });
   }
@@ -6091,7 +6095,7 @@ ${body}
   }
 
   const HaTeX = {
-    version: '3.1.2',
+    version: '3.1.3',
     Error: hx.Error,
     toHTML, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
