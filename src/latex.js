@@ -272,6 +272,8 @@
       within: { chapter: 'part', subsection: 'section', subsubsection: 'subsection', paragraph: 'subsubsection' }, // what sets a counter back
       prefix: {},                      // what a counter's number starts with
       captions: {},                    // \captionsetup: { '' | type: { name, sep, bare } }
+      citing: {},                      // how the numbers in one \cite are set
+      dialect: {},                     // what the document class prints (src/layout.js)
       floats: {},                      // \newfloat
       colTypes: {},                    // \newcolumntype
       tab: { size: 1, sep: 6, stretch: 1 }, // font size, \tabcolsep in pt, \arraystretch
@@ -300,6 +302,11 @@
     };
 
     ctx.katexMacros = katexMacros(ctx, String(source || ''));
+    const own = ctx.dialect = hx.dialectOf(source);
+    if (own.captions) for (const k in own.captions) ctx.captions[k] = { ...own.captions[k] };
+    if (own.formats) Object.assign(ctx.formats, own.formats);
+    if (own.depth !== undefined) ctx.counters.secnumdepth = own.depth;
+    for (const [how, set] of [['c', own.cref], ['C', own.Cref]]) for (const k in set) (ctx.crefNames[k] || (ctx.crefNames[k] = {}))[how] = set[k];
     let s = String(source || '').replace(/\r\n?/g, '\n');
     // Chinese words for "Figure" and the like when the text is Chinese, not
     // for a Chinese comment or an author's name in an English paper.
@@ -430,6 +437,9 @@
       counterCommands(ctx, pre);
       for (const m of pre.matchAll(/\\hxtab\{(\w+)\}\{([^{}]*)\}/g)) setTab(ctx, m[1], m[2]);
       ctx.links = linkColours(pre);
+      ctx.citing = citingOf(s.slice(0, docStart));
+      const cref = /\\usepackage\s*(?:\[([^\]]*)\])?\s*\{(?:[^{}]*,)?\s*cleveref\s*(?:,[^{}]*)?\}/.exec(s.slice(0, docStart));
+      if (cref) ctx.cleveref = { capital: /capitali[sz]e(?!\s*=\s*false)/i.test(cref[1] || ''), full: /noabbrev/.test(cref[1] || '') };
       const bodyStart = docStart + '\\begin{document}'.length;
       const docEnd = s.indexOf('\\end{document}', bodyStart);
       s = s.slice(bodyStart, docEnd < 0 ? s.length : docEnd);
@@ -483,6 +493,15 @@
     return html;
   }
 
+  // How numbers in one \cite are set: natbib's sort&compress (and the styles
+  // that load it so), the cite package, and IEEEtran's [1], [2].
+  function citingOf(pre) {
+    const natbib = (/\\(?:usepackage|PassOptionsToPackage)\s*[\[{]([^\]}]*)[\]}]\s*\{natbib\}/.exec(pre) || [])[1] || '';
+    const venue = /\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^{}]*\b(?:cvpr|iccv|wacv|corl)/.test(pre);
+    const cite = /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:[^{}]*,)?\s*cite\s*(?:,[^{}]*)?\}/.test(pre);
+    return { sort: venue || cite || /\bsort\b/.test(natbib), compress: venue || cite || /compress/.test(natbib), apart: /\\documentclass\s*(?:\[[^\]]*\])?\s*\{(?:IEEEtran|ieeeconf|spconf)\}/.test(pre) };
+  }
+
   // The colours hyperref is told to give to links, or null when it isn't:
   // \usepackage[colorlinks,citecolor=blue]{hyperref}, \hypersetup{…}.
   function linkColours(pre) {
@@ -523,7 +542,12 @@
       const set = own && how !== 'auto' && (own[how === 'Cref' ? 'C' : 'c'] || own.c || own.C);
       if (set) { const w = plainText(ctx, set[many ? 1 : 0]); return how === 'Cref' && !own.C ? w[0].toUpperCase() + w.slice(1) : w; }
       const def = ctx.theorems[l.type];
-      const one = (def && def.title) || ctx.names[l.type];
+      let one = (def && def.title) || ctx.names[l.type];
+      if (one && how !== 'auto' && ctx.cleveref && !ctx.zh) { // the words of the cleveref package
+        const cut = how === 'cref' && !ctx.cleveref.full && { figure: 'fig.', equation: 'eq.' }[l.type];
+        if (cut) { const w = many ? cut.replace('.', 's.') : cut; return ctx.cleveref.capital ? w[0].toUpperCase() + w.slice(1) : w; }
+        if (how === 'cref' && !ctx.cleveref.capital) one = one[0].toLowerCase() + one.slice(1);
+      }
       if (!one || !many || ctx.zh) return one || '';
       return /y$/.test(one) ? one.slice(0, -1) + 'ies' : /ma$|x$/.test(one) ? one + (/x$/.test(one) ? 'es' : 's') : one + 's';
     };
@@ -675,8 +699,13 @@
       const body = readGroup(s, i);
       if (!body) continue;
       const fit = m[1].startsWith('resizebox') || m[1] === 'adjustbox';
+      // What the scaling comes to, for a printed page: w=0.9 of the line, s=0.8.
+      const arg = readGroup(s, m.index + m[0].length), said = arg ? arg.content : '';
+      const wide = m[1] === 'adjustbox' ? /(?:^|,)\s*(?:max\s+)?width\s*=\s*([\d.]*)\s*\\(?:line|text|column)width/.exec(said) : fit && /^\s*([\d.]*)\s*\\(?:line|text|column)width\s*$/.exec(said);
+      const times = m[1] === 'scalebox' && /\\begin\s*\{(?:tabular|tabu|array)/.test(body.content) && parseFloat(said);
+      const by = wide && !/max\s+width/.test(said) ? `w=${wide[1] || 1}` : times > 0 ? `s=${times}` : '';
       s = s.slice(0, m.index) +
-        (fit ? '\\begin{latexfit}' + body.content + '\\end{latexfit}' : body.content) + s.slice(body.end);
+        (fit || by ? `\\begin{latexfit}[${by}]` + body.content + '\\end{latexfit}' : body.content) + s.slice(body.end);
       re.lastIndex = m.index;
     }
     return s;
@@ -955,12 +984,16 @@
 
   // \newcommand / \def / \DeclareMathOperator / \newtheorem → registries.
   function collectDefinitions(ctx, s) {
-    const re = /\\(newcommand|renewcommand|providecommand|DeclareMathOperator|DeclarePairedDelimiterXPP|DeclarePairedDelimiterX|DeclarePairedDelimiter|DeclareRobustCommand|def|newtheorem|@addtoreset|floatname)(?![a-zA-Z])(\*?)/g;
+    const re = /\\(theoremstyle|newcommand|renewcommand|providecommand|DeclareMathOperator|DeclarePairedDelimiterXPP|DeclarePairedDelimiterX|DeclarePairedDelimiter|DeclareRobustCommand|def|newtheorem|@addtoreset|floatname)(?![a-zA-Z])(\*?)/g;
     let out = '', last = 0, m;
     while ((m = re.exec(s))) {
       let i = m.index + m[0].length;
       const kind = m[1];
-      if (kind === 'newtheorem') {
+      if (kind === 'theoremstyle') {
+        const g = readGroup(s, i); if (!g) continue;
+        ctx.theoremStyle = g.content.trim();
+        i = g.end;
+      } else if (kind === 'newtheorem') {
         const env = readGroup(s, i); if (!env) continue;
         i = env.end;
         const shared = readOptional(s, i); if (shared) i = shared.end;
@@ -969,6 +1002,7 @@
         const within = readOptional(s, i); if (within) i = within.end;
         ctx.theorems[env.content.trim()] = {
           title: title.content.trim(),
+          style: ctx.theoremStyle || 'plain',
           counter: m[2] ? null : counterName(shared ? shared.content : env.content),
         };
         if (within && !m[2]) { const c = env.content.trim(); ctx.within[c] = ctx.prefix[c] = counterName(within.content); }
@@ -1334,14 +1368,27 @@
 
   // ── Block level ──
 
-  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\appendix(?![a-zA-Z])|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage)\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
+  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\vspace\*?\s*\{[^{}]*\}|\\(?:small|med|big)skip(?![a-zA-Z])|\\appendix(?![a-zA-Z])|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage|cleardoublepage|pagebreak(?!\s*\[))\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
+
+  // \vspace{-2mm}: nothing on a web page, some room on a printed one.
+  function vskip(tex) {
+    const own = { smallskip: 3, medskip: 6, bigskip: 12 }[tex.slice(1)];
+    const m = own ? [0, own, 'pt'] : /\{\s*(-?[\d.]*)\s*(pt|bp|in|cm|mm|em|ex|pc|\\baselineskip|\\parskip)/.exec(tex);
+    const n = m && (m[1] === '' ? 1 : m[1] === '-' ? -1 : parseFloat(m[1]));
+    if (!n || !isFinite(n) || m[2] === '\\parskip') return '';
+    const unit = { bp: 'pt', '\\baselineskip': 'lh' }[m[2]] || m[2];
+    return `<div class="latex-vskip latex-vskip-${n < 0 ? 'up' : 'down'}" style="--v:${+n.toFixed(3)}${unit}"></div>`;
+  }
 
   const LAYOUT_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|par|medskip|bigskip|smallskip|vfill|noindent)(?![a-zA-Z])|\\[hv]space\*?\s*\{[^}]*\}|~|\\\\/g;
 
   function renderBlocks(ctx, s) {
-    let out = '', para = '';
-    const flush = () => {
-      const text = para.trim();
+    // joined: what follows goes on in the same paragraph, so it has no indent
+    // of its own ('first': it is the one under a heading).
+    let out = '', para = '', joined = '', later = '';
+    const flush = () => { paragraph(); out += later; later = ''; };
+    const paragraph = () => {
+      const text = para.trim(), cls = joined ? ` class="latex-${joined}"` : '';
       para = '';
       if (!text) return;
       // A paragraph made only of block-level slots is emitted bare.
@@ -1350,12 +1397,13 @@
       const bare = stripMarks(glueless).trim();
       const onlySlots = /^(\u0001\d+\u0001\s*)+$/.test(bare) &&
         bare.match(/\u0001(\d+)\u0001/g).every(t => ctx.slots[+t.slice(1, -1)].block);
-      if (onlySlots) { out += glueless.replace(MARK_RE, (x, n) => lineAnchor(n)).trim(); return; }
+      if (onlySlots) { joined = joined || 'noindent'; out += glueless.replace(MARK_RE, (x, n) => lineAnchor(n)).trim(); return; }
       const first = /^\s*\u0005(\d+)\u0005/.exec(text);
       const html = renderInline(ctx, first ? text.slice(first[0].length) : text).trim();
       if (html.replace(/<(?!img|hr|br|\u0001)[^>]*>/g, '').trim()) {
-        out += (first ? `<p data-line="${first[1]}">` : '<p>') + html + '</p>';
-      }
+        out += `<p${first ? ` data-line="${first[1]}"` : ''}${cls}>` + html + '</p>';
+        joined = '';
+      } else if (/ id="[^"]*-fnref/.test(html)) out += html; // \footnotetext by itself
     };
 
     // The marker of the line a block starts on tags that block's element.
@@ -1384,8 +1432,11 @@
         const env = m[1].trim();
         const { bodyEnd, end } = findEnd(s, env, re.lastIndex);
         const body = s.slice(re.lastIndex, bodyEnd);
+        const inText = para.trim(), was = joined;
         flush();
         out += tagLine(renderEnvironment(ctx, env, body), line);
+        // A float only interrupts the text around it.
+        joined = FLOAT_ENVS[env.replace(/\*$/, '')] || ctx.floats[env.replace(/\*$/, '')] ? (inText ? 'noindent' : was) : 'noindent';
         last = end;
         re.lastIndex = end;
       } else if (m[2]) {
@@ -1395,13 +1446,26 @@
         if (!title) continue;
         last = re.lastIndex = title.end;
         if (m[2] === 'paragraph' || m[2] === 'subparagraph') {
+          flush();
+          joined = 'runin';
           if (line) para += `\u0005${line}\u0005`;
           para += slot(ctx, '<strong class="latex-paragraph">' + renderInline(ctx, title.content) + '</strong> ', false);
           continue;
         }
         flush();
         out += tagLine(renderHeading(ctx, m[2], !!m[3], title.content, s.slice(last)), line);
+        joined = 'first';
+      } else if (/^\\(?:new|clear|cleardouble)page|^\\pagebreak/.test(tok)) {
+        // For an app that shows pages; nothing in the normal view.
+        flush();
+        out += `<div class="latex-break" data-break="${tok[1] === 'c' ? 'page' : 'column'}"></div>`;
       } else if (/^\\(hrule|rule)/.test(tok)) {
+        // A tall one is a box of ink, as in the place of a picture.
+        const box = /\{\s*([\d.]+)\s*(pt|cm|mm|in|em|ex|\\(?:line|text|column)width)\s*\}\s*\{\s*([\d.]+)\s*(pt|cm|mm|in|em|ex)\s*\}$/.exec(tok);
+        if (box && +box[1] && +box[3] * { pt: 1, cm: 28, mm: 2.8, in: 72, em: 10, ex: 4 }[box[4]] > 4) {
+          para += slot(ctx, `<span class="latex-ink" style="width:${/width/.test(box[2]) ? +box[1] * 100 + '%' : box[1] + box[2]};height:${box[3]}${box[4]}"></span>`, false);
+          continue;
+        }
         flush();
         out += tagLine('<hr class="latex-rule">', line);
       } else if (tok === '\\tableofcontents') {
@@ -1413,6 +1477,15 @@
         startAppendix(ctx);
       } else if (/^\n|^\\par/.test(tok)) {
         flush();
+        if (joined === 'noindent') joined = '';
+      } else if (/^\\(?:vspace|(?:small|med|big)skip)/.test(tok)) {
+        const v = vskip(tok), text = stripMarks(para).trim();
+        if (v && text) later += v; // under the line it stands in
+        else out += v;
+        if (line) para += `\u0005${line}\u0005`;
+      } else if (tok === '\\noindent' && !stripMarks(para).trim()) {
+        if (line) para += `\u0005${line}\u0005`;
+        joined = joined || 'noindent';
       }
       // \noindent, \maketitle, ... are dropped (their line marker stays with the text).
       else if (line) para += `\u0005${line}\u0005`;
@@ -1442,7 +1515,7 @@
     if (lbl) ctx.labels[lbl[1].trim()] = num ? { num, type, title: words } : { num: plainText(ctx, title), type: 'title', title: words };
     ctx.currentRef = num ? { num, type, title: words } : null;
     return `<h${level}${id ? ` id="${esc(id)}"` : ''}>` +
-      (num ? `<span class="latex-secnum">${num}</span>` : '') +
+      (num ? `<span class="latex-secnum">${ctx.dialect.number && !(ctx.appendix && ctx.dialect.formats && kind === 'section') ? ctx.dialect.number(num, kind, ctx.counters[kind]) : num}</span>` : '') +
       words + `</h${level}>`;
   }
 
@@ -1527,7 +1600,10 @@
       const g = readGroup(body, 0);
       return '<div class="latex-fit"><div>' + renderBlocks(ctx, g ? body.slice(g.end) : body) + '</div></div>';
     }
-    if (env === 'latexfit') return '<div class="latex-fit"><div>' + renderBlocks(ctx, body) + '</div></div>';
+    if (env === 'latexfit') {
+      const o = readOptional(body, 0), by = o && /^([ws])=([\d.]+)$/.exec(o.content.trim());
+      return `<div class="latex-fit"${by ? ` data-${by[1] === 'w' ? 'width' : 'scale'}="${by[2]}"` : ''}><div>` + renderBlocks(ctx, o ? body.slice(o.end) : body) + '</div></div>';
+    }
     if (env === 'minipage') {
       const w = readGroup(body, afterOptions(body, 0));
       const width = w ? cssWidth(w.content) : '';
@@ -1724,7 +1800,7 @@
     // What is set in a float ends with it.
     const state = { captions: ctx.captions, rowColors: ctx.rowColors, tab: ctx.tab, formats: ctx.formats, names: ctx.names };
     ctx.formats = { ...ctx.formats };
-    let wrap = '', wide = '';
+    let wrap = '', wide = '', place = '';
     if (env === 'wrapfigure' || env === 'wraptable') { // [lines]{r}[overhang]{width}
       let j = afterOptions(body, 0);
       const side = readGroup(body, j); if (side) j = afterOptions(body, side.end);
@@ -1736,7 +1812,7 @@
     } else if (env === 'SCfigure') body = body.slice(afterOptions(body, 0));
     else {
       const o = readOptional(body, 0); // placement like [htbp]
-      if (o && /^[!htbpHtLRl]*$/.test(o.content.trim())) body = body.slice(o.end);
+      if (o && /^[!htbpHtLRl]*$/.test(o.content.trim())) { body = body.slice(o.end); place = o.content.trim(); }
     }
     body = body.replace(/\\captionsetup\s*(?:\[([^\]]*)\])?\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, (m, type, opts) => {
       ctx.captions = { ...ctx.captions };
@@ -1780,7 +1856,7 @@
       ? renderAlgorithm2e(ctx, lab.body) : renderBlocks(ctx, lab.body);
     ctx.currentRef = prev;
     Object.assign(ctx, state);
-    return `<figure class="latex-float latex-float-${kind}${wrap}"${wide}${lab.id ? ` id="${esc(lab.id)}"` : ''}>${html}</figure>`;
+    return `<figure class="latex-float latex-float-${kind}${wrap}"${wide}${place ? ` data-place="${place}"` : ''}${lab.id ? ` id="${esc(lab.id)}"` : ''}>${html}</figure>`;
   }
 
   // A captioned minipage inside a float is a float of its own (side-by-side figures).
@@ -2057,10 +2133,11 @@
     if (/^<p[ >]/.test(html)) html = html.replace(/^(<p[^>]*>)/, (m) => m + head);
     else html = '<p>' + head + '</p>' + html;
     if (isProof) {
-      const qed = `<span class="latex-qed">${esc(ctx.names.qed || '∎')}</span>`;
+      const qed = `<span class="latex-qed">${esc(ctx.names.qed || '□')}</span>`;
       html = html.endsWith('</p>') ? html.slice(0, -4) + qed + '</p>' : html + qed;
     }
-    return `<div class="latex-theorem latex-${isProof ? 'proof' : 'thm'}"${id ? ` id="${esc(id)}"` : ''}>${html}</div>`;
+    const look = isProof ? 'proof' : `thm${/^(?:definition|remark)$/.test(def.style || '') ? ` latex-thm-${def.style}` : ''}`;
+    return `<div class="latex-theorem latex-${look}"${id ? ` id="${esc(id)}"` : ''}>${html}</div>`;
   }
 
   // ── Tables ──
@@ -2795,10 +2872,19 @@
           else html = `(${keys.map(k => L(k, Y(k))).join(', ')}${N})`; // citeyearpar
           return { html: `<span class="latex-cite latex-cite-ay">${html}</span>`, end: a.end };
         }
-        const links = keys.map(k =>
-          `<a class="latex-cite-link" href="#${href(k)}">${ctx.bib[k] || esc(k)}</a>`).join(', ');
+        const how = ctx.citing, link = (k) => `<a class="latex-cite-link" href="#${href(k)}">${ctx.bib[k] || esc(k)}</a>`;
         const note = post ? ', ' + post : '';
-        return { html: `<span class="latex-cite">[${links}${note}]</span>`, end: a.end };
+        const known = how.sort ? keys.filter(k => ctx.bib[k]).sort((x, y) => ctx.bib[x] - ctx.bib[y]).concat(keys.filter(k => !ctx.bib[k])) : keys;
+        // Three numbers in a row or more are a range.
+        const parts = [];
+        for (let i = 0; i < known.length;) {
+          let j = i;
+          while (how.compress && ctx.bib[known[j + 1]] === ctx.bib[known[j]] + 1) j++;
+          if (j - i > 1) { parts.push([link(known[i]), link(known[j])]); i = j + 1; } else parts.push([link(known[i++])]);
+        }
+        const html = how.apart ? parts.map((p, i) => p.map((x, k) => `[${x}${note && i === parts.length - 1 && k === p.length - 1 ? note : ''}]`).join('–')).join(', ')
+          : `[${parts.map(p => p.join('–')).join(', ')}${note}]`;
+        return { html: `<span class="latex-cite">${html}</span>`, end: a.end };
       }
       case 'caption': {
         const a = readArg(s, end);

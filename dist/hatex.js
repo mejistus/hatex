@@ -1,4 +1,4 @@
-/*! hatex v3.3.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.4.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -716,12 +716,21 @@ const hx = {};
             if (end > 0) { copy(end + 1); continue; }
           }
         }
+        // \fontsize{8}{10}: the size command next to it.
+        if (name === 'fontsize') {
+          const a = groupAt(s, at), b = a && groupAt(s, a.end), n = a && parseFloat(a.text);
+          if (b && n > 0) {
+            const by = n / 10, near = [['tiny', 0.5], ['scriptsize', 0.7], ['footnotesize', 0.8], ['small', 0.9], ['normalsize', 1], ['large', 1.2], ['Large', 1.44], ['LARGE', 1.73], ['huge', 2.07], ['Huge', 2.49]];
+            put(`\\${near.reduce((x, y) => (Math.abs(y[1] - by) < Math.abs(x[1] - by) ? y : x))[0]} `, b.end);
+            continue;
+          }
+        }
         // Lengths and page settings carry nothing to show.
         const len = /^(?:tabcolsep|arraycolsep|parindent|parskip|baselineskip|lineskip|topsep|itemsep|parsep|partopsep|leftmargin|floatsep|textfloatsep|intextsep|dblfloatsep|dbltextfloatsep|abovecaptionskip|belowcaptionskip|abovedisplayskip|belowdisplayskip|abovedisplayshortskip|belowdisplayshortskip|fboxsep|fboxrule|arrayrulewidth|aboverulesep|belowrulesep|cmidrulekern|heavyrulewidth|lightrulewidth|spaceskip|xspaceskip|columnsep|hsize|looseness|tolerance|emergencystretch|hbadness|vbadness|interfootnotelinepenalty|clubpenalty|widowpenalty|hskip|kern|penalty|vskip|jot|hangindent|hangafter|leftskip|rightskip|parfillskip|lineskiplimit|hfuzz|vfuzz|hoffset|voffset|textwidth|textheight|oddsidemargin|evensidemargin|topmargin|headheight|headsep|footskip|marginparwidth|marginparsep|doublerulesep|extrarowheight|belowcaptionskip)$/.test(name) &&
           /^\s*=?\s*(?:-?[\d.]+\s*\\?[a-zA-Z@]*(?:\s*(?:plus|minus)\s*-?[\d.]+\s*[a-z]+)*|\\[a-zA-Z]+)/.exec(s.slice(at));
         if (len) {
           const v = /^[ \t]*=?[ \t]*(?:-?[\d.]+[ \t]*(?:(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?![a-zA-Z])|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))?(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp|fil+))*|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))/.exec(s.slice(at));
-          if (v) { put(name === 'hskip' ? ' ' : name === 'tabcolsep' ? tabSep(v[0].replace(/^\s*=?\s*/, '')) : '', at + v[0].length); continue; }
+          if (v) { put(name === 'hskip' ? ' ' : name === 'vskip' ? `\\vspace{${v[0].replace(/^[\s=]+/, '').replace(/\s*(?:plus|minus)[^]*$/, '')}}` : name === 'tabcolsep' ? tabSep(v[0].replace(/^\s*=?\s*/, '')) : '', at + v[0].length); continue; }
         }
         if (name === 'setlength' || name === 'addtolength' || name === 'settowidth') {
           const h = /^\s*(?:\{\s*\\[a-zA-Z@]+\s*\}|\\[a-zA-Z@]+)\s*/.exec(s.slice(at));
@@ -991,6 +1000,345 @@ const hx = {};
   }
 
   hx.packages = { colour, modelColour, number, unit, chem, countAs, UNIT };
+})();
+
+// ── src/layout.js ──
+// The page a document is printed on, as its class and style files set it:
+// paper, text block, columns, type sizes, headings, the space around floats.
+//
+// hx.venueOf(source)   → 'cvpr', 'ieee', … or '' for LaTeX's own classes
+// hx.pageSetup(source) → { name, width, height, columns, top, left, …, vars,
+//                          classes } for a page of its text, in CSS pixels
+//
+// The numbers are measured from pdfLaTeX's own output, in TeX points:
+// distances go from one baseline to the next, as TeX counts them, and are
+// turned into the margins that give the same distances in a browser.
+(function () {
+  'use strict';
+
+  const PT = 96 / 72.27; // CSS pixels in a TeX point
+  const A4 = [597.5, 845.05], LETTER = [614.3, 794.97];
+
+  // Fonts: the ones pdfLaTeX embeds, by the names they have elsewhere.
+  const SERIF = '"Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif';
+  const FONTS = {
+    cm: `"Latin Modern Roman", "LM Roman 10", "CMU Serif", KaTeX_Main, "STIX Two Text", ${SERIF}`,
+    times: `"Times New Roman", "Nimbus Roman", "TeX Gyre Termes", "Liberation Serif", Times, ${SERIF}`,
+    palatino: `"Palatino Linotype", Palatino, "TeX Gyre Pagella", "URW Palladio L", "P052", ${SERIF}`,
+    libertine: `"Linux Libertine O", "Libertinus Serif", "Linux Libertine", "Times New Roman", "Nimbus Roman", ${SERIF}`,
+    helvetica: 'Helvetica, "Nimbus Sans", "TeX Gyre Heros", Arial, "Liberation Sans", sans-serif',
+    cmss: 'KaTeX_SansSerif, "Latin Modern Sans", "CMU Sans Serif", Helvetica, Arial, sans-serif',
+  };
+
+  // ── Classes and styles ──
+  // Styles of type: b bold, i italic, c small capitals, u capitals, m centred,
+  // l at the left, r run in with the text, s sans serif, n indented.
+  //   size  [type, line]             title, author  [size, line, style]
+  //   text  [width, height]          at   [left, top] of the text on the page
+  //   head  title: from the top of the text to its baseline, to the authors,
+  //         and from the last of them to the abstract
+  //   box   the least distance from the top of the text to the abstract
+  //   abs   [head size, line, style, → text, size, line, inset, text style]
+  //   h1…h3 [size, line, style, from the text above, to the text below]
+  //   par   [style, from the text above]
+  //   list  [first item, between items, inset]
+  //   cap   [size, line, from the picture, style, style of the label]
+  //   bib   [size, line, between entries], note [size, line]
+  //   rules [above the title, below it, from the first to the title, from it to
+  //         the second]
+  //   floats [to the text, between two, in the text]
+  const article = (n) => ({
+    10: { size: [10, 12], indent: 15, title: [17.28, 22, ''], author: [12, 14, ''], head: [52, 29, 33], abs: [9, 11, 'bm', 16, 9, 11, 25, 'n'], h1: [14.4, 18, 'b', 33.1, 21.9], h2: [12, 14, 'b', 28, 18.5], h3: [10, 12, 'b', 26, 18.5], par: ['b', 26], list: [20, 20, 25], cap: [10, 12, 22], bib: [10, 12, 20], note: [8, 9.5], tables: 17 },
+    11: { size: [10.95, 13.6], indent: 17, title: [17.28, 22, ''], author: [12, 14, ''], head: [54.9, 30.4, 35], abs: [10, 12, 'bm', 17, 10, 12, 27.4, 'n'], h1: [14.4, 18, 'b', 34.5, 24.4], h2: [12, 14, 'b', 29.3, 20.7], h3: [10.95, 13.6, 'b', 28.9, 20.7], par: ['b', 28.9], list: [22.6, 22.6, 27.4], cap: [10.95, 13.6, 23.6], bib: [10.95, 13.6, 22.6], note: [9, 11], tables: 19.1 },
+    12: { size: [12, 14.5], indent: 17.6, title: [20.74, 25, ''], author: [14.4, 18, ''], head: [60.5, 35.6, 40], abs: [10.95, 13.6, 'bm', 19, 10.95, 13.6, 29.4, 'n'], h1: [17.28, 22, 'b', 40.1, 26.4], h2: [14.4, 18, 'b', 34.8, 22.2], h3: [12, 14.5, 'b', 31.3, 22.2], par: ['b', 31.3], list: [24.5, 24.5, 29.4], cap: [12, 14.5, 24.5], bib: [12, 14.5, 24.5], note: [10, 12], tables: 20.5 },
+  }[n]);
+  // The text block of article, report and book.
+  const TEXT = { 10: { w: 345, a4: [598, 126.3], letter: [550, 125.3] }, 11: { w: 360, a4: [595.8, 127.3], letter: [541.4, 130.3] }, 12: { w: 390, a4: [592, 129.3], letter: [548.5, 126.3] } };
+
+  const CVPR = {
+    page: LETTER, text: [496.9, 641.4], at: [58.7, 72.3], sep: 22.6, columns: 2, font: 'times', size: [10, 12], indent: 12, foot: 30,
+    title: [14.4, 18, 'b'], author: [12, 14, ''], head: [45.1, 38, 40], abs: [12, 14, 'bm', 25, 10, 12, 0, 'i'],
+    h1: [12, 14, 'b', 24, 19], h2: [10.95, 12, 'b', 20, 17], h3: [10, 12, 'b', 18, 15], par: ['b', 26.6], list: [12, 12, 10],
+    cap: [9, 11, 18], bib: [9, 11, 12], note: [8, 9.5], subcap: [8, 9.5], tables: 17, compact: true,
+  };
+  const IEEE = {
+    page: LETTER, text: [516, 672], at: [49.1, 47.1], sep: 12, columns: 2, font: 'times', size: [10, 12], indent: 10, foot: 0,
+    title: [24, 28, ''], author: [11, 13.4, ''], head: [24.4, 31.5, 39], abs: [9, 10, 'birn', 0, 9, 10, 0, 'b'],
+    h1: [10, 12, 'cm', 18.7, 15.1], h2: [10, 12, 'i', 18.7, 15.1], h3: [10, 12, 'irn', 12, 0], par: ['in', 12], list: [14, 12, 20],
+    cap: [8, 9, 18], bib: [8, 9, 9], note: [8, 9], floats: [18.6, 10.2, 18.6], tables: 14.2, tableSize: [8, 9], first: 10,
+  };
+  const NEURIPS = {
+    page: LETTER, text: [397.5, 650.4], at: [108.4, 72.3], font: 'times', size: [10, 10.95], indent: 0, skip: 5.5, foot: 30,
+    title: [17.28, 20, 'b'], author: [10, 10.95, 'B'], head: [41.2, 56, 40], rules: [4, 1, 31, 20], abs: [12, 14, 'bm', 25, 10, 10.95, 36, ''],
+    h1: [12, 14, 'b', 28.5, 23.2], h2: [10, 10.95, 'b', 24.5, 20], h3: [10, 10.95, 'b', 23.2, 18.7], par: ['b', 23.2], list: [20.4, 14.9, 36],
+    cap: [10, 10.95, 17.9], bib: [9, 10, 15.5], note: [9, 10], tables: 16,
+  };
+  const ICLR = {
+    ...NEURIPS, at: [108.4, 82.2], size: [10, 11], skip: 6, title: [17.28, 20, 'cl'], author: [10, 11, 'Bl'], head: [11.7, 31.2, 41], rules: null,
+    abs: [12, 14, 'cm', 25, 10, 11, 36, ''], h1: [12, 14, 'c', 29, 23.7], h2: [10, 11, 'c', 25.1, 20.6], h3: [10, 11, 'c', 23.7, 19.2],
+    par: ['b', 23.7], list: [21, 15, 36], cap: [10, 11, 21], bib: [10, 11, 19],
+  };
+  const LLNCS = {
+    page: LETTER, text: [347.1, 549.1], at: [135.3, 116.3], font: 'cm', size: [10, 12], indent: 15, foot: 0,
+    title: [14.4, 17, 'b'], author: [10, 12, ''], affil: [9, 11, ''], head: [10, 38, 41], abs: [9, 11, 'br', 0, 9, 11, 28.5, ''],
+    h1: [12, 14, 'b', 32, 24], h2: [10, 12, 'b', 30, 20], h3: [10, 12, 'br', 30, 0], par: ['i', 24], list: [20, 12, 17], dash: true,
+    cap: [9, 11, 21, '', 'b'], bib: [9, 11, 11], note: [9, 11], floats: [22.8, 12, 20], tables: 16, tableSize: [9, 11], numbers: '.',
+  };
+  const ACL = {
+    page: A4, text: [455.2, 704.6], at: [71.1, 71.1], sep: 17.1, columns: 2, font: 'times', size: [10.95, 13.6], indent: 11, foot: 30,
+    title: [14.4, 16, 'b'], author: [12, 14, 'B'], box: 161, head: [19, 49, 40], abs: [12, 14, 'bm', 21, 10, 12, 17, ''],
+    h1: [12, 14, 'b', 23.9, 21], h2: [10.95, 13.6, 'b', 22.5, 17.5], h3: [10.95, 13.6, 'b', 21, 16.1], par: ['b', 21], list: [22.6, 22.6, 21.9],
+    cap: [10, 12, 18.4], bib: [10, 11, 15.5], note: [9, 10], tables: 19.1,
+  };
+  const AISTATS = {
+    page: LETTER, text: [487.8, 668.5], at: [63.2, 72.3], sep: 18.1, columns: 2, font: 'cm', size: [10, 12], indent: 0, skip: 6, foot: 30,
+    title: [14.4, 18, 'b'], author: [10, 12, 'B'], head: [39, 50, 35], rules: [4, 1, 27, 22], abs: [12, 14, 'bm', 27, 10, 12, 20, ''],
+    h1: [12, 14, 'b', 28.6, 24.5], h2: [10, 12, 'b', 25.7, 21.4], h3: [10, 12, 'b', 24.5, 20.2], par: ['b', 24.5], list: [26, 20, 20],
+    cap: [10, 12, 22], bib: [10, 12, 20], note: [9, 10], tables: 17,
+  };
+  const VENUES = {
+    cvpr: CVPR,
+    neurips: NEURIPS,
+    corl: { ...NEURIPS, size: [10, 12], head: [24.6, 34, 47], rules: null, abs: [10, 12, 'br', 0, 10, 10.95, 36, ''], h1: [12, 14, 'b', 28.8, 24.2], h2: [10, 12, 'b', 24.5, 21.1], h3: [10, 12, 'b', 23.2, 19.7], par: ['b', 24.2], list: [21.5, 16, 36], cap: [9, 10, 17.9] },
+    iclr: ICLR,
+    colm: { ...ICLR, font: 'palatino', title: [14.4, 16, 'bl'], head: [10.3, 34.7, 40], abs: [12, 14, 'bm', 25, 10, 11, 36, ''], h1: [12, 14, 'b', 29.4, 24], h2: [10, 11, 'b', 25.4, 20.8], h3: [10, 11, 'bi', 24, 19.3], par: ['b', 24], list: [21, 15, 36] },
+    tmlr: { ...ICLR, font: 'cm', sans: 'cmss', text: [469.8, 650.4], at: [72.3, 82.2], size: [10, 12], title: [17.28, 22, 'bls'], author: [10, 12, 'Bl'], head: [12, 39.7, 40], abs: [12, 14, 'bms', 31, 10, 12, 36, ''], h1: [12, 14, 'bs', 28.6, 24.5], h2: [10, 12, 'bs', 25.7, 21.4], h3: [10, 12, 'bs', 24.5, 20.2], par: ['b', 24.5], list: [26, 20, 36], cap: [10, 12, 22], bib: [10, 12, 20], note: [8, 9.5], tables: 17 },
+    icml: { ...AISTATS, font: 'times', text: [487.8, 650.4], at: [55.6, 67.3], foot: 25, rules: [1, 1, 26, 19], head: [37, 50, 13], abs: [12, 14, 'bm', 19, 10, 12, 20, ''], h1: [12, 14, 'b', 28.7, 19.4], h2: [10, 12, 'b', 25.2, 18.7], h3: [10, 12, 'c', 23.8, 18.7], par: ['b', 24.7], cap: [9, 10, 21, '', 'i'] },
+    aistats: AISTATS,
+    uai: { ...AISTATS, font: 'times', at: [54.8, 63.2], head: [39, 56, 40], abs: [12, 14, 'bm', 36, 10, 12, 18, ''], h1: [12, 14, 'bu', 30, 24.5], h2: [10, 12, 'bu', 26.5, 22], h3: [10, 12, 'b', 24, 23.9], par: ['b', 23.9], list: [21.9, 15.9, 20], cap: [10, 12, 18.4] },
+    acl: ACL,
+    aaai: { ...ACL, page: LETTER, text: [505.9, 650.4], at: [54.2, 54.2], sep: 27.1, size: [10, 11], indent: 10, foot: 0, box: 172, head: [55.1, 33.3, 40], affil: [10, 12, ''], abs: [10, 11, 'bm', 17.5, 9, 10, 10, ''], h1: [12, 14, 'bm', 23, 14], h2: [10.95, 12, 'b', 21, 14], h3: [10, 11, 'br', 17, 0], par: ['b', 17], list: [15, 13.5, 13], cap: [10, 11, 21], bib: [9, 10, 12.5], tables: 16 },
+    ijcai: { ...ACL, page: LETTER, text: [505.9, 650.4], at: [54.2, 54.2], sep: 18.1, size: [10, 11], indent: 10, foot: 0, box: 172, head: [46.1, 46.1, 40], abs: [12, 14, 'bm', 20, 10, 11, 20, ''], h1: [12, 14, 'b', 24, 15], h2: [10.95, 12, 'b', 20, 14], h3: [10, 11, 'b', 17, 12], par: ['b', 15], list: [15, 15, 20], cap: [10, 11, 21], bib: [9, 10, 12], floats: [16, 12, 12], tables: 16 },
+    ieee: IEEE,
+    ieeejournal: { ...IEEE, text: [516, 696], at: [49.1, 52.7], head: [24.4, 23.4, 47], h1: [10, 12, 'cm', 25.5, 15.1], h2: [10, 12, 'i', 27.7, 15.1] },
+    ieeecs: { ...IEEE, font: 'palatino', sans: 'helvetica', text: [517.9, 706.6], at: [48.2, 40.4], size: [9.54, 11.58], indent: 14.3, first: 0, title: [24.1, 28.1, 's'], author: [11, 13.5, 's'], head: [34, 28.9, 92], abs: [8, 9, 'brs', 0, 8, 9, 0, 's'], h1: [11, 13.5, 'bcs', 29.2, 14.7], h2: [9.54, 11.58, 'bs', 27.2, 14.7], h3: [9.54, 11.58, 'is', 22.8, 13.8], par: ['n', 11.6], list: [17.6, 11.6, 19.1], cap: [8, 9, 20.3, 's', 's'], bib: [8, 9, 9] },
+    ieeeconf: { ...IEEE, text: [505.9, 684], at: [54.2, 50.3], sep: 14.5, title: [16, 20, ''], head: [35, 31.5, 40], floats: [20.4, 12, 12] },
+    llncs: LLNCS,
+    acm: {
+      page: LETTER, text: [506.3, 626], at: [54, 84], sep: 24, columns: 2, font: 'libertine', sans: 'helvetica', size: [9, 11], indent: 10, foot: 0,
+      title: [17.28, 20, 'bs'], author: [12, 14, ''], affil: [10, 12, ''], head: [12, 23.8, 20], abs: [10.95, 13, 'b', 13.8, 9, 11, 0, ''],
+      h1: [10.95, 13, 'b', 21.2, 13.8], h2: [10.95, 13, 'b', 21.2, 13.8], h3: [9, 11, 'ir', 16.4, 0], par: ['in', 16.4], list: [12.9, 11, 28.7],
+      cap: [9, 11, 19.7, 'b', 'b'], bib: [7, 8, 8], note: [7, 8], floats: [15, 12, 12], tables: 15.5,
+    },
+    jmlr: { page: LETTER, text: [433.6, 614.3], at: [90.3, 91.2], font: 'cm', size: [10.95, 13.6], indent: 17, foot: 30, title: [14.4, 18, 'b'], author: [10.95, 13.6, 'Bl'], head: [22, 32.8, 38], abs: [12, 14, 'bm', 16, 10, 12, 20, ''], h1: [12, 14, 'b', 31.3, 20.8], h2: [10.95, 13.6, 'b', 28.1, 19.4], h3: [10.95, 13.6, 'c', 26.6, 19.4], par: ['b', 20.7], list: [22.6, 22.6, 27.4], cap: [10.95, 13.6, 23.6], bib: [10.95, 13.6, 22.6], note: [9, 11], tables: 19.1 },
+    interspeech: { page: A4, text: [483.7, 668.6], at: [57.8, 74.3], sep: 28.5, columns: 2, font: 'times', size: [9, 11], indent: 15, foot: 0, title: [14.4, 18, 'b'], author: [12, 14, 'i'], affil: [10, 12, ''], head: [45.7, 26, 34], abs: [12, 14, 'bm', 18, 9, 11, 0, ''], h1: [12, 14, 'bm', 23.7, 15.7], h2: [9, 11, 'b', 20.9, 15.7], h3: [9, 11, 'i', 20.9, 15.7], par: ['i', 23.6], list: [12.4, 12.4, 9], cap: [9, 11, 17.3, 'i', ''], bib: [8, 9.5, 11], note: [8, 9.5], tables: 15.5 },
+    icassp: { page: LETTER, text: [505.9, 650.4], at: [54.2, 72.3], sep: 17.3, columns: 2, font: 'times', size: [9, 10.8], indent: 15, foot: 0, title: [14.4, 18, 'bmu'], author: [12, 14, 'im'], affil: [12, 14, ''], head: [40, 28, 40], abs: [9, 11, 'bmu', 16, 9, 10.8, 0, ''], h1: [9, 11, 'bmu', 27, 17], h2: [9, 11, 'b', 24, 15], h3: [9, 11, 'i', 22, 14], par: ['b', 22], list: [18, 18, 20], cap: [9, 10.8, 19, '', 'b'], bib: [9, 10.8, 14], note: [8, 9.5], tables: 15 },
+  };
+
+  // From the last line of the abstract to the first heading.
+  const AFTER = { cvpr: 36, neurips: 33.5, iclr: 34, icml: 37.7, acl: 24, aaai: 28, ieee: 18.7, ieeejournal: 31.1, ieeecs: 34.8, ieeeconf: 18.7, ijcai: 29, llncs: 34, acm: 20.7, jmlr: 31.3, tmlr: 37.6, colm: 34.4, corl: 28.5, aistats: 37.6, uai: 37.6, interspeech: 34.2, icassp: 30 };
+  // From a caption above a table to the table's first row.
+  const ABOVE = { cvpr: 25.3, neurips: 19.4, iclr: 12.4, icml: 13.1, acl: 27.1, aaai: 12.4, ieee: 20.6, ieeejournal: 20.6, ieeecs: 23.3, ieeeconf: 22.1, ijcai: 12.4, llncs: 22.3, acm: 26.3, jmlr: 14.5, tmlr: 13, colm: 12.5, corl: 19.4, aistats: 13, uai: 25.6, interspeech: 24, icassp: 14 };
+
+  // Which of them a source uses. The class is asked first, then its styles.
+  const preamble = (source) => {
+    const m = hx.mask(String(source || '').replace(/\r\n?/g, '\n')), end = m.indexOf('\\begin{document}');
+    return end < 0 ? (/\\documentclass/.test(m) ? m : '') : m.slice(0, end);
+  };
+  function classOf(pre) {
+    const c = /\\documentclass\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/.exec(pre);
+    return { name: c ? c[2].trim() : '', options: c ? (c[1] || '').split(',').map(o => o.trim()).filter(Boolean) : [] };
+  }
+  const stylesOf = (pre) => [...pre.matchAll(/\\(?:usepackage|RequirePackage)\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/g)]
+    .flatMap(m => m[2].split(',').map(n => ({ name: n.trim().replace(/^.*\//, ''), options: m[1] || '' })));
+  function venueOf(source) {
+    const pre = preamble(source), { name, options } = classOf(pre);
+    if (/^IEEEtran$/i.test(name)) return options.includes('compsoc') ? 'ieeecs' : options.some(o => /^(?:conference|technote)$/.test(o)) ? 'ieee' : 'ieeejournal';
+    if (/^ieeeconf$/i.test(name)) return 'ieeeconf';
+    if (/^(?:llncs|svproc)$/i.test(name)) return 'llncs';
+    if (/^acmart$/i.test(name)) return 'acm';
+    if (/^interspeech/i.test(name)) return 'interspeech';
+    if (/^uai\d*/i.test(name)) return 'uai';
+    if (/^jmlr/i.test(name)) return 'jmlr';
+    for (const { name: s } of stylesOf(pre)) {
+      const v = /^(cvpr|iccv|wacv|3dv|neurips|nips|iclr|icml|acl|emnlp|naacl|eacl|coling|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|spconf|interspeech)(?![a-z])/i.exec(s.replace(/^jmlr2e.*/, 'jmlr'));
+      if (v) return { iccv: 'cvpr', wacv: 'cvpr', '3dv': 'cvpr', nips: 'neurips', emnlp: 'acl', naacl: 'acl', eacl: 'acl', coling: 'acl', spconf: 'icassp' }[v[1].toLowerCase()] || v[1].toLowerCase();
+    }
+    return '';
+  }
+
+  // "1.5in", "2\\baselineskip", ".9\\textwidth" → TeX points, or null.
+  function length(text, at) {
+    const m = /^\s*(-?[\d.]+|-?(?=\\))\s*(?:true\s*)?(pt|bp|in|cm|mm|pc|em|ex|px|sp|\\[a-zA-Z]+)/.exec(String(text || ''));
+    if (!m) return /^\s*0+\.?0*\s*$/.test(text) ? 0 : null;
+    const n = m[1] === '' ? 1 : m[1] === '-' ? -1 : parseFloat(m[1]);
+    const one = { pt: 1, bp: 1.00375, in: 72.27, cm: 28.4528, mm: 2.84528, pc: 12, px: 1.00375, sp: 1 / 65536, em: at.size[0], ex: at.size[0] * 0.43, '\\baselineskip': at.size[1], '\\textwidth': at.text[0], '\\linewidth': at.text[0], '\\paperwidth': at.page[0], '\\paperheight': at.page[1], '\\textheight': at.text[1], '\\parindent': at.indent, '\\parskip': at.skip || 0 }[m[2]];
+    return one === undefined || Number.isNaN(n) ? null : n * one;
+  }
+  const keysOf = (text) => {
+    const out = {};
+    for (const m of String(text || '').matchAll(/([a-zA-Z4-5]+)\s*(?:=\s*(\{[^{}]*\}|[^,]*))?(?:,|$)/g)) out[m[1]] = m[2] === undefined ? true : m[2].replace(/^\{|\}$/g, '').trim();
+    return out;
+  };
+
+  // The geometry package: what is given decides, the rest is shared out.
+  function geometry(at, text, whole) {
+    const o = keysOf(text), L = (k) => (typeof o[k] === 'string' ? length(o[k], at) : null);
+    if (o.a4paper || o.paper === 'a4paper') at.page = A4;
+    if (o.letterpaper || o.paper === 'letterpaper') at.page = LETTER;
+    for (const [k, i] of [['paperwidth', 0], ['paperheight', 1]]) if (L(k) > 0) at.page = at.page.map((v, j) => (j === i ? L(k) : v));
+    const [pw, ph] = at.page;
+    const pair = (k) => { const v = typeof o[k] === 'string' ? o[k].split(/[,:]/).map(x => length(x, at)) : []; return [v[0] ?? null, v[1] ?? v[0] ?? null]; };
+    const first = (...v) => { for (const x of v) if (x != null) return x; return null; };
+    const [ml, mr] = pair('hmargin'), [mt, mb] = pair('vmargin'), all = L('margin');
+    const total = typeof (o.total || o.body || o.text) === 'string' ? (o.total || o.body || o.text).split(',').map(x => length(x, at)) : [];
+    let left = first(L('left'), L('lmargin'), L('inner'), L('innermargin'), ml, all), right = first(L('right'), L('rmargin'), L('outer'), L('outermargin'), mr, all);
+    let top = first(L('top'), L('tmargin'), mt, all), bottom = first(L('bottom'), L('bmargin'), mb, all);
+    const scale = parseFloat(o.scale) || 0.7;
+    let w = first(L('textwidth'), L('width'), total[0]), h = first(L('textheight'), L('height'), total[1]);
+    if (typeof o.lines === 'string' && +o.lines) h = +o.lines * at.size[1];
+    if (w == null && left != null && right == null) right = left; else if (w == null && left == null && right != null) left = right;
+    if (w == null) w = left != null ? pw - left - right : (parseFloat(o.hscale) || scale) * pw;
+    if (left == null) left = right != null ? pw - w - right : (pw - w) / 2;
+    if (h == null) {
+      if (top != null && bottom != null) h = ph - top - bottom;
+      else if (top == null && bottom == null) h = (parseFloat(o.vscale) || scale) * ph;
+      else { if (top == null) top = bottom * 2 / 3; else bottom = top * 3 / 2; h = ph - top - bottom; }
+    }
+    if (top == null) top = bottom != null ? ph - h - bottom : (ph - h) * 2 / 5;
+    if (!(w > 60 && h > 60) || (whole && !Object.keys(o).length)) return;
+    at.text = [w, h];
+    at.at = [left, top];
+    if (L('columnsep') != null) at.sep = L('columnsep');
+    if (L('footskip') != null) at.foot = L('footskip');
+    if (o.twocolumn) at.columns = 2;
+  }
+
+  function pageSetup(source, options) {
+    const pre = preamble(source), cls = classOf(pre), styles = stylesOf(pre), venue = venueOf(source);
+    const has = (re) => styles.some(s => re.test(s.name));
+    const zh = /^ctex/.test(cls.name) || has(/^ctex$/) || (options && options.zh);
+    let at;
+    if (venue) at = { columns: 1, skip: 0, sep: 10, ...VENUES[venue] };
+    else {
+      const o = cls.options.join(',');
+      const n = /\b12pt\b/.test(o) ? 12 : /\b11pt\b/.test(o) ? 11 : 10;
+      at = { ...article(n), font: 'cm', skip: 0, sep: 10, foot: 30, columns: cls.options.includes('twocolumn') ? 2 : 1, page: /letterpaper/.test(o) ? LETTER : A4 };
+      const t = TEXT[n], [h, top] = at.page === A4 ? t.a4 : t.letter;
+      const w = at.columns === 2 ? at.page[0] - 146 : t.w;
+      at.text = [w, h];
+      at.at = [(at.page[0] - w) / 2, top];
+      if (at.columns === 2) Object.assign(at, { indent: n === 10 ? 10 : 11, list: [at.list[0], at.list[1], n === 10 ? 20 : 21.9], head: [42, at.head[1], at.head[2]], abs: [at.h1[0], at.h1[1], 'b', at.h1[4], ...at.size, 0, ''] });
+      if (cls.name === 'elsarticle') Object.assign(at, { title: [17.28, 22, ''], numbers: '.' });
+      if (/^ctex/.test(cls.name) && /\\section|\\begin/.test(source)) at.h1 = [at.h1[0], at.h1[1], 'bm', at.h1[3], at.h1[4]];
+    }
+    if (venue === 'acm' && !cls.options.some(o => /^(?:sigconf|sigplan|sigchi)$/.test(o))) Object.assign(at, { columns: 1, text: [395.8, 595.8], at: [109.2, 84], size: [10, 12] });
+    if (/\bonecolumn\b/.test(cls.options.join(','))) at.columns = 1;
+    if (options && options.columns) at.columns = options.columns;
+    if (venue === 'cvpr' && !styles.some(s => /^(?:cvpr|iccv|wacv|3dv)/i.test(s.name) && /pagenumbers|review/.test(s.options))) at.foot = 0;
+
+    // ── What the document sets itself ──
+    if (has(/^(?:times|mathptmx|newtxtext|txfonts|stix2?|tgtermes)$/)) at.font = 'times';
+    else if (has(/^(?:mathpazo|palatino|newpxtext|pxfonts|tgpagella)$/)) at.font = 'palatino';
+    else if (has(/^(?:libertine|libertinus|newlibertine)$/)) at.font = 'libertine';
+    else if (has(/^(?:helvet|lmodern)$/) && !venue) at.font = 'cm';
+    if (has(/^parskip$/)) Object.assign(at, { indent: 0, skip: at.size[1] / 2 });
+    if (has(/^fullpage$/)) Object.assign(at, { text: at.page.map(v => v - 144.54), at: [72.27, 72.27] });
+    const geo = styles.find(s => s.name === 'geometry');
+    if (geo) geometry(at, [geo.options, at.page === LETTER ? '' : ''].filter(Boolean).join(','), !!venue);
+    for (const m of pre.matchAll(/\\geometry\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g)) geometry(at, m[1], !!venue);
+    const width = at.text[0];
+    const set = { textwidth: v => { if (v > 60) at.text = [v, at.text[1]]; }, textheight: v => { if (v > 60) at.text = [at.text[0], v]; }, columnsep: v => { at.sep = v; }, parindent: v => { at.indent = v; at.first = at.first && v; }, parskip: v => { at.skip = v; }, oddsidemargin: v => { at.at = [72.27 + v, at.at[1]]; at.side = true; },
+      textfloatsep: v => { at.floats = [v, ...(at.floats || [20, 12, 12]).slice(1)]; }, floatsep: v => { const f = at.floats || [20, 12, 12]; at.floats = [f[0], v, f[2]]; }, intextsep: v => { at.floats = [...(at.floats || [20, 12, 12]).slice(0, 2), v]; },
+      abovecaptionskip: v => { at.cap = [at.cap[0], at.cap[1], at.cap[2] - 10 + v, ...at.cap.slice(3)]; } };
+    for (const m of pre.matchAll(/\\(?:setlength\s*\{?\s*\\([a-zA-Z]+)\s*\}?\s*\{([^{}]*)\}|(textwidth|textheight|columnsep|parindent|parskip|oddsidemargin)\s*=?\s*(-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|pc)))/g)) {
+      const v = set[m[1] || m[3]] && length(m[2] || m[4], at);
+      if (v != null && set[m[1] || m[3]]) set[m[1] || m[3]](v);
+    }
+    if (at.text[0] !== width && !at.side && !geo) at.at = [Math.max(20, at.at[0] - (venue ? 0 : (at.text[0] - width) / 2)), at.at[1]];
+    let stretch = 1;
+    for (const m of pre.matchAll(/\\(?:linespread|setstretch)\s*\{([\d.]+)\}|\\renewcommand\s*\{?\\baselinestretch\}?\s*\{([\d.]+)\}|\\(onehalfspacing|doublespacing)/g)) stretch = m[3] ? (m[3][0] === 'o' ? 1.25 : 1.667) : parseFloat(m[1] || m[2]) || 1;
+    if (zh) { stretch *= /^ctex/.test(cls.name) || has(/^ctex$/) ? 1.3 : 1.15; at.indent = at.first = 2 * at.size[0]; }
+    // \captionsetup and the options of the caption package.
+    const capKeys = [...styles.filter(s => s.name === 'caption').map(s => s.options), ...[...pre.matchAll(/\\captionsetup\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)].map(m => m[1])].map(keysOf);
+    let [cs, cl, cd, cstyle = '', cname = ''] = at.cap;
+    for (const k of capKeys) {
+      const sizes = { scriptsize: 0.7, footnotesize: 0.8, small: 0.9, normalsize: 1, large: 1.2 }, f = String(k.font || '');
+      for (const s in sizes) if (new RegExp(`\\b${s}\\b`).test(f)) { cs = at.size[0] * sizes[s]; cl = cs * 1.2; }
+      const kind = (t) => (/\b(?:bf|bold|bfseries)\b/.test(t) ? 'b' : '') + (/\bit/.test(t) ? 'i' : '') + (/\bsc\b/.test(t) ? 'c' : '');
+      if (kind(f)) cname = cstyle = kind(f);
+      if (k.labelfont !== undefined) cname = kind(String(k.labelfont));
+      if (k.textfont !== undefined) cstyle = kind(String(k.textfont));
+      const skip = k.skip && length(k.skip, at);
+      if (skip != null && skip !== undefined && k.skip) cd += skip - 10;
+    }
+
+    // ── To CSS ──
+    const [size, line] = [at.size[0], at.size[1] * stretch];
+    const px = (v) => `${+(v * PT).toFixed(3)}px`;
+    // From one baseline to the next, less what the two lines take themselves.
+    const gap = (d, a, b) => d - (a[1] + b[1]) / 2 - 0.335 * (b[0] - a[0]);
+    const body = [size, line], plain = [size, at.size[1]];
+    const wide = (d) => d * (0.5 + 0.5 * stretch);
+    const family = FONTS[at.font], sans = FONTS[at.sans || 'cmss'];
+    const font = (s, l, style = '') => `${/i/.test(style) ? 'italic' : 'normal'} ${/c/.test(style) ? 'small-caps' : 'normal'} ${/b/.test(style) ? 700 : 400} ${px(s)}/${+(l / s).toFixed(4)} ${/s/.test(style) ? sans : family}`;
+    const align = (style, other = 'left') => (/m/.test(style) ? 'center' : /l/.test(style) ? 'left' : other);
+    const rows = at.tableSize || plain, tableGap = venue ? ABOVE[venue] : at.cap[1] + 1 + (has(/^(?:sub)?caption$/) ? 10 : 0);
+    const rules = at.rules || [0, 0, 0, 0], below = at.title[1] / 2 - 0.335 * at.title[0];
+    const vars = {
+      'font': font(size, line), 'family': family, 'sans': sans, 'size': px(size), 'line': px(line),
+      'indent': px(at.indent), 'first': px(at.first || 0), 'skip': px(at.skip || 0),
+      'title-font': font(...at.title), 'title-align': align(at.title[2], 'center'), 'title-case': /u/.test(at.title[2]) ? 'uppercase' : 'none',
+      'title-top': px(Math.max(0, at.head[0] - (at.rules ? rules[0] + rules[2] : at.title[1] / 2 + 0.335 * at.title[0]))),
+      'title-gap': px(at.rules ? at.head[1] - rules[3] - rules[1] - at.author[1] / 2 - 0.335 * at.author[0] : gap(at.head[1], at.title, at.author)),
+      'author-font': font(...at.author.slice(0, 2), at.author[2].toLowerCase()), 'author-align': align(at.author[2], 'center'),
+      'affil-font': font(...(at.affil ? at.affil : [at.author[0], at.author[1], at.author[2].replace(/B/, '').toLowerCase()])),
+      'abs-gap': px(gap(at.head[2], at.affil || at.author, at.abs)),
+      'title-box': px(at.box ? at.box - at.abs[1] / 2 - 0.335 * at.abs[0] - gap(at.head[2], at.affil || at.author, at.abs) : 0),
+      'abs-head': font(...at.abs.slice(0, 3)), 'abs-align': align(at.abs[2]), 'abs-case': /u/.test(at.abs[2]) ? 'uppercase' : 'none',
+      'abs-font': font(at.abs[4], at.abs[5] * stretch, at.abs[7]), 'abs-inset': px(at.abs[6]), 'abs-below': px(/r/.test(at.abs[2]) ? 0 : gap(at.abs[3], at.abs, at.abs.slice(4))),
+      'abs-after': px(Math.max(0, gap(AFTER[venue] || at.h1[3], at.abs.slice(4), at.h1))),
+      'abs-first': px(/n/.test(at.abs[7] + at.abs[2]) ? at.indent : 0),
+      'par-gap': px(Math.max(0, gap(wide(at.par[1]), body, body))), 'par-font': `${/i/.test(at.par[0]) ? 'italic' : 'normal'} normal ${/b/.test(at.par[0]) ? 700 : 400} 1em/1 ${family}`, 'par-indent': px(/n/.test(at.par[0]) ? at.indent : 0),
+      'list-gap': px(Math.max(0, gap(at.list[0], plain, plain))), 'item-gap': px(Math.max(0, gap(at.list[1], plain, plain))), 'list-inset': px(at.list[2]), 'bullet': at.dash ? '"–"' : at.font === 'times' ? '"•"' : '"\u2219"',
+      // \u2219 in KaTeX_Main is the bullet of Computer Modern, which most fonts leave as it is.
+      'bullet-font': at.font === 'times' || at.dash ? '"Times New Roman", "Nimbus Roman", serif' : 'KaTeX_Main, serif',
+      'cap-font': font(cs, cl, cstyle), 'cap-label': font(cs, cl, cname), 'cap-gap': px(Math.max(0, cd - cl / 2 - 0.335 * cs)), 'cap-below': px(Math.max(0, tableGap - cl / 2 + 0.335 * cs - 3.6 - rows[1] / 2 - 0.335 * rows[0])), 'subcap-font': font(...(at.subcap || [cs, cl])),
+      'bib-font': font(at.bib[0], at.bib[1]), 'bib-gap': px(Math.max(0, at.bib[2] - at.bib[1])),
+      'note-font': font(...at.note), 'float-text': px((at.floats || [20])[0]), 'float-gap': px((at.floats || [0, 12])[1]), 'float-in': px((at.floats || [0, 0, 12])[2]),
+      'table-font': at.tableSize ? font(...at.tableSize) : 'inherit', 'eq-gap': px(venue && at.size[1] < 11 && size > 9.9 ? 7 : size),
+      'rule-top': px(rules[0]), 'rule-low': px(rules[1]), 'rule-up': px(Math.max(0, rules[2] - at.title[1] / 2 - 0.335 * at.title[0])), 'rule-down': px(Math.max(0, rules[3] - below)),
+    };
+    for (const [k, h] of [['h1', at.h1], ['h2', at.h2], ['h3', at.h3]]) {
+      const run = /r/.test(h[2]);
+      Object.assign(vars, {
+        [k + '-font']: font(...h), [k + '-align']: align(h[2]), [k + '-case']: /u/.test(h[2]) ? 'uppercase' : 'none',
+        [k + '-above']: px(Math.max(0, gap(wide(h[3]), body, h))), [k + '-below']: px(run ? 0 : gap(wide(h[4]), h, body)), [k + '-indent']: px(/n/.test(h[2]) ? at.indent : 0),
+      });
+    }
+    const classes = [`latex-look-${venue || 'article'}`, at.columns === 2 && 'two', at.rules && 'title-rules', /r/.test(at.abs[2]) && 'abs-run', /r/.test(at.h3[2]) && 'h3-run', at.compact && 'lists-flush'].filter(Boolean);
+    return {
+      name: venue || 'article', columns: at.columns, zh: !!zh,
+      width: at.page[0] * PT, height: at.page[1] * PT,
+      left: at.at[0] * PT, top: at.at[1] * PT, textWidth: at.text[0] * PT, textHeight: at.text[1] * PT,
+      columnSep: at.sep * PT, columnWidth: (at.columns === 2 ? (at.text[0] - at.sep) / 2 : at.text[0]) * PT,
+      foot: at.foot * PT, numbered: at.foot > 0 && !/\\pagestyle\s*\{empty\}/.test(pre),
+      floatText: (at.floats || [20])[0] * PT, floatGap: (at.floats || [0, 12])[1] * PT,
+      topFraction: venue === 'cvpr' ? 0.99 : venue === 'acm' || venue === 'ieee' ? 0.9 : 0.7,
+      classes, vars: Object.fromEntries(Object.entries(vars).map(([k, v]) => ['--pg-' + k, v])),
+    };
+  }
+
+  // ── What a class prints in place of LaTeX's own words and numbers ──
+  // number: how the number of a heading is written in front of it.
+  const dot = (n) => n + '.';
+  const DIALECT = {
+    cvpr: { number: dot, captions: { '': { sep: '.' } }, cref: { section: ['Sec.', 'Secs.'], table: ['Tab.', 'Tabs.'], figure: ['Fig.', 'Figs.'], equation: ['Eq.', 'Eqs.'] }, Cref: { section: ['Section', 'Sections'], table: ['Table', 'Tables'], figure: ['Figure', 'Figures'], equation: ['Equation', 'Equations'] } },
+    icml: { number: dot, captions: { '': { sep: '.' } } },
+    ieee: { captions: { figure: { name: 'Fig.', sep: '.' }, table: { name: 'TABLE', sep: '' } }, depth: 4 },
+    llncs: { captions: { figure: { name: 'Fig.', sep: '.' }, table: { sep: '.' } }, depth: 2 },
+    interspeech: { number: dot }, icassp: { number: dot, captions: { figure: { name: 'Fig.', sep: '.' }, table: { sep: '.' } } },
+    ijcai: { depth: 2 }, aaai: { depth: 0 },
+  };
+  DIALECT.ieeecs = DIALECT.ieee;
+  DIALECT.ieee = DIALECT.ieeejournal = DIALECT.ieeeconf = {
+    ...DIALECT.ieee,
+    formats: { section: '\\Roman{section}', subsection: '\\thesection-\\Alph{subsection}', subsubsection: '\\thesubsection\\arabic{subsubsection}', table: '\\Roman{table}' },
+    number: (n, kind, count) => (kind === 'section' ? `${n}.` : kind === 'subsection' ? `${String.fromCharCode(64 + ((count - 1) % 26) + 1)}.` : kind === 'subsubsection' ? `${count})` : n),
+  };
+  const dialectOf = (source) => DIALECT[venueOf(hx.printing || source)] || {};
+
+  Object.assign(hx, { venueOf, pageSetup, dialectOf });
 })();
 
 // ── src/latex.js ──
@@ -1268,6 +1616,8 @@ const hx = {};
       within: { chapter: 'part', subsection: 'section', subsubsection: 'subsection', paragraph: 'subsubsection' }, // what sets a counter back
       prefix: {},                      // what a counter's number starts with
       captions: {},                    // \captionsetup: { '' | type: { name, sep, bare } }
+      citing: {},                      // how the numbers in one \cite are set
+      dialect: {},                     // what the document class prints (src/layout.js)
       floats: {},                      // \newfloat
       colTypes: {},                    // \newcolumntype
       tab: { size: 1, sep: 6, stretch: 1 }, // font size, \tabcolsep in pt, \arraystretch
@@ -1296,6 +1646,11 @@ const hx = {};
     };
 
     ctx.katexMacros = katexMacros(ctx, String(source || ''));
+    const own = ctx.dialect = hx.dialectOf(source);
+    if (own.captions) for (const k in own.captions) ctx.captions[k] = { ...own.captions[k] };
+    if (own.formats) Object.assign(ctx.formats, own.formats);
+    if (own.depth !== undefined) ctx.counters.secnumdepth = own.depth;
+    for (const [how, set] of [['c', own.cref], ['C', own.Cref]]) for (const k in set) (ctx.crefNames[k] || (ctx.crefNames[k] = {}))[how] = set[k];
     let s = String(source || '').replace(/\r\n?/g, '\n');
     // Chinese words for "Figure" and the like when the text is Chinese, not
     // for a Chinese comment or an author's name in an English paper.
@@ -1426,6 +1781,9 @@ const hx = {};
       counterCommands(ctx, pre);
       for (const m of pre.matchAll(/\\hxtab\{(\w+)\}\{([^{}]*)\}/g)) setTab(ctx, m[1], m[2]);
       ctx.links = linkColours(pre);
+      ctx.citing = citingOf(s.slice(0, docStart));
+      const cref = /\\usepackage\s*(?:\[([^\]]*)\])?\s*\{(?:[^{}]*,)?\s*cleveref\s*(?:,[^{}]*)?\}/.exec(s.slice(0, docStart));
+      if (cref) ctx.cleveref = { capital: /capitali[sz]e(?!\s*=\s*false)/i.test(cref[1] || ''), full: /noabbrev/.test(cref[1] || '') };
       const bodyStart = docStart + '\\begin{document}'.length;
       const docEnd = s.indexOf('\\end{document}', bodyStart);
       s = s.slice(bodyStart, docEnd < 0 ? s.length : docEnd);
@@ -1479,6 +1837,15 @@ const hx = {};
     return html;
   }
 
+  // How numbers in one \cite are set: natbib's sort&compress (and the styles
+  // that load it so), the cite package, and IEEEtran's [1], [2].
+  function citingOf(pre) {
+    const natbib = (/\\(?:usepackage|PassOptionsToPackage)\s*[\[{]([^\]}]*)[\]}]\s*\{natbib\}/.exec(pre) || [])[1] || '';
+    const venue = /\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^{}]*\b(?:cvpr|iccv|wacv|corl)/.test(pre);
+    const cite = /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:[^{}]*,)?\s*cite\s*(?:,[^{}]*)?\}/.test(pre);
+    return { sort: venue || cite || /\bsort\b/.test(natbib), compress: venue || cite || /compress/.test(natbib), apart: /\\documentclass\s*(?:\[[^\]]*\])?\s*\{(?:IEEEtran|ieeeconf|spconf)\}/.test(pre) };
+  }
+
   // The colours hyperref is told to give to links, or null when it isn't:
   // \usepackage[colorlinks,citecolor=blue]{hyperref}, \hypersetup{…}.
   function linkColours(pre) {
@@ -1519,7 +1886,12 @@ const hx = {};
       const set = own && how !== 'auto' && (own[how === 'Cref' ? 'C' : 'c'] || own.c || own.C);
       if (set) { const w = plainText(ctx, set[many ? 1 : 0]); return how === 'Cref' && !own.C ? w[0].toUpperCase() + w.slice(1) : w; }
       const def = ctx.theorems[l.type];
-      const one = (def && def.title) || ctx.names[l.type];
+      let one = (def && def.title) || ctx.names[l.type];
+      if (one && how !== 'auto' && ctx.cleveref && !ctx.zh) { // the words of the cleveref package
+        const cut = how === 'cref' && !ctx.cleveref.full && { figure: 'fig.', equation: 'eq.' }[l.type];
+        if (cut) { const w = many ? cut.replace('.', 's.') : cut; return ctx.cleveref.capital ? w[0].toUpperCase() + w.slice(1) : w; }
+        if (how === 'cref' && !ctx.cleveref.capital) one = one[0].toLowerCase() + one.slice(1);
+      }
       if (!one || !many || ctx.zh) return one || '';
       return /y$/.test(one) ? one.slice(0, -1) + 'ies' : /ma$|x$/.test(one) ? one + (/x$/.test(one) ? 'es' : 's') : one + 's';
     };
@@ -1671,8 +2043,13 @@ const hx = {};
       const body = readGroup(s, i);
       if (!body) continue;
       const fit = m[1].startsWith('resizebox') || m[1] === 'adjustbox';
+      // What the scaling comes to, for a printed page: w=0.9 of the line, s=0.8.
+      const arg = readGroup(s, m.index + m[0].length), said = arg ? arg.content : '';
+      const wide = m[1] === 'adjustbox' ? /(?:^|,)\s*(?:max\s+)?width\s*=\s*([\d.]*)\s*\\(?:line|text|column)width/.exec(said) : fit && /^\s*([\d.]*)\s*\\(?:line|text|column)width\s*$/.exec(said);
+      const times = m[1] === 'scalebox' && /\\begin\s*\{(?:tabular|tabu|array)/.test(body.content) && parseFloat(said);
+      const by = wide && !/max\s+width/.test(said) ? `w=${wide[1] || 1}` : times > 0 ? `s=${times}` : '';
       s = s.slice(0, m.index) +
-        (fit ? '\\begin{latexfit}' + body.content + '\\end{latexfit}' : body.content) + s.slice(body.end);
+        (fit || by ? `\\begin{latexfit}[${by}]` + body.content + '\\end{latexfit}' : body.content) + s.slice(body.end);
       re.lastIndex = m.index;
     }
     return s;
@@ -1951,12 +2328,16 @@ const hx = {};
 
   // \newcommand / \def / \DeclareMathOperator / \newtheorem → registries.
   function collectDefinitions(ctx, s) {
-    const re = /\\(newcommand|renewcommand|providecommand|DeclareMathOperator|DeclarePairedDelimiterXPP|DeclarePairedDelimiterX|DeclarePairedDelimiter|DeclareRobustCommand|def|newtheorem|@addtoreset|floatname)(?![a-zA-Z])(\*?)/g;
+    const re = /\\(theoremstyle|newcommand|renewcommand|providecommand|DeclareMathOperator|DeclarePairedDelimiterXPP|DeclarePairedDelimiterX|DeclarePairedDelimiter|DeclareRobustCommand|def|newtheorem|@addtoreset|floatname)(?![a-zA-Z])(\*?)/g;
     let out = '', last = 0, m;
     while ((m = re.exec(s))) {
       let i = m.index + m[0].length;
       const kind = m[1];
-      if (kind === 'newtheorem') {
+      if (kind === 'theoremstyle') {
+        const g = readGroup(s, i); if (!g) continue;
+        ctx.theoremStyle = g.content.trim();
+        i = g.end;
+      } else if (kind === 'newtheorem') {
         const env = readGroup(s, i); if (!env) continue;
         i = env.end;
         const shared = readOptional(s, i); if (shared) i = shared.end;
@@ -1965,6 +2346,7 @@ const hx = {};
         const within = readOptional(s, i); if (within) i = within.end;
         ctx.theorems[env.content.trim()] = {
           title: title.content.trim(),
+          style: ctx.theoremStyle || 'plain',
           counter: m[2] ? null : counterName(shared ? shared.content : env.content),
         };
         if (within && !m[2]) { const c = env.content.trim(); ctx.within[c] = ctx.prefix[c] = counterName(within.content); }
@@ -2330,14 +2712,27 @@ const hx = {};
 
   // ── Block level ──
 
-  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\appendix(?![a-zA-Z])|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage)\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
+  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\vspace\*?\s*\{[^{}]*\}|\\(?:small|med|big)skip(?![a-zA-Z])|\\appendix(?![a-zA-Z])|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage|cleardoublepage|pagebreak(?!\s*\[))\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
+
+  // \vspace{-2mm}: nothing on a web page, some room on a printed one.
+  function vskip(tex) {
+    const own = { smallskip: 3, medskip: 6, bigskip: 12 }[tex.slice(1)];
+    const m = own ? [0, own, 'pt'] : /\{\s*(-?[\d.]*)\s*(pt|bp|in|cm|mm|em|ex|pc|\\baselineskip|\\parskip)/.exec(tex);
+    const n = m && (m[1] === '' ? 1 : m[1] === '-' ? -1 : parseFloat(m[1]));
+    if (!n || !isFinite(n) || m[2] === '\\parskip') return '';
+    const unit = { bp: 'pt', '\\baselineskip': 'lh' }[m[2]] || m[2];
+    return `<div class="latex-vskip latex-vskip-${n < 0 ? 'up' : 'down'}" style="--v:${+n.toFixed(3)}${unit}"></div>`;
+  }
 
   const LAYOUT_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|par|medskip|bigskip|smallskip|vfill|noindent)(?![a-zA-Z])|\\[hv]space\*?\s*\{[^}]*\}|~|\\\\/g;
 
   function renderBlocks(ctx, s) {
-    let out = '', para = '';
-    const flush = () => {
-      const text = para.trim();
+    // joined: what follows goes on in the same paragraph, so it has no indent
+    // of its own ('first': it is the one under a heading).
+    let out = '', para = '', joined = '', later = '';
+    const flush = () => { paragraph(); out += later; later = ''; };
+    const paragraph = () => {
+      const text = para.trim(), cls = joined ? ` class="latex-${joined}"` : '';
       para = '';
       if (!text) return;
       // A paragraph made only of block-level slots is emitted bare.
@@ -2346,12 +2741,13 @@ const hx = {};
       const bare = stripMarks(glueless).trim();
       const onlySlots = /^(\u0001\d+\u0001\s*)+$/.test(bare) &&
         bare.match(/\u0001(\d+)\u0001/g).every(t => ctx.slots[+t.slice(1, -1)].block);
-      if (onlySlots) { out += glueless.replace(MARK_RE, (x, n) => lineAnchor(n)).trim(); return; }
+      if (onlySlots) { joined = joined || 'noindent'; out += glueless.replace(MARK_RE, (x, n) => lineAnchor(n)).trim(); return; }
       const first = /^\s*\u0005(\d+)\u0005/.exec(text);
       const html = renderInline(ctx, first ? text.slice(first[0].length) : text).trim();
       if (html.replace(/<(?!img|hr|br|\u0001)[^>]*>/g, '').trim()) {
-        out += (first ? `<p data-line="${first[1]}">` : '<p>') + html + '</p>';
-      }
+        out += `<p${first ? ` data-line="${first[1]}"` : ''}${cls}>` + html + '</p>';
+        joined = '';
+      } else if (/ id="[^"]*-fnref/.test(html)) out += html; // \footnotetext by itself
     };
 
     // The marker of the line a block starts on tags that block's element.
@@ -2380,8 +2776,11 @@ const hx = {};
         const env = m[1].trim();
         const { bodyEnd, end } = findEnd(s, env, re.lastIndex);
         const body = s.slice(re.lastIndex, bodyEnd);
+        const inText = para.trim(), was = joined;
         flush();
         out += tagLine(renderEnvironment(ctx, env, body), line);
+        // A float only interrupts the text around it.
+        joined = FLOAT_ENVS[env.replace(/\*$/, '')] || ctx.floats[env.replace(/\*$/, '')] ? (inText ? 'noindent' : was) : 'noindent';
         last = end;
         re.lastIndex = end;
       } else if (m[2]) {
@@ -2391,13 +2790,26 @@ const hx = {};
         if (!title) continue;
         last = re.lastIndex = title.end;
         if (m[2] === 'paragraph' || m[2] === 'subparagraph') {
+          flush();
+          joined = 'runin';
           if (line) para += `\u0005${line}\u0005`;
           para += slot(ctx, '<strong class="latex-paragraph">' + renderInline(ctx, title.content) + '</strong> ', false);
           continue;
         }
         flush();
         out += tagLine(renderHeading(ctx, m[2], !!m[3], title.content, s.slice(last)), line);
+        joined = 'first';
+      } else if (/^\\(?:new|clear|cleardouble)page|^\\pagebreak/.test(tok)) {
+        // For an app that shows pages; nothing in the normal view.
+        flush();
+        out += `<div class="latex-break" data-break="${tok[1] === 'c' ? 'page' : 'column'}"></div>`;
       } else if (/^\\(hrule|rule)/.test(tok)) {
+        // A tall one is a box of ink, as in the place of a picture.
+        const box = /\{\s*([\d.]+)\s*(pt|cm|mm|in|em|ex|\\(?:line|text|column)width)\s*\}\s*\{\s*([\d.]+)\s*(pt|cm|mm|in|em|ex)\s*\}$/.exec(tok);
+        if (box && +box[1] && +box[3] * { pt: 1, cm: 28, mm: 2.8, in: 72, em: 10, ex: 4 }[box[4]] > 4) {
+          para += slot(ctx, `<span class="latex-ink" style="width:${/width/.test(box[2]) ? +box[1] * 100 + '%' : box[1] + box[2]};height:${box[3]}${box[4]}"></span>`, false);
+          continue;
+        }
         flush();
         out += tagLine('<hr class="latex-rule">', line);
       } else if (tok === '\\tableofcontents') {
@@ -2409,6 +2821,15 @@ const hx = {};
         startAppendix(ctx);
       } else if (/^\n|^\\par/.test(tok)) {
         flush();
+        if (joined === 'noindent') joined = '';
+      } else if (/^\\(?:vspace|(?:small|med|big)skip)/.test(tok)) {
+        const v = vskip(tok), text = stripMarks(para).trim();
+        if (v && text) later += v; // under the line it stands in
+        else out += v;
+        if (line) para += `\u0005${line}\u0005`;
+      } else if (tok === '\\noindent' && !stripMarks(para).trim()) {
+        if (line) para += `\u0005${line}\u0005`;
+        joined = joined || 'noindent';
       }
       // \noindent, \maketitle, ... are dropped (their line marker stays with the text).
       else if (line) para += `\u0005${line}\u0005`;
@@ -2438,7 +2859,7 @@ const hx = {};
     if (lbl) ctx.labels[lbl[1].trim()] = num ? { num, type, title: words } : { num: plainText(ctx, title), type: 'title', title: words };
     ctx.currentRef = num ? { num, type, title: words } : null;
     return `<h${level}${id ? ` id="${esc(id)}"` : ''}>` +
-      (num ? `<span class="latex-secnum">${num}</span>` : '') +
+      (num ? `<span class="latex-secnum">${ctx.dialect.number && !(ctx.appendix && ctx.dialect.formats && kind === 'section') ? ctx.dialect.number(num, kind, ctx.counters[kind]) : num}</span>` : '') +
       words + `</h${level}>`;
   }
 
@@ -2523,7 +2944,10 @@ const hx = {};
       const g = readGroup(body, 0);
       return '<div class="latex-fit"><div>' + renderBlocks(ctx, g ? body.slice(g.end) : body) + '</div></div>';
     }
-    if (env === 'latexfit') return '<div class="latex-fit"><div>' + renderBlocks(ctx, body) + '</div></div>';
+    if (env === 'latexfit') {
+      const o = readOptional(body, 0), by = o && /^([ws])=([\d.]+)$/.exec(o.content.trim());
+      return `<div class="latex-fit"${by ? ` data-${by[1] === 'w' ? 'width' : 'scale'}="${by[2]}"` : ''}><div>` + renderBlocks(ctx, o ? body.slice(o.end) : body) + '</div></div>';
+    }
     if (env === 'minipage') {
       const w = readGroup(body, afterOptions(body, 0));
       const width = w ? cssWidth(w.content) : '';
@@ -2720,7 +3144,7 @@ const hx = {};
     // What is set in a float ends with it.
     const state = { captions: ctx.captions, rowColors: ctx.rowColors, tab: ctx.tab, formats: ctx.formats, names: ctx.names };
     ctx.formats = { ...ctx.formats };
-    let wrap = '', wide = '';
+    let wrap = '', wide = '', place = '';
     if (env === 'wrapfigure' || env === 'wraptable') { // [lines]{r}[overhang]{width}
       let j = afterOptions(body, 0);
       const side = readGroup(body, j); if (side) j = afterOptions(body, side.end);
@@ -2732,7 +3156,7 @@ const hx = {};
     } else if (env === 'SCfigure') body = body.slice(afterOptions(body, 0));
     else {
       const o = readOptional(body, 0); // placement like [htbp]
-      if (o && /^[!htbpHtLRl]*$/.test(o.content.trim())) body = body.slice(o.end);
+      if (o && /^[!htbpHtLRl]*$/.test(o.content.trim())) { body = body.slice(o.end); place = o.content.trim(); }
     }
     body = body.replace(/\\captionsetup\s*(?:\[([^\]]*)\])?\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, (m, type, opts) => {
       ctx.captions = { ...ctx.captions };
@@ -2776,7 +3200,7 @@ const hx = {};
       ? renderAlgorithm2e(ctx, lab.body) : renderBlocks(ctx, lab.body);
     ctx.currentRef = prev;
     Object.assign(ctx, state);
-    return `<figure class="latex-float latex-float-${kind}${wrap}"${wide}${lab.id ? ` id="${esc(lab.id)}"` : ''}>${html}</figure>`;
+    return `<figure class="latex-float latex-float-${kind}${wrap}"${wide}${place ? ` data-place="${place}"` : ''}${lab.id ? ` id="${esc(lab.id)}"` : ''}>${html}</figure>`;
   }
 
   // A captioned minipage inside a float is a float of its own (side-by-side figures).
@@ -3053,10 +3477,11 @@ const hx = {};
     if (/^<p[ >]/.test(html)) html = html.replace(/^(<p[^>]*>)/, (m) => m + head);
     else html = '<p>' + head + '</p>' + html;
     if (isProof) {
-      const qed = `<span class="latex-qed">${esc(ctx.names.qed || '∎')}</span>`;
+      const qed = `<span class="latex-qed">${esc(ctx.names.qed || '□')}</span>`;
       html = html.endsWith('</p>') ? html.slice(0, -4) + qed + '</p>' : html + qed;
     }
-    return `<div class="latex-theorem latex-${isProof ? 'proof' : 'thm'}"${id ? ` id="${esc(id)}"` : ''}>${html}</div>`;
+    const look = isProof ? 'proof' : `thm${/^(?:definition|remark)$/.test(def.style || '') ? ` latex-thm-${def.style}` : ''}`;
+    return `<div class="latex-theorem latex-${look}"${id ? ` id="${esc(id)}"` : ''}>${html}</div>`;
   }
 
   // ── Tables ──
@@ -3791,10 +4216,19 @@ const hx = {};
           else html = `(${keys.map(k => L(k, Y(k))).join(', ')}${N})`; // citeyearpar
           return { html: `<span class="latex-cite latex-cite-ay">${html}</span>`, end: a.end };
         }
-        const links = keys.map(k =>
-          `<a class="latex-cite-link" href="#${href(k)}">${ctx.bib[k] || esc(k)}</a>`).join(', ');
+        const how = ctx.citing, link = (k) => `<a class="latex-cite-link" href="#${href(k)}">${ctx.bib[k] || esc(k)}</a>`;
         const note = post ? ', ' + post : '';
-        return { html: `<span class="latex-cite">[${links}${note}]</span>`, end: a.end };
+        const known = how.sort ? keys.filter(k => ctx.bib[k]).sort((x, y) => ctx.bib[x] - ctx.bib[y]).concat(keys.filter(k => !ctx.bib[k])) : keys;
+        // Three numbers in a row or more are a range.
+        const parts = [];
+        for (let i = 0; i < known.length;) {
+          let j = i;
+          while (how.compress && ctx.bib[known[j + 1]] === ctx.bib[known[j]] + 1) j++;
+          if (j - i > 1) { parts.push([link(known[i]), link(known[j])]); i = j + 1; } else parts.push([link(known[i++])]);
+        }
+        const html = how.apart ? parts.map((p, i) => p.map((x, k) => `[${x}${note && i === parts.length - 1 && k === p.length - 1 ? note : ''}]`).join('–')).join(', ')
+          : `[${parts.map(p => p.join('–')).join(', ')}${note}]`;
+        return { html: `<span class="latex-cite">${html}</span>`, end: a.end };
       }
       case 'caption': {
         const a = readArg(s, end);
@@ -4032,7 +4466,7 @@ const hx = {};
       }
     });
     // \vskip 0.3in: the core drops the command; the length goes too.
-    each(/\\vskip\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|fil+))*/g,
+    each(/\\vskip\s*(-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp))(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|fil+))*/g,
       (x) => edit(x.index, x.index + x[0].length, ''));
     if (!info.beamer) preparePaper(src, m, info, edit, each, edits);
     if (!info.beamer && (options.bib || options.bbl)) prepareBibliography(src, m, info, edit, each, options);
@@ -4237,6 +4671,8 @@ const hx = {};
         const doc = m.indexOf('\\begin{document}');
         const abs = m.indexOf('\\begin{abstract}', doc < 0 ? 0 : doc);
         p.at = abs >= 0 && abs < x.index ? abs : x.index;
+        // Inside \twocolumn[…] TeX loses the notes of \thanks.
+        p.boxed = /\\twocolumn\s*\[(?:(?!\\begin\{document\}|\][^{}]*\n)[^])*$/.test(m.slice(Math.max(0, x.index - 300), x.index));
       }
       edit(x.index, x.index + x[0].length, '');
     });
@@ -4272,12 +4708,19 @@ const hx = {};
     return t;
   }
 
+  const SYM = ['*', '†', '‡', '§', '¶', '‖'];
   function titleBlock(p, inline) {
     // JMLR's \name, \email and \addr, and IEEE's lists inside \thanks.
     const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|IEEEcompsoc(?:itemizethanks|thanksitem))(?![a-zA-Z])/g, ' ').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
-    p = Object.assign({}, p, { author: plain(p.author), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: plain(a.name) })) });
+    // As \maketitle does: a control space at the end of a line is a space, and
+    // \footnotemark[1] is the first of the symbols. In front of \thanks both
+    // marks are set in one place.
+    const markOf = (n) => SYM[(n - 1) % SYM.length];
+    const marks = (t) => t && t.replace(/(^|[^\\])((?:\\\\)*)\\(?=\s)/g, '$1$2 ')
+      .replace(/\\footnotemark\s*\[(\d+)\](?!\s*\\thanks(?![a-zA-Z]))/g, (m, n) => `\\textsuperscript{${markOf(+n)}}`)
+      .replace(/\\footnotemark\s*\[\d+\]/g, '');
+    p = Object.assign({}, p, { author: marks(plain(p.author)), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: marks(plain(a.name)) })) });
     const notes = [];
-    const SYM = ['*', '†', '‡', '§', '¶', '‖'];
     // \thanks{…} becomes a symbol, and its text a note under the authors.
     const thanks = (t) => {
       let out = '', i = 0;
@@ -4332,8 +4775,11 @@ const hx = {};
       if (p.affiliations) affils = p.affiliations.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean).map(l => `<div>${inline(l)}</div>`).join('');
     }
     if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
+    if (p.boxed) notes.length = 0;
     const title = p.title ? `<div class="hatex-title" role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
-    const date = p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
+    // Without a \date LaTeX's own classes print today's, on a printed page only.
+    const today = !p.icml && (p.date == null ? !hx.venueOf(hx.printing) : /^\\today\s*$/.test(p.date.trim()));
+    const date = today ? `<div class="hatex-date hatex-today">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>` : p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
     return `<div class="hatex-span hatex-titleblock">${title}${authors}` +
       (affils ? `<div class="hatex-affiliations">${affils}</div>` : '') + date +
       (notes.length ? `<div class="hatex-title-notes">${notes.map(n => `<div>${n}</div>`).join('')}</div>` : '') + '</div>';
@@ -4367,7 +4813,7 @@ const hx = {};
       const keys = (all ? cited.concat(entries.map(e => e.key).filter(k => !cited.includes(k))) : cited).filter(k => byKey.has(k));
       const style = (/\\bibliographystyle\s*\{([^}]*)\}/.exec(m) || [])[1] || '';
       const natOpts = (/\\usepackage\s*\[([^\]]*)\]\s*\{natbib\}/.exec(m) || [])[1] || '';
-      const numeric = /\bnumbers\b/.test(natOpts) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
+      const numeric = /\bnumbers\b/.test(natOpts) || /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:cvpr|iccv|wacv)\}/.test(m) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
         /^(plain|unsrt|abbrv|alpha)$|^(ieee|IEEE|splncs|ACM-Reference-Format)/.test(style.trim());
       const last = (a) => a.replace(/[{}]/g, '').trim().split(/\s+/).pop() || '';
       const year = (e) => (e.fields.year || (e.fields.date || '').slice(0, 4) || '').replace(/[^\d]/g, '') || 'n.d.';
@@ -4378,11 +4824,23 @@ const hx = {};
       };
       let list = keys.map(k => byKey.get(k));
       if (!numeric) list.sort((a, b) => shortOf(a).localeCompare(shortOf(b)) || year(a).localeCompare(year(b)));
+      else if (!/unsrt|ieeetr|IEEEtran|IEEEbib|iclr|corlabbrvnat/.test(style) && !/sorting\s*=\s*none/.test(m)) {
+        // "von Last First", as BibTeX sorts them.
+        const name = (a) => {
+          const t = a.replace(/[{}\\"'`^~.-]/g, '').trim();
+          if (t.includes(',')) return t.replace(/\s*,\s*/g, ' ');
+          const w = t.split(/\s+/), von = w.findIndex((x, i) => i > 0 && i < w.length - 1 && /^[a-z]/.test(x)), at = von > 0 ? von : w.length - 1;
+          return [...w.slice(at), ...w.slice(0, at)].join(' ');
+        };
+        const key = (e) => [String(e.fields.author || e.fields.editor || e.fields.title || '').split(/\s+and\s+/i).map(name).join('  '), year(e), e.fields.title || ''].join('   ').toLowerCase();
+        const keyed = new Map(list.map(e => [e, key(e)]));
+        list.sort((a, b) => (keyed.get(a) < keyed.get(b) ? -1 : keyed.get(a) > keyed.get(b) ? 1 : 0));
+      }
       const seen = {};
       list.forEach(e => { const t = shortOf(e) + '|' + year(e); seen[t] = (seen[t] || 0) + 1; });
       const n = {};
       const items = list.map(e => {
-        const text = hx.Bib.format(e).replace(/^\\bibitem\{[^}]*\}\s*/, '');
+        const text = hx.Bib.entry(e, style);
         let label = '';
         if (!numeric) {
           const t = shortOf(e) + '|' + year(e);
@@ -4688,6 +5146,47 @@ const hx = {};
     return `\\bibitem{${key(e)}} ${bits.join('. ')}${tail ? '. ' + tail : ''}.`;
   }
 
+  // An entry of a document's list, as BibTeX's own styles write it: all the
+  // authors, a title in lower case but for what stands in braces, and where
+  // it appeared. abbrv and its like shorten the first names.
+  function entry(e, style) {
+    const f = e.fields, all = (v) => (v || '').replace(/\s+/g, ' ').trim();
+    const short = /abbrv|^ieee(?:tr|bib)?$|IEEEtran|splncs|siam|^acm/i.test(style || '');
+    const list = authorList(all(f.author || f.editor)).map(a => (short ? abbreviate(a) : a));
+    const others = /^others$/i.test(list[list.length - 1] || '') && list.pop();
+    const people = others ? `${list.join(', ')}${list.length > 1 ? ',' : ''} et al` : list.length < 3 ? list.join(' and ') : `${list.slice(0, -1).join(', ')}, and ${list[list.length - 1]}`;
+    const book = /^(?:book|proceedings|phdthesis|manual)$/i.test(e.type || '');
+    const raw = all(f.title || 'Untitled').replace(/\.$/, '');
+    const title = book ? `\\emph{${raw}}` : lower(raw);
+    const year = (f.year || (f.date || '').slice(0, 4) || '').replace(/\D/g, ''), when = year ? `, ${year}` : '';
+    const pages = all(f.pages).replace(/\s*[-–—]+\s*/g, '–'), arxiv = arxivIdOf(e);
+    const pp = pages ? (/–|,/.test(pages) ? 'pages ' : 'page ') + pages : '';
+    const journal = all(f.journal || f.journaltitle);
+    let where;
+    if (all(f.booktitle)) where = `In \\emph{${all(f.booktitle)}}${pp ? ', ' + pp : ''}${all(f.publisher) && !/^arxiv$/i.test(f.publisher) ? `. ${all(f.publisher).replace(/\.$/, '')}` : ''}${when}`;
+    else if (journal) {
+      const at = `${all(f.volume)}${f.number && !/arxiv/i.test(journal) ? `(${all(f.number)})` : ''}`;
+      where = `\\emph{${journal}}${at ? ', ' + at : ''}${pages ? (at ? ':' + pages : ', ' + pp) : ''}${when}`;
+    } else {
+      const who = all(f.school || f.institution || (/^arxiv$/i.test(f.publisher || '') ? '' : f.publisher) || (arxiv ? `arXiv preprint arXiv:${arxiv}` : f.howpublished));
+      where = who ? (/^arXiv/.test(who) ? `\\emph{${who}}` : who) + when : year;
+    }
+    return [people, title, where].filter(Boolean).map(x => x.replace(/\.$/, '')).join('. ') + '.';
+  }
+  // BibTeX's change.case$: the first letter and the one after a colon stay.
+  function lower(t) {
+    let depth = 0, out = '', keep = true;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (c === '\\') { const cmd = /^\\(?:[a-zA-Z]+|[^])/.exec(t.slice(i))[0]; out += cmd; i += cmd.length - 1; continue; }
+      if (c === '$') { const j = t.indexOf('$', i + 1); if (j > 0) { out += t.slice(i, j + 1); i = j; keep = false; continue; } }
+      if (c === '{') depth++; else if (c === '}') depth--;
+      out += depth || keep ? c : c.toLowerCase();
+      if (/\S/.test(c) && c !== '{') keep = c === ':';
+    }
+    return out;
+  }
+
   // ── Lookups ──
   const ARXIV = /(?:arxiv\.org\/(?:abs|pdf)\/|arxiv[:\s]+)?(\d{4}\.\d{4,5})(v\d+)?/i;
   const DOI = /(10\.\d{4,9}\/[^\s"'<>]+)/;
@@ -4715,7 +5214,7 @@ const hx = {};
     return entries;
   }
 
-  hx.Bib = { parse, format, key, lookup, isLookup, authorList };
+  hx.Bib = { parse, format, entry, key, lookup, isLookup, authorList };
 })();
 
 // ── src/html.js ──
@@ -4994,7 +5493,9 @@ const hx = {};
   function convert(source, options) {
     const X = hx.extend;
     const before = hx.current;
+    const printing = hx.printing;
     hx.current = options || {};
+    hx.printing = source; // with the class and styles that src/layout.js asks for
     try {
       const expanded = hx.expand(source, options);
       try {
@@ -5005,7 +5506,7 @@ const hx = {};
         hx.report(options, 'the document layout', error);
         return hx.parseLatex(expanded);
       }
-    } finally { hx.current = before; }
+    } finally { hx.current = before; hx.printing = printing; }
   }
 
   // A fragment (a title, an author line) rendered without its paragraph.
@@ -6354,6 +6855,8 @@ ${body}
       meta: () => metaOf(now().source, item),
       // Without waiting: the text is here already. For editors.
       source: (opts) => now(opts).source,
+      // The page its class and styles ask for (src/layout.js).
+      pageSetup: (opts) => hx.pageSetup(now(opts).source, opts),
       html: (opts) => toHtml(now(opts)),
       enhance: (root, opts) => api.enhance(root, pageOptions(opts)),
       write(name, content) {
@@ -7430,9 +7933,9 @@ ${body}
   }
 
   const HaTeX = {
-    version: '3.3.1',
+    version: '3.4.0',
     Error: hx.Error,
-    toHTML, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
+    toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;

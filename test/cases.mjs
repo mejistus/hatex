@@ -402,4 +402,14 @@ x=1
   ['float', r`\begin{table}\subfloat[A]{\begin{minipage}{0.16\linewidth}\begin{tabular}{l}x\end{tabular}\end{minipage}}\subcaptionbox{B}[.3\linewidth]{y}\end{table}`, /x[\s\S]*A[\s\S]*y[\s\S]*B/, /latex-subfloat" style="width:16%"[\s\S]*latex-minipage" style="width:100%"[\s\S]*latex-subfloat" style="width:30%"/],
   ['table', r`\begin{tabular}{lc}\multirow{2.5}{*}{a}&b\\&c\\\midrule d&e\\&f\end{tabular}`, /a\s*b\s*c\s*d\s*e\s*f/, /<th rowspan="2">a<[\s\S]*<td>d</],
   ['text', r`\begin{minipage}{.4\linewidth}a\end{minipage}\begin{minipage}{.4\linewidth}\centering b\end{minipage}`, /a\s*b/, /class="latex-minipage" [\s\S]*class="latex-minipage latex-centered"/],
+  // Set as the class sets it.
+  ['ref', r`\documentclass{article}\usepackage[numbers,sort&compress]{natbib}\begin{document}\cite{c,a,b}\begin{thebibliography}{1}\bibitem{a}A\bibitem{b}B\bibitem{c}C\end{thebibliography}\end{document}`, /^\[1\s*[-–]\s*3\]/],
+  ['ref', r`\documentclass{IEEEtran}\begin{document}\cite{b,a}\section{In}\subsection{B}\begin{figure}x\caption{c}\end{figure}\begin{table}\caption{d}y\end{table}\begin{thebibliography}{1}\bibitem{a}A\bibitem{b}B\end{thebibliography}\end{document}`, /I\.\s*In A\.\s*B x Fig\. 1\. c TABLE I d/],
+  ['ref', r`\documentclass{article}\usepackage{cleveref}\begin{document}\begin{figure}x\caption{c}\label{f}\end{figure}\cref{f}, \Cref{f}\end{document}`, /fig\. 1, Figure 1$/],
+  ['text', "\\section{S} a\n\nb\n\n\\noindent c\n\n\\paragraph{R.} d", /a b c R\. d/, /<p class="latex-first">a[\s\S]*<p data-line="\d+">b[\s\S]*class="latex-noindent">c[\s\S]*class="latex-runin">/],
+  ['text', "a\n\n\\vspace{-3pt}\n\nb", /^a b$/, /class="latex-vskip latex-vskip-up" style="--v:-3pt"/],
+  ['text', r`{\fontsize{8}{9}\selectfont a} b \rule{3cm}{1cm}`, /^a b/, /font-size:0\.8em[\s\S]*class="latex-ink" style="width:3cm;height:1cm"/],
+  ['table', r`\scalebox{0.8}{\begin{tabular}{l}x\end{tabular}}`, /^x$/, /class="latex-fit" data-scale="0\.8"/],
+  ['math', r`\theoremstyle{definition}\newtheorem{d}{Definition}\begin{d}x\end{d}\begin{proof}p\end{proof}`, /Definition 1\. x Proof\. p□/, /latex-thm-definition/],
+  ['text', "a\n\\newpage\nb \\clearpage c", /^a b c$/, /<p[^>]*>a<\/p><div class="latex-break" data-break="column"><\/div><p[^>]*>b<\/p><div class="latex-break" data-break="page">/],
 ];

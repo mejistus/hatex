@@ -13,7 +13,7 @@ const { version } = JSON.parse(read('package.json'));
 // The modules share one private object, `hx`; only HaTeX is public. Order
 // matters only for the runtime, which picks up hx.Bib when it loads.
 // CORE is LaTeX → HTML by itself; the rest finds files and works on pages.
-const CORE = ['src/tikz-nn.js', 'src/tex.js', 'src/packages.js', 'src/latex.js', 'src/extend.js', 'src/bib.js', 'src/html.js'];
+const CORE = ['src/tikz-nn.js', 'src/tex.js', 'src/packages.js', 'src/layout.js', 'src/latex.js', 'src/extend.js', 'src/bib.js', 'src/html.js'];
 const MODULES = [...CORE, 'src/lint.js', 'src/embed.js', 'src/archive.js', 'src/paper.js', 'src/runtime.js'];
 const banner = `/*! hatex v${version} — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */\n`;
 const bundle = (list) => list.map(p => `// ── ${p} ──\n${read(p).trim()}\n`).join('\n').replace('__VERSION__', version);

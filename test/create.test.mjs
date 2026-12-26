@@ -36,7 +36,7 @@ test('create, read, parse: images, \\input and .bib come from the workdir', asyn
   assert.match(html, /Hello World/);
   assert.match(html, /Intro/);
   assert.match(html, /src="data:image\/png;base64,/);
-  assert.match(html, /Denoising Diffusion/);
+  assert.match(html, /Denoising Diffusion/i);
   assert.match(html, /class="katex"/);
   assert.deepEqual(problems, []);
   const strip = (s) => s.replace(/tex[a-z0-9]{6}/g, 'ID');

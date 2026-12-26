@@ -24,7 +24,7 @@ const html = HaTeX.toHTML(null, {               // null: find the main .tex file
 });
 ```
 
-If this is all you need, load `dist/hatex.core.js` (about 280 KB instead of 390), which has only `toHTML` and `use`. `dist/hatex.js` adds two layers: finding a paper's files (`create`, `open`) and page behaviour (`enhance`, `render`).
+If this is all you need, load `dist/hatex.core.js` (about 330 KB instead of 440), which has only `toHTML` and `use`. `dist/hatex.js` adds two layers: finding a paper's files (`create`, `open`) and page behaviour (`enhance`, `render`).
 
 ## Quick start
 

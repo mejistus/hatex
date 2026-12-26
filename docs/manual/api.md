@@ -8,7 +8,7 @@
 | `require('hatex')` (CommonJS) | `HaTeX`, from `dist/hatex.js` |
 | `import HaTeX from 'hatex'` (ES module) | `HaTeX`, from `dist/hatex.mjs` |
 | `<script src="dist/hatex.core.js">`, `require('hatex/core')`, `import HaTeX from 'hatex/core'` | `HaTeX` with only `toHTML`, `use`, `Error` and `version` |
-| `import { render, toHTML } from 'hatex'` | The same functions as named exports: `toHTML`, `create`, `open`, `pack`, `use`, `parse`, `render`, `enhance`, `layout`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
+| `import { render, toHTML } from 'hatex'` | The same functions as named exports: `toHTML`, `create`, `open`, `pack`, `use`, `parse`, `render`, `enhance`, `layout`, `pageSetup`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
 
 The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's exports.
 
@@ -26,6 +26,7 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.parse(source, options?)`](#hatextohtml) | No | Another name of `toHTML` |
 | [`HaTeX.enhance(root, options?)`](#hatexenhance) | Yes | Page behaviour for HTML already on the page |
 | [`HaTeX.layout(root)`](#hatexlayout) | Yes | Redo the width-dependent layout |
+| [`HaTeX.pageSetup(source, options?)`](#hatexpagesetup) | No | The printed page of a document: paper, margins, columns, type |
 | [`HaTeX.lint(source, options?)`](#hatexlint) | No | Problems in a source |
 | [`HaTeX.images(source)`](#hateximages) | No | Local image paths in a source |
 | [`HaTeX.standalone(source, options?)`](#hatexstandalone) | No | LaTeX → one HTML file with everything inside |
@@ -34,7 +35,7 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
 | [`HaTeX.Error`](#errors) | No | What HaTeX throws when there is nothing to render |
-| `HaTeX.version` | No | The version string, e.g. `"3.3.1"` |
+| `HaTeX.version` | No | The version string, e.g. `"3.4.0"` |
 
 ---
 
@@ -280,6 +281,27 @@ For a container whose size changes often, a `ResizeObserver` can do it:
 ```js
 new ResizeObserver(() => HaTeX.layout(el)).observe(el);
 ```
+
+## `HaTeX.pageSetup`
+
+```ts
+HaTeX.pageSetup(source: string, options?: { columns?: 1 | 2 }): PageSetup
+paper.pageSetup(options?): PageSetup      // the same for a paper from create or open
+```
+
+The page that pdfLaTeX would print the document on, for an app that shows a paper as sheets. It reads the document class, the conference style, `geometry`, `fullpage`, the font packages, `\setlength`, `\linespread` and `\captionsetup`. All sizes are in CSS pixels.
+
+| Field | Meaning |
+|---|---|
+| `name` | The style: `cvpr`, `neurips`, `corl`, `iclr`, `colm`, `tmlr`, `icml`, `aistats`, `uai`, `acl`, `aaai`, `ijcai`, `ieee`, `ieeejournal`, `ieeecs`, `ieeeconf`, `llncs`, `acm`, `jmlr`, `interspeech` or `icassp`; `article` for everything else |
+| `columns`, `columnSep`, `columnWidth` | The columns of the text |
+| `width`, `height` | The paper |
+| `left`, `top`, `textWidth`, `textHeight` | The text block on it |
+| `foot`, `numbered` | How far the page number stands below the text, and whether there is one |
+| `floatText`, `floatGap`, `topFraction` | The white around floats, and how much of a column those at its top may fill |
+| `classes`, `vars` | Classes and CSS variables (`--pg-…`) for an element with the class `latex-page` |
+
+With `latex-page`, `classes` and `vars` on an element inside `.hatex`, `hatex.css` sets the text in there like the PDF: type sizes, line spacing, headings, captions, lists and bibliography. Dealing the text out over sheets is up to the app. The editor of [mejistus.github.io](https://github.com/mejistus/mejistus.github.io/blob/main/assets/pages.js) is an example.
 
 ## `HaTeX.lint`
 

@@ -129,6 +129,47 @@
     return `\\bibitem{${key(e)}} ${bits.join('. ')}${tail ? '. ' + tail : ''}.`;
   }
 
+  // An entry of a document's list, as BibTeX's own styles write it: all the
+  // authors, a title in lower case but for what stands in braces, and where
+  // it appeared. abbrv and its like shorten the first names.
+  function entry(e, style) {
+    const f = e.fields, all = (v) => (v || '').replace(/\s+/g, ' ').trim();
+    const short = /abbrv|^ieee(?:tr|bib)?$|IEEEtran|splncs|siam|^acm/i.test(style || '');
+    const list = authorList(all(f.author || f.editor)).map(a => (short ? abbreviate(a) : a));
+    const others = /^others$/i.test(list[list.length - 1] || '') && list.pop();
+    const people = others ? `${list.join(', ')}${list.length > 1 ? ',' : ''} et al` : list.length < 3 ? list.join(' and ') : `${list.slice(0, -1).join(', ')}, and ${list[list.length - 1]}`;
+    const book = /^(?:book|proceedings|phdthesis|manual)$/i.test(e.type || '');
+    const raw = all(f.title || 'Untitled').replace(/\.$/, '');
+    const title = book ? `\\emph{${raw}}` : lower(raw);
+    const year = (f.year || (f.date || '').slice(0, 4) || '').replace(/\D/g, ''), when = year ? `, ${year}` : '';
+    const pages = all(f.pages).replace(/\s*[-–—]+\s*/g, '–'), arxiv = arxivIdOf(e);
+    const pp = pages ? (/–|,/.test(pages) ? 'pages ' : 'page ') + pages : '';
+    const journal = all(f.journal || f.journaltitle);
+    let where;
+    if (all(f.booktitle)) where = `In \\emph{${all(f.booktitle)}}${pp ? ', ' + pp : ''}${all(f.publisher) && !/^arxiv$/i.test(f.publisher) ? `. ${all(f.publisher).replace(/\.$/, '')}` : ''}${when}`;
+    else if (journal) {
+      const at = `${all(f.volume)}${f.number && !/arxiv/i.test(journal) ? `(${all(f.number)})` : ''}`;
+      where = `\\emph{${journal}}${at ? ', ' + at : ''}${pages ? (at ? ':' + pages : ', ' + pp) : ''}${when}`;
+    } else {
+      const who = all(f.school || f.institution || (/^arxiv$/i.test(f.publisher || '') ? '' : f.publisher) || (arxiv ? `arXiv preprint arXiv:${arxiv}` : f.howpublished));
+      where = who ? (/^arXiv/.test(who) ? `\\emph{${who}}` : who) + when : year;
+    }
+    return [people, title, where].filter(Boolean).map(x => x.replace(/\.$/, '')).join('. ') + '.';
+  }
+  // BibTeX's change.case$: the first letter and the one after a colon stay.
+  function lower(t) {
+    let depth = 0, out = '', keep = true;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (c === '\\') { const cmd = /^\\(?:[a-zA-Z]+|[^])/.exec(t.slice(i))[0]; out += cmd; i += cmd.length - 1; continue; }
+      if (c === '$') { const j = t.indexOf('$', i + 1); if (j > 0) { out += t.slice(i, j + 1); i = j; keep = false; continue; } }
+      if (c === '{') depth++; else if (c === '}') depth--;
+      out += depth || keep ? c : c.toLowerCase();
+      if (/\S/.test(c) && c !== '{') keep = c === ':';
+    }
+    return out;
+  }
+
   // ── Lookups ──
   const ARXIV = /(?:arxiv\.org\/(?:abs|pdf)\/|arxiv[:\s]+)?(\d{4}\.\d{4,5})(v\d+)?/i;
   const DOI = /(10\.\d{4,9}\/[^\s"'<>]+)/;
@@ -156,5 +197,5 @@
     return entries;
   }
 
-  hx.Bib = { parse, format, key, lookup, isLookup, authorList };
+  hx.Bib = { parse, format, entry, key, lookup, isLookup, authorList };
 })();

@@ -5,6 +5,7 @@
     version: '__VERSION__',
     Error: hx.Error,
     toHTML: hx.toHTML,
+    pageSetup: hx.pageSetup,
     // Hand in KaTeX / Prism where they aren't globals.
     use(libs) {
       if (libs && libs.katex) window.katex = libs.katex;

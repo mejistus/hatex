@@ -31,7 +31,7 @@ test('files are handed in, and what is missing is left out', () => {
   const html = toHTML(null, { files: FILES, sizes: { 'fig/plot.png': [30, 20] }, figure: (name) => `blob:${name}`, onError: (what) => left.push(what) });
   assert.match(text(html), /Inside/);
   assert.match(text(html), /My Name/);
-  assert.match(text(html), /A Title/);
+  assert.match(text(html), /A Title/i);
   assert.match(html, /src="blob:fig\/plot\.png" width="30" height="20"/);
   assert.deepEqual(left, ['gone.tex']);
   assert.equal(toHTML('main.tex', { files: new Map(Object.entries(FILES)), onError() {} }), toHTML(null, { files: FILES, onError() {} }));

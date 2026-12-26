@@ -3,6 +3,7 @@
 ## Layout of the repository
 
 ```
+src/layout.js     the printed page of each class and conference style: HaTeX.pageSetup
 src/latex.js      the core renderer: parseLatex(source) → HTML
 src/extend.js     two columns, multicols, beamer, blocks, guji/vertical, \jiazhu
 src/tikz-nn.js    the nn* TikZ styles (a TeX preamble as a string)
@@ -42,7 +43,7 @@ The build has no dependencies. `npm install` only installs KaTeX, for the preren
 `scripts/build.mjs` concatenates the modules in this order:
 
 ```
-src/tikz-nn.js → src/tex.js → src/latex.js → src/extend.js → src/bib.js → src/html.js
+src/tikz-nn.js → src/tex.js → src/packages.js → src/layout.js → src/latex.js → src/extend.js → src/bib.js → src/html.js
   → src/lint.js → src/embed.js → src/archive.js → src/paper.js → src/runtime.js
 ```
 

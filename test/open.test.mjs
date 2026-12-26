@@ -142,5 +142,5 @@ test('a paper added to the .bib after the .bbl was made is found', async () => {
   const bib = '@article{old, title={Old}, author={A, B}, year={2001}}\n@article{new, title={Fresh Title}, author={C, D}, year={2026}}\n';
   const p = async (cites) => text(await (await open((await pack({ 'main.tex': `\\cite{${cites}}\n\\bibliography{r}\n`, 'main.bbl': bbl, 'r.bib': bib })).bytes, quiet())).parse());
   assert.match(await p('old'), /Old One/);
-  assert.match(await p('old,new'), /Fresh Title/);
+  assert.match(await p('old,new'), /Fresh Title/i);
 });

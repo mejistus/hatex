@@ -41,3 +41,17 @@ test('a number set in a figure, or a name in an environment, ends with it', () =
   const text = textOf(toHTML('\\begin{figure}\\renewcommand\\thefigure{X}\\caption{a}\\end{figure}\\begin{figure}\\caption{b}\\end{figure}'));
   assert.match(text, /Figure X: a Figure 2: b/);
 });
+
+test('pageSetup: the page of the class, and what the document changes', () => {
+  const at = (s) => HaTeX.pageSetup(s), near = (a, b) => assert.ok(Math.abs(a - b) < 0.6, `${a} is not ${b}`), PT = 96 / 72.27;
+  const cvpr = at('\\documentclass[10pt,twocolumn,letterpaper]{article}\\usepackage{cvpr}');
+  assert.equal(cvpr.name, 'cvpr');
+  assert.equal(cvpr.columns, 2);
+  near(cvpr.width, 816);
+  near(cvpr.columnWidth, 237.13 * PT);
+  const own = at('\\documentclass{article}\\usepackage[letterpaper,margin=1in]{geometry}');
+  near(own.left, 96);
+  near(own.textWidth, 624);
+  assert.equal(at('\\documentclass[conference]{IEEEtran}').name, 'ieee');
+  assert.equal(at('').columns, 1);
+});

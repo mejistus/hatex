@@ -332,6 +332,8 @@
       meta: () => metaOf(now().source, item),
       // Without waiting: the text is here already. For editors.
       source: (opts) => now(opts).source,
+      // The page its class and styles ask for (src/layout.js).
+      pageSetup: (opts) => hx.pageSetup(now(opts).source, opts),
       html: (opts) => toHtml(now(opts)),
       enhance: (root, opts) => api.enhance(root, pageOptions(opts)),
       write(name, content) {

@@ -273,7 +273,9 @@
   function convert(source, options) {
     const X = hx.extend;
     const before = hx.current;
+    const printing = hx.printing;
     hx.current = options || {};
+    hx.printing = source; // with the class and styles that src/layout.js asks for
     try {
       const expanded = hx.expand(source, options);
       try {
@@ -284,7 +286,7 @@
         hx.report(options, 'the document layout', error);
         return hx.parseLatex(expanded);
       }
-    } finally { hx.current = before; }
+    } finally { hx.current = before; hx.printing = printing; }
   }
 
   // A fragment (a title, an author line) rendered without its paragraph.

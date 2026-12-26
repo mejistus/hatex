@@ -129,7 +129,7 @@
       }
     });
     // \vskip 0.3in: the core drops the command; the length goes too.
-    each(/\\vskip\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|fil+))*/g,
+    each(/\\vskip\s*(-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp))(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|fil+))*/g,
       (x) => edit(x.index, x.index + x[0].length, ''));
     if (!info.beamer) preparePaper(src, m, info, edit, each, edits);
     if (!info.beamer && (options.bib || options.bbl)) prepareBibliography(src, m, info, edit, each, options);
@@ -334,6 +334,8 @@
         const doc = m.indexOf('\\begin{document}');
         const abs = m.indexOf('\\begin{abstract}', doc < 0 ? 0 : doc);
         p.at = abs >= 0 && abs < x.index ? abs : x.index;
+        // Inside \twocolumn[…] TeX loses the notes of \thanks.
+        p.boxed = /\\twocolumn\s*\[(?:(?!\\begin\{document\}|\][^{}]*\n)[^])*$/.test(m.slice(Math.max(0, x.index - 300), x.index));
       }
       edit(x.index, x.index + x[0].length, '');
     });
@@ -369,12 +371,19 @@
     return t;
   }
 
+  const SYM = ['*', '†', '‡', '§', '¶', '‖'];
   function titleBlock(p, inline) {
     // JMLR's \name, \email and \addr, and IEEE's lists inside \thanks.
     const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|IEEEcompsoc(?:itemizethanks|thanksitem))(?![a-zA-Z])/g, ' ').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
-    p = Object.assign({}, p, { author: plain(p.author), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: plain(a.name) })) });
+    // As \maketitle does: a control space at the end of a line is a space, and
+    // \footnotemark[1] is the first of the symbols. In front of \thanks both
+    // marks are set in one place.
+    const markOf = (n) => SYM[(n - 1) % SYM.length];
+    const marks = (t) => t && t.replace(/(^|[^\\])((?:\\\\)*)\\(?=\s)/g, '$1$2 ')
+      .replace(/\\footnotemark\s*\[(\d+)\](?!\s*\\thanks(?![a-zA-Z]))/g, (m, n) => `\\textsuperscript{${markOf(+n)}}`)
+      .replace(/\\footnotemark\s*\[\d+\]/g, '');
+    p = Object.assign({}, p, { author: marks(plain(p.author)), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: marks(plain(a.name)) })) });
     const notes = [];
-    const SYM = ['*', '†', '‡', '§', '¶', '‖'];
     // \thanks{…} becomes a symbol, and its text a note under the authors.
     const thanks = (t) => {
       let out = '', i = 0;
@@ -429,8 +438,11 @@
       if (p.affiliations) affils = p.affiliations.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean).map(l => `<div>${inline(l)}</div>`).join('');
     }
     if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
+    if (p.boxed) notes.length = 0;
     const title = p.title ? `<div class="hatex-title" role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
-    const date = p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
+    // Without a \date LaTeX's own classes print today's, on a printed page only.
+    const today = !p.icml && (p.date == null ? !hx.venueOf(hx.printing) : /^\\today\s*$/.test(p.date.trim()));
+    const date = today ? `<div class="hatex-date hatex-today">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>` : p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
     return `<div class="hatex-span hatex-titleblock">${title}${authors}` +
       (affils ? `<div class="hatex-affiliations">${affils}</div>` : '') + date +
       (notes.length ? `<div class="hatex-title-notes">${notes.map(n => `<div>${n}</div>`).join('')}</div>` : '') + '</div>';
@@ -464,7 +476,7 @@
       const keys = (all ? cited.concat(entries.map(e => e.key).filter(k => !cited.includes(k))) : cited).filter(k => byKey.has(k));
       const style = (/\\bibliographystyle\s*\{([^}]*)\}/.exec(m) || [])[1] || '';
       const natOpts = (/\\usepackage\s*\[([^\]]*)\]\s*\{natbib\}/.exec(m) || [])[1] || '';
-      const numeric = /\bnumbers\b/.test(natOpts) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
+      const numeric = /\bnumbers\b/.test(natOpts) || /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:cvpr|iccv|wacv)\}/.test(m) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
         /^(plain|unsrt|abbrv|alpha)$|^(ieee|IEEE|splncs|ACM-Reference-Format)/.test(style.trim());
       const last = (a) => a.replace(/[{}]/g, '').trim().split(/\s+/).pop() || '';
       const year = (e) => (e.fields.year || (e.fields.date || '').slice(0, 4) || '').replace(/[^\d]/g, '') || 'n.d.';
@@ -475,11 +487,23 @@
       };
       let list = keys.map(k => byKey.get(k));
       if (!numeric) list.sort((a, b) => shortOf(a).localeCompare(shortOf(b)) || year(a).localeCompare(year(b)));
+      else if (!/unsrt|ieeetr|IEEEtran|IEEEbib|iclr|corlabbrvnat/.test(style) && !/sorting\s*=\s*none/.test(m)) {
+        // "von Last First", as BibTeX sorts them.
+        const name = (a) => {
+          const t = a.replace(/[{}\\"'`^~.-]/g, '').trim();
+          if (t.includes(',')) return t.replace(/\s*,\s*/g, ' ');
+          const w = t.split(/\s+/), von = w.findIndex((x, i) => i > 0 && i < w.length - 1 && /^[a-z]/.test(x)), at = von > 0 ? von : w.length - 1;
+          return [...w.slice(at), ...w.slice(0, at)].join(' ');
+        };
+        const key = (e) => [String(e.fields.author || e.fields.editor || e.fields.title || '').split(/\s+and\s+/i).map(name).join('  '), year(e), e.fields.title || ''].join('   ').toLowerCase();
+        const keyed = new Map(list.map(e => [e, key(e)]));
+        list.sort((a, b) => (keyed.get(a) < keyed.get(b) ? -1 : keyed.get(a) > keyed.get(b) ? 1 : 0));
+      }
       const seen = {};
       list.forEach(e => { const t = shortOf(e) + '|' + year(e); seen[t] = (seen[t] || 0) + 1; });
       const n = {};
       const items = list.map(e => {
-        const text = hx.Bib.format(e).replace(/^\\bibitem\{[^}]*\}\s*/, '');
+        const text = hx.Bib.entry(e, style);
         let label = '';
         if (!numeric) {
           const t = shortOf(e) + '|' + year(e);

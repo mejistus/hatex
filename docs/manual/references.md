@@ -71,6 +71,7 @@ As shown by \citet[Thm.~2]{song2021}, …
 | `\citep`, `\citet`, `\parencite`, `\textcite`, `\autocite` | The same as `\cite` with numbered entries; author–year with natbib labels (below) |
 
 - Numbers follow the order of the `\bibitem`s, not the order of citation.
+- Several numbers are printed as the paper's style prints them: sorted and shortened with natbib's `sort&compress` (`[1–3]`), one by one in IEEE papers (`[1], [2]`).
 - Each number links to its entry in the bibliography.
 - A key without a `\bibitem` shows the key itself, e.g. `[smith99]`. [Lint](checking.md) reports it.
 - With two optional arguments (natbib's `\citep[see][p.~7]{a}`), only the second is shown.
