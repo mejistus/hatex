@@ -1,4 +1,4 @@
-/*! hatex v3.3.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.3.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -555,7 +555,7 @@
 .hatex .latex-table :is(tr.rule-next > *, tr.rule-bottom > *, .rule-bottom) { padding-bottom: 0.22em; }
 .hatex .latex-phantom { visibility: hidden; }
 .hatex .latex-phantom::before { content: attr(data-text); }
-.hatex .latex-table th { font-weight: 600; }
+.hatex .latex-table th { font-weight: normal; }
 .hatex .latex-table .a-center { text-align: center !important; }
 .hatex .latex-table .a-right { text-align: right !important; }
 .hatex .latex-table .vl { border-left: 1px solid var(--hx-ink) !important; }

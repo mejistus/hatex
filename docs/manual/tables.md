@@ -72,7 +72,7 @@ A tabular can appear on its own, in a `table` float, inside a paragraph, or insi
 
 ## Header rows
 
-The rows above the first `\midrule` become the header: they are put in a `<thead>` and their cells are `<th>` (bold by default). When there is no `\midrule` but the table opens with a rule and has a `\hline` or `\midrule` after the first row, that first row is the header. Otherwise there is no header row.
+The rows above the first `\midrule` become the header: they are put in a `<thead>` and their cells are `<th>`. They look like the other cells, as in LaTeX; write `\textbf` for a bold header. When there is no `\midrule` but the table opens with a rule and has a `\hline` or `\midrule` after the first row, that first row is the header. Otherwise there is no header row.
 
 ## Spanning cells
 
