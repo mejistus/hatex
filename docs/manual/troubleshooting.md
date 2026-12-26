@@ -13,16 +13,13 @@ HaTeX renders the LaTeX that articles, notes and talks use. It is not a TeX engi
 
 **Maths**
 
-- Maths is whatever KaTeX supports; of `siunitx` only the simple uses (`\num`, `\SI`, `\qty`) work, and `physics` and similar packages are not available.
-- Equations are numbered through the whole document; `\numberwithin` isn't supported.
-- A row with `\tag{…}` still uses up an equation number, and `\ref` to its label gives that number, not the tag.
+- Maths is whatever KaTeX supports, and the common commands of [some packages](maths.md#packages).
 
 **Floats, tables and theorems**
 
-- Column widths (`p{3cm}`, `X`), `\arraystretch` and `\tabcolsep` are ignored.
-- `\multirow` can't wrap `\multicolumn` (the other way round works).
-- Theorem numbers are global, and `\newtheorem{…}{…}[section]` numbers globally too.
-- `\begin{proof}[Title]` adds "(Title)" after "Proof" instead of replacing it.
+- `\arraystretch`, `\tabcolsep` and the total width of `tabularx` are ignored.
+- `\pageref` shows the number of its target, since there are no pages.
+- All theorem-like environments look the same; `\theoremstyle` changes nothing.
 
 **Bibliography**
 

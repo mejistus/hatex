@@ -20,7 +20,9 @@ A display formula inside a paragraph stays in that paragraph, as in LaTeX. The t
 |---|---|
 | `equation` | One number |
 | `multline` | One number |
-| `align`, `gather`, `alignat`, `flalign`, `eqnarray` | One number per row |
+| `align`, `gather`, `alignat`, `flalign`, `eqnarray`, `IEEEeqnarray` | One number per row |
+| `subequations` around any of these | 2a, 2b, 2c, … |
+| `empheq`, `numcases`, `dmath` | As in their packages |
 | The `*` forms of all of the above | None |
 
 ```latex
@@ -32,16 +34,16 @@ A display formula inside a paragraph stays in that paragraph, as in LaTeX. The t
 By \eqref{eq:square}, …
 ```
 
-- Equations share one counter through the whole document: 1, 2, 3, …, never per section.
+- Equations share one counter through the whole document: 1, 2, 3, …. With `\numberwithin{equation}{section}` it starts again in every section: 1.1, 1.2, 2.1, …. `\counterwithin` and a `\renewcommand{\theequation}{…}` work too.
 - `\nonumber` or `\notag` on a row leaves it unnumbered. Empty rows (e.g. a trailing `\\`) are never numbered.
 - Rows are split only at top-level `\\`, so a `pmatrix`, `cases` or `aligned` inside a row keeps its own rows.
-- `\tag{…}` on a row shows your tag instead of the number. The row still uses up a number, and a `\label` on it resolves to that number, not to the tag.
-- `eqnarray` is rendered as an `array` with `rcl` columns.
+- `\tag{…}` on a row shows your tag instead of the number. The row uses up no number, and `\ref` to a `\label` on it shows the tag. `\eqno` does the same in `$$…$$`.
+- `\intertext{…}` and `\shortintertext{…}` put a line of text between two rows, and the rows stay aligned to each other in each part.
 - `split`, `aligned` and `gathered` work inside `equation`, as they do in LaTeX.
 
 ## Labels and references
 
-`\label{key}` inside a numbered row makes that row's number the target of `\ref{key}` (`3`) and `\eqref{key}` (`(3)`), which link to the equation. Clicking one scrolls to the equation and briefly highlights it. `\autoref{key}` and `\cref{key}` give "Equation 3" (式 3 in Chinese documents). See [References](references.md).
+`\label{key}` inside a numbered row makes that row's number the target of `\ref{key}` (`3`) and `\eqref{key}` (`(3)`), which link to the equation. Clicking one scrolls to the equation and briefly highlights it. `\autoref{key}` gives "Equation 3" and `\cref{key}` gives "Equation (3)" (式 in Chinese documents). See [References](references.md).
 
 A `\label` inside `\[…\]`, `$$…$$` or a starred environment is removed, because there is no number for it to refer to.
 
@@ -59,6 +61,21 @@ $\E\norm{x}^2$ and $\argmin_\theta L(\theta)$
 
 They can be defined in the preamble or anywhere in the body, and they apply to the whole document. See [Macros](documents.md#macros) for the details and restrictions.
 
+## Packages
+
+KaTeX has no packages, so HaTeX translates the common ones itself. They work with or without the `\usepackage` line, except where the table says otherwise.
+
+| Package | What works |
+|---|---|
+| `siunitx` | `\num`, `\qty`, `\SI`, `\unit`, `\si`, `\ang`, ranges and lists, and the unit macros: `\SI{3}{\meter\per\second}`. Digits are grouped, `1e5` becomes a power of ten and `1.2(3)` keeps its uncertainty. |
+| `mhchem` | `\ce{2H2 + O2 -> 2H2O}`, in text and in formulas |
+| `physics` | `\dv`, `\pdv`, `\dd`, `\abs`, `\norm`, `\qty(…)`, `\bra`, `\ket`, `\braket`, `\expval`, `\mel`, `\comm`, `\grad`, `\curl`, `\vb`, … |
+| `mathtools` | `\DeclarePairedDelimiter` with `*` and `[\big]`, `\coloneqq`, `cases*`, `dcases`, `\prescript`, `\splitfrac`, … |
+| `nicematrix` | `pNiceMatrix` and its relatives, as ordinary matrices |
+| `bm`, `bbm`, `dsfont`, `cancel`, `nicefrac`, `xfrac`, `tensor`, `accents`, `unicode-math` | Their usual commands |
+
+A macro you define yourself always wins over one of these.
+
 ## Errors
 
 A formula that KaTeX can't parse is shown with KaTeX's own error rendering (the source in red) instead of breaking the page, and the rest of the document renders as usual. hatex's [lint](checking.md) reports unclosed `$`, `$$` and `\[`, but not KaTeX syntax errors. To find those, look for red formulas in the output.
@@ -73,10 +90,8 @@ KaTeX normally writes each formula twice: once as visible HTML and once as hidde
 
 ## What doesn't work
 
-- **Packages KaTeX doesn't implement**, such as `siunitx` (`\SI{3}{m}` degrades to `3m`), `physics` or `tensor`. Define what you need with `\newcommand`.
+- **Other packages KaTeX doesn't implement.** Define what you need with `\newcommand`.
 - **`\label` inside inline maths** or a starred environment, as described above.
-- **Equation numbering per section.** `\numberwithin{equation}{section}` isn't known, so it degrades to the text "equationsection". Leave it out, or keep it in the preamble, where it is ignored.
-- **`\intertext`**, which KaTeX doesn't support. Close the environment, write the text, and open a new one.
 
 ---
 Previous: [How HaTeX reads a document](documents.md) · [Contents](README.md) · Next: [Tables](tables.md)

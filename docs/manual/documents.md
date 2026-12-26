@@ -21,7 +21,9 @@ If the source contains `\begin{document}`, only the text between it and `\end{do
 | `\newcommand`, `\renewcommand`, `\providecommand`, `\def` | User macros, in text and maths ([below](#macros)) |
 | `\DeclareMathOperator` (and `*`) | A maths operator such as `\tr` |
 | `\newtheorem` | A new theorem-like environment ([Theorems](theorems.md)) |
-| `\definecolor` | A named colour for `\textcolor` and TikZ |
+| `\definecolor`, `\colorlet` | A named colour for `\textcolor` and TikZ |
+| `\numberwithin`, `\counterwithin`, `\setcounter`, `\renewcommand{\thesection}{…}` | How things are numbered ([below](#counters)) |
+| `\newcolumntype`, `\crefname`, `\captionsetup`, `\DeclarePairedDelimiter` | As in the chapters on [tables](tables.md), [references](references.md), [figures](figures.md) and [maths](maths.md) |
 | `\usetikzlibrary`, `\tikzset`, `\pgfplotsset`, `\usepgfplotslibrary`, `\tikzstyle` | Passed to TikZ pictures ([TikZ](tikz.md)) |
 | `\documentclass[…]{…}` | `twocolumn` switches on [two columns](columns.md), and `beamer` switches on [slides](slides.md) |
 
@@ -31,7 +33,7 @@ The definitions are collected before anything is rendered. A macro defined halfw
 
 ## Comments and front matter
 
-`%` starts a comment that runs to the end of the line, and `\%` is a literal percent sign. Comments are removed before anything else is read, apart from the contents of `verbatim`, `lstlisting`, `minted`, `\verb` and `\lstinline`, which are taken out first and kept exactly.
+`%` starts a comment that runs to the end of the line, and `\%` is a literal percent sign. As in TeX, the line break goes with the comment, so a `%` at the end of a line joins it to the next. Comments are removed before anything else is read, apart from the contents of `verbatim`, `lstlisting`, `minted`, `\verb` and `\lstinline`, which are taken out first and kept exactly.
 
 A block of comment lines between two `% ---` lines at the top is conventionally used as **front matter**:
 
@@ -62,17 +64,20 @@ A paragraph made only of block elements (a table, a picture, a figure) is emitte
 
 | Command | Element | Numbering |
 |---|---|---|
-| `\part{…}`, `\chapter{…}` | `<h2>` | Never numbered |
+| `\part{…}` | `<h2>` | I, II, … |
+| `\chapter{…}` | `<h2>` | 1, 2, …; the sections in it are 1.1, 1.2, … |
 | `\section{…}` | `<h2>` | 1, 2, 3, … |
 | `\subsection{…}` | `<h3>` | 1.1, 1.2, … |
 | `\subsubsection{…}` | `<h4>` | 1.1.1, … |
 | `\paragraph{…}`, `\subparagraph{…}` | A bold run-in heading at the start of the paragraph | Never numbered |
 
 - The starred forms (`\section*{…}`) are not numbered and don't advance the counters.
-- The optional short title (`\section[Short]{Long title}`) is accepted and dropped: there is no table of contents in articles.
+- The optional short title (`\section[Short]{Long title}`) is used in the table of contents.
 - A `\label{…}` right after the heading gives the heading an `id`, and `\ref` then shows its number ([References](references.md)).
 - The number is in a `<span class="latex-secnum">` before the title, so it can be styled separately.
-- `\appendix` is ignored: sections after it keep counting with numbers, not letters.
+- After `\appendix`, sections (or chapters) are lettered: A, A.1, B, ….
+- `\setcounter{secnumdepth}{1}` stops numbering below that level.
+- `\tableofcontents` lists the headings with links to them; `\setcounter{tocdepth}{1}` limits it, and `\addcontentsline{toc}{section}{…}` adds an unnumbered one.
 
 ## The abstract
 
@@ -117,13 +122,13 @@ A declaration applies to the rest of its group: `{\bfseries bold} normal`. The n
 | `\textcolor{red}{…}`, `\textcolor[HTML]{3AA35B}{…}` | Coloured text |
 | `{\color{blue} …}` | Colours the rest of the group |
 | `\colorbox{yellow!30}{…}` | Text on a coloured background |
-| `\definecolor{brand}{HTML}{3AA35B}` | Defines a name; also available as `rgb` (0–1) and `RGB` (0–255) models |
+| `\definecolor{brand}{HTML}{3AA35B}` | Defines a name; also with the models `rgb`, `RGB`, `gray`, `cmyk` and `hsb` |
 
 A colour can be:
 
 - a name you defined with `\definecolor`;
-- any CSS colour name (`red`, `teal`, `orange`, …);
-- an xcolor tint such as `red!60`, meaning 60% red and 40% white. Only the first mix is used, so `red!60!blue` is read as `red!60`.
+- a colour of xcolor (`red`, `teal`, `orange`, …, and the `dvipsnames`), or any CSS colour name;
+- a mix: `red!60` is 60% red and 40% white, and `red!60!blue` 60% red and 40% blue. Longer mixes work too.
 
 Anything else becomes `inherit`, i.e. no colour.
 
@@ -178,7 +183,8 @@ As in TeX, the spaces after a control word are dropped: `\ldots and` gives "…a
 ```
 
 - `itemize` becomes `<ul>`, `enumerate` becomes `<ol>` and `description` becomes `<dl>`.
-- Nested `enumerate` levels are numbered 1., a., i., A. The options `label=(\alph*)` and `start=3` of `enumitem` work, and so do `[(a)]` of `enumerate` and the inline `enumerate*`.
+- Nested `enumerate` levels are numbered 1., a., i., A. The options `label=(\alph*)`, `start=3`, `resume` and `series` of `enumitem` work, and so do `[(a)]` of `enumerate`, the inline `enumerate*`, and `\renewcommand{\labelenumi}{…}`.
+- A `\label` in an item of an `enumerate` makes `\ref` show the item's number as it is printed, e.g. `(ii)`.
 - `\item[label]` in `itemize` or `enumerate` replaces the bullet or number with your label.
 - An item that is a single paragraph stays tight (no `<p>` inside the `<li>`).
 - Lists nest to any depth and can contain maths, tables, code and other blocks.
@@ -210,6 +216,22 @@ As in TeX, the spaces after a control word are dropped: `\ldots and` gives "…a
 - Macros that a TikZ picture uses are passed into the picture; see [TikZ](tikz.md#what-a-picture-can-see).
 - `\newenvironment` and `\newtcolorbox` define environments, `\iffalse … \fi`, `\newif` and `\newtoggle` choose what is shown, and `\newacronym` and `\DeclareAcronym` work with `\ac` and `\gls`.
 
+### Definitions of other packages
+
+`\NewDocumentCommand` and `\NewDocumentEnvironment` (with `m`, `o`, `O{…}`, `s`, `d`, `r`, … and `\IfNoValueTF`, `\IfBooleanTF`), and the tests `\ifthenelse`, `\ifstrequal`, `\ifstrempty`, `\ifblank`, and `\ifnum`, `\ifodd`, `\ifcase` with plain numbers, work in text and in maths.
+
+## Counters
+
+```latex
+\numberwithin{equation}{section}          % (2.1), (2.2), …
+\renewcommand{\thesection}{\Roman{section}} % I, II, …
+\setcounter{figure}{4}                    % the next figure is 5
+\newcounter{step}
+\stepcounter{step} Step \thestep, or \Alph{step}.
+```
+
+`\newcounter`, `\setcounter`, `\addtocounter`, `\stepcounter`, `\refstepcounter`, `\the…`, `\value` and the formats `\arabic`, `\roman`, `\Roman`, `\alph`, `\Alph` and `\fnsymbol` work with your own counters and with LaTeX's: `part`, `chapter`, `section` … `equation`, `figure`, `table`, `footnote`, `enumi`, and those of theorems. `\counterwithin`, `\counterwithout` and `\numberwithin` tie one counter to another.
+
 ## Chinese documents
 
 If the text is Chinese (more than a few characters of it; a name in an English paper doesn't count), HaTeX switches to Chinese labels:
@@ -237,8 +259,8 @@ These produce nothing, and their arguments are consumed so that they don't appea
 
 - **Title block:** `\title`, `\author`, `\date`, `\thanks` in an article without `\maketitle` (see [Title, author and date](#title-author-and-date))
 - **Page layout:** `\vspace`, `\hspace`, `\newpage`, `\clearpage`, `\cleardoublepage`, `\pagestyle`, `\thispagestyle`, `\pagenumbering`, `\linespread`, `\bigskip`, `\medskip`, `\smallskip`, `\vfill`
-- **Settings:** `\setlength`, `\addtolength`, `\setcounter`, `\addtocounter`, `\stepcounter`, `\geometry`, `\hypersetup`, `\captionsetup`, `\lstset`, `\setminted`, `\graphicspath`
-- **Structure:** `\tableofcontents` (in articles), `\appendix`, `\frontmatter`, `\mainmatter`, `\backmatter`
+- **Settings:** `\setlength`, `\addtolength`, `\geometry`, `\hypersetup`, `\lstset`, `\setminted`, `\graphicspath`
+- **Structure:** `\listoffigures`, `\listoftables`, `\frontmatter`, `\mainmatter`, `\backmatter`
 - **Bibliography files:** `\bibliographystyle`, `\addbibresource`, `\nocite`; and `\bibliography`, `\printbibliography` unless there is a `.bib` or `.bbl` ([Papers](papers.md#citations-and-the-bibliography))
 - **Files and packages:** `\input` and `\include` (except with [`HaTeX.create`](api.md#hatexcreate), which reads them), `\usepackage`, `\documentclass` (after reading its options)
 - **Other:** `\index`, `\phantom`, `\protect`, `\relax`

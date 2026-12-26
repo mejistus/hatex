@@ -1,4 +1,4 @@
-/*! hatex v3.1.4 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.2.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -459,6 +459,28 @@
   padding: 0 max(0.75%, 0.4em);
   text-align: center;
 }
+/* wrapfigure: the text runs beside it where there is room. */
+.hatex .latex-float.latex-wrap { max-width: 100%; margin-inline: auto; box-sizing: border-box; }
+@media (min-width: 760px) {
+  .hatex .latex-float.latex-wrap-r { float: right; margin: 0.4rem 0 1rem 1.6rem; }
+  .hatex .latex-float.latex-wrap-l { float: left; margin: 0.4rem 1.6rem 1rem 0; }
+}
+.hatex :is(.hatex-cols, .hatex-cols-flow, .latex-minipage, .hatex-slide) .latex-float.latex-wrap { float: none; margin-inline: auto; }
+.hatex :is(h1, h2, h3, h4, .latex-float, .latex-table-wrap, .latex-bib, .latex-footnotes):not(.latex-wrap) { clear: both; }
+.hatex .latex-overpic { position: relative; display: inline-block; max-width: 100%; container-type: inline-size; }
+.hatex .latex-overpic:not([style*="width"]) { display: block; }
+.hatex .latex-overpic .latex-img { display: block; width: 100%; }
+.hatex .latex-overpic > span { position: absolute; line-height: 1; white-space: nowrap; }
+.hatex .latex-toc { margin: 1.5rem 0; }
+.hatex .latex-toc .latex-toc-title { margin: 0 0 0.6rem; font-weight: 600; color: var(--hx-ink); }
+.hatex .latex-toc .latex-toc-entry { margin: 0.15rem 0; text-indent: 0; }
+.hatex .latex-toc a { color: inherit; text-decoration: none; }
+.hatex .latex-toc a:hover { text-decoration: underline; }
+.hatex .latex-toc-num { display: inline-block; min-width: 1.6em; margin-right: 0.5em; font-variant-numeric: tabular-nums; }
+.hatex .latex-toc-1 { font-weight: 600; }
+.hatex .latex-toc-2 { padding-left: 1.6em; }
+.hatex .latex-toc-3 { padding-left: 3.6em; }
+.hatex .latex-toc-4 { padding-left: 5.6em; }
 .hatex .latex-subfloat figcaption { margin-top: 0.3rem; }
 .hatex .latex-subfloat .latex-img { width: 100%; }
 .hatex .latex-minipage {
@@ -527,9 +549,16 @@
 .hatex .latex-table tr.rule-top > * { border-top: 1px solid var(--hx-ink) !important; }
 .hatex .latex-table tr.rule-top.rule-heavy > * { border-top-width: 1.5px !important; }
 .hatex .latex-table tr.rule-top.rule-double > * { border-top: 3px double var(--hx-ink) !important; }
-.hatex .latex-table tr.rule-bottom > * { border-bottom: 1px solid var(--hx-ink) !important; }
-.hatex .latex-table tr.rule-bottom.rule-heavy > * { border-bottom-width: 1.5px !important; }
-.hatex .latex-table tr.rule-bottom.rule-double > * { border-bottom: 3px double var(--hx-ink) !important; }
+/* A \multirow cell that reaches the last row carries the rule itself. */
+.hatex .latex-table :is(tr.rule-bottom > *, .rule-bottom:not(tr)) { border-bottom: 1px solid var(--hx-ink) !important; }
+.hatex .latex-table :is(tr.rule-bottom.rule-heavy > *, .rule-bottom.rule-heavy:not(tr)) { border-bottom-width: 1.5px !important; }
+.hatex .latex-table :is(tr.rule-bottom.rule-double > *, .rule-bottom.rule-double:not(tr)) { border-bottom: 3px double var(--hx-ink) !important; }
+/* @{} takes the space between two columns away. */
+.hatex .latex-table .np-l { padding-left: 0; }
+.hatex .latex-table .np-r { padding-right: 0; }
+.hatex .latex-tabbing { overflow: visible; }
+.hatex .latex-tabbing table.latex-table { margin: 0; }
+.hatex .latex-tabbing .latex-table td { padding: 0 1.5rem 0 0; }
 /* \cline / \cmidrule: drawn as a background line so (l)/(r) trims leave gaps. */
 .hatex .latex-table .cline {
   background-image: linear-gradient(var(--hx-ink), var(--hx-ink)) !important;
@@ -591,6 +620,8 @@
   font-size: 0.85rem;
 }
 .hatex .latex-fn-back { text-decoration: none !important; }
+.hatex .latex-footnotes li.latex-fn-own { list-style: none; position: relative; }
+.hatex .latex-fn-own > .latex-fn-mark { position: absolute; right: 100%; margin-right: 0.45em; }
 
 /* ── TikZ ── */
 .hatex .latex-tikz {

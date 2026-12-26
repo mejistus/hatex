@@ -25,7 +25,11 @@ The `table` float provides the number and the caption, `tabular` provides the gr
 
 ## Table environments
 
-`tabular`, `tabular*`, `tabularx`, `tabulary` and `longtable` are all rendered as an HTML `<table>`. The width argument of `tabular*`, `tabularx` and `tabulary` and the position argument (`[t]`, `[b]`) are read and dropped: the table is as wide as its content.
+`tabular`, `tabular*`, `tabularx`, `tabulary`, `tabu`, `longtable`, `xltabular`, `tblr` (tabularray) and `NiceTabular` are all rendered as an HTML `<table>`. The width argument of `tabular*`, `tabularx` and `tabulary` and the position argument (`[t]`, `[b]`) are read and dropped: the table is as wide as its content.
+
+Of `tblr`, the column specification, `\SetCell[r=2,c=2]{c}` and the rules are read, and of `NiceTabular`, `\Block{2-2}{…}`.
+
+`tabbing` works as well: `\=` sets a tab stop, `\>` goes to the next one and `\\` ends the line.
 
 A tabular can appear on its own, in a `table` float, inside a paragraph, or inside another table's cell.
 
@@ -36,10 +40,14 @@ A tabular can appear on its own, in a `table` float, inside a paragraph, or insi
 | `l`, `c`, `r` | Left, centred, right |
 | `L`, `C`, `R` | Same as `l`, `c`, `r` (common custom column types) |
 | `S` (siunitx) | Right-aligned |
-| `p{…}`, `m{…}`, `b{…}`, `X`, `J` | Left-aligned. The width is ignored. |
+| `p{3cm}`, `m{…}`, `b{…}` | Left-aligned, with that width; longer text wraps |
+| `X`, `J` | Left-aligned; the browser chooses the width |
 | `\|` | A vertical rule between columns, or at the left or right edge |
 | `*{3}{c}` | Repeats: `ccc` |
-| `@{…}`, `!{…}`, `>{…}`, `<{…}` | Read and dropped |
+| `>{…}`, `<{…}` | Put before and after every cell of the column: `>{\bfseries}l`, `>{$}c<{$}`, `>{\centering}p{3cm}`, `>{\columncolor{gray!10}}c` |
+| `@{…}`, `!{…}` | Put between the columns, e.g. `r@{ ± }l`. `@{}` removes the space there. |
+
+`\newcolumntype{Y}{>{\centering\arraybackslash}X}` defines a letter of your own, also with arguments.
 
 ## Rows and cells
 
@@ -57,7 +65,9 @@ A tabular can appear on its own, in a `table` float, inside a paragraph, or insi
 | Two rules in a row (`\hline\hline`) | A double rule |
 | `\cline{2-3}` | A rule under columns 2 to 3 |
 | `\cmidrule{2-3}`, `\cmidrule(lr){2-3}` | The same; `(l)`, `(r)` and `(lr)` trim the rule at that end, so that adjacent `\cmidrule`s don't touch |
-| `\specialrule{w}{a}{b}` | A heavy rule (the sizes are ignored) |
+| `\specialrule{w}{a}{b}`, `\Xhline{w}` | A heavy rule (the sizes are ignored) |
+| `\hhline{\|=\|~\|-\|}` | A rule under the columns marked `-` or `=`, none under `~` |
+| `\Xcline{2-3}{w}` | The same as `\cline{2-3}` |
 | `\addlinespace`, `\morecmidrules` | Ignored |
 
 ## Header rows
@@ -69,12 +79,12 @@ The rows above the first `\midrule` become the header: they are put in a `<thead
 ```latex
 \multicolumn{2}{c|}{Two columns, centred, with a rule on the right}
 \multirow{3}{*}{Three rows}
-\multirow{2}{*}{\multicolumn{2}{c}{…}}   % not supported: put \multicolumn outside
-\multicolumn{2}{c}{\multirow{2}{*}{…}}   % works
+\multicolumn{2}{c}{\multirow{2}{*}{Two columns and two rows}}
 ```
 
 - `\multicolumn{n}{spec}{text}` spans `n` columns. Its own spec sets the alignment and the vertical rules for that cell.
-- `\multirow{n}{width}{text}` spans `n` rows. The optional `[vpos]` is accepted. Leave the corresponding cells in the next `n − 1` rows empty, as in LaTeX; they are skipped.
+- `\multirow{n}{width}{text}` spans `n` rows. The optional `[vpos]` is accepted. Leave the corresponding cells in the next `n − 1` rows empty, as in LaTeX; they are skipped. A negative `n` counts upwards, as tables with coloured rows need it.
+- To span both, put `\multirow` inside `\multicolumn`. The other way round is an error in LaTeX as well.
 
 ## Colours
 
@@ -82,14 +92,16 @@ The rows above the first `\midrule` become the header: they are put in a `<thead
 |---|---|---|
 | `\rowcolor{colour}` | At the start of a row | The row's background |
 | `\cellcolor{colour}` | Anywhere in a cell | The cell's background |
+| `\columncolor{colour}` | In the column specification, `>{\columncolor{…}}c` | The column's background |
+| `\rowcolors{2}{colour}{colour}` | Before the table | Alternating rows, from row 2 on. An empty colour leaves the row plain. |
 
-Both accept an optional model, e.g. `\rowcolor[HTML]{EEF3FF}`, and the colours described in [Colour](documents.md#colour). In dark mode, the text on these backgrounds turns dark so that it stays readable.
+They accept an optional model, e.g. `\rowcolor[HTML]{EEF3FF}`, and the colours described in [Colour](documents.md#colour). In dark mode, the text on these backgrounds turns dark so that it stays readable.
 
 ## Captions and numbering
 
-A table is numbered when it has a `\caption`: `\begin{table}…\caption{…}…\end{table}` gives "Table 1: …". Tables have their own counter, separate from figures and algorithms. The caption appears where you wrote it, above or below the tabular. `\caption*{…}` and the short form `\caption[short]{…}` are accepted, and both are numbered.
+A table is numbered when it has a `\caption`: `\begin{table}…\caption{…}…\end{table}` gives "Table 1: …". Tables have their own counter, separate from figures and algorithms. The caption appears where you wrote it, above or below the tabular. `\caption*{…}` shows the text alone, without "Table 1" and without using up a number. The short form `\caption[short]{…}` shows the long text.
 
-`longtable` may carry its own `\caption`, which numbers it as a table. The `\endhead`, `\endfirsthead`, `\endfoot` and `\endlastfoot` markers are dropped, because a web page doesn't break tables across pages.
+`longtable` may carry its own `\caption`, which numbers it as a table. The head and the foot for later pages (`\endhead`, `\endfoot`) are left out, and those of the first and last page (`\endfirsthead`, `\endlastfoot`) are shown once, because a web page doesn't break tables across pages.
 
 `table*` is the same as `table`, except that in a [two-column layout](columns.md) it spans both columns.
 
@@ -105,9 +117,7 @@ The same fitting works for anything inside `\resizebox`, not only tables.
 
 ## What doesn't work
 
-- Column widths from `p{3cm}` or `X`, and `\arraystretch`, `\tabcolsep`: the layout is left to the browser.
-- `\multirow` wrapped around `\multicolumn` (put `\multicolumn` outside instead).
-- `\hhline` and `\Xhline` degrade to their argument text. (`\makecell{a\\b}` happens to work: it degrades to its text, and the `\\` inside it is a line break.)
+- `\arraystretch` and `\tabcolsep`, and the total width of `tabularx`: the layout is left to the browser.
 - Cell counts that don't match the column spec: HTML tables don't mind, but it is usually a mistake, so [lint](checking.md) warns about it.
 
 ---

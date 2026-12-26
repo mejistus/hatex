@@ -51,10 +51,13 @@ You write an ordinary `\includegraphics`; `HaTeX.render` and `HaTeX.enhance` rea
 - A float becomes a `<figure>` with centred content, and its caption becomes a `<figcaption>`.
 - **It is numbered only if it has a `\caption`.** Figures, tables and algorithms each have their own counter ("Figure 1", "Table 1", "Algorithm 1").
 - The caption appears where you wrote it, above or below the content.
-- `\caption[short]{…}` and `\caption*{…}` are accepted; both show the long caption with a number.
+- `\caption[short]{…}` shows the long caption. `\caption*{…}` has no number, and `\captionof{figure}{…}` gives a caption outside a float.
+- `\captionsetup{…}` sets `labelsep`, `labelformat=empty`, `name`, `font` and `justification`, and `\renewcommand{\figurename}{Fig.}` changes the word.
+- `\ContinuedFloat` keeps the number of the float before, and `\DeclareNewFloatType` or `\newfloat` makes a new kind of float with its own counter.
 - `\label` inside the float, before or after the caption, makes the float the target of `\ref`.
 - The placement (`[htbp]`, `[H]`) is dropped. Floats stay exactly where they are in the source: a web page has no pages to float them to.
-- `wrapfigure` (with its `{r}{0.4\textwidth}` arguments) is rendered as an ordinary figure. Text doesn't flow around it.
+- `wrapfigure` and `wraptable` stand at the side they ask for (`{r}{0.4\textwidth}`), and the text flows around them. On a narrow screen, in columns and in slides they are ordinary figures.
+- `overpic` puts its `\put(x,y){…}` texts over the picture.
 - `figure*` is the same as `figure`, except that in a [two-column layout](columns.md) it spans both columns.
 
 A figure can hold anything: images, [TikZ pictures](tikz.md), tables, code, several of them side by side.

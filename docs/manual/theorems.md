@@ -27,9 +27,9 @@ This renders as **Theorem 1 (Cauchy–Schwarz).** *For all …*, followed by *Pr
 | `example` | Example | 例 | Yes |
 | `proof` | Proof | 证明 | No; ends with ∎ |
 
-- **Each environment has its own counter**: Theorem 1, Lemma 1, Theorem 2, Lemma 2. Numbers count through the whole document, not per section.
+- **Each environment has its own counter**, counted through the whole document: Theorem 1, Lemma 1, Theorem 2, Lemma 2. A `\newtheorem` with a shared counter or a `[section]` changes that ([below](#your-own-environments)).
 - The starred forms (`theorem*`, `lemma*`, …) are not numbered.
-- The optional argument is a note shown in parentheses after the number: `\begin{theorem}[Name]` gives "Theorem 1 (Name)." On `proof` it is added the same way: `\begin{proof}[of Theorem 1]` gives "Proof (of Theorem 1)." It does not replace the word "Proof" as `amsthm` does.
+- The optional argument is a note shown in parentheses after the number: `\begin{theorem}[Name]` gives "Theorem 1 (Name)." On `proof` it replaces the word "Proof", as in `amsthm`: `\begin{proof}[Proof of Theorem 1]` gives "Proof of Theorem 1."
 - A `\label` anywhere inside the environment makes it the target of `\ref` (the number) and `\autoref`/`\cref` ("Theorem 1").
 - The head is set in bold, and the body continues on the same line. The body may contain several paragraphs, lists, maths and other blocks.
 - The ∎ goes at the end of the proof's last paragraph. `\qedhere` is dropped, since the ∎ is placed automatically.
@@ -43,10 +43,14 @@ This renders as **Theorem 1 (Cauchy–Schwarz).** *For all …*, followed by *Pr
 | `\newtheorem{hyp}{Hypothesis}` | `hyp` environments numbered Hypothesis 1, 2, … |
 | `\newtheorem{conj}[theorem]{Conjecture}` | Shares `theorem`'s counter: Theorem 1, Conjecture 2, Theorem 3 |
 | `\newtheorem*{claim}{Claim}` | Unnumbered |
-| `\newtheorem{lem}{Lemma}[section]` | The `[section]` is accepted and ignored; numbering stays global |
+| `\newtheorem{lem}{Lemma}[section]` | Numbered within the section: Lemma 1.1, 1.2, 2.1 |
+| `\newtheorem{thm}[equation]{Theorem}` | Shares the counter of the equations |
+| `\renewcommand{\thethm}{\Alph{thm}}` | Theorem A, Theorem B |
 | `\newtheorem{theorem}{Satz}` | Renames a built-in environment |
 
-`\theoremstyle{…}` degrades to nothing visible (its argument text is kept, so write it in the preamble), and every theorem-like environment looks the same. `amsthm`'s `\newtheoremstyle` is not supported.
+`\theoremstyle{…}` degrades to nothing visible (its argument text is kept, so write it in the preamble), and every theorem-like environment looks the same. `amsthm`'s `\newtheoremstyle` is ignored.
+
+`\declaretheorem` of `thmtools` (with `name`, `numberwithin`, `sibling` and `numbered`), `\spnewtheorem` of LLNCS and `\newmdtheoremenv` of `mdframed` define environments in the same way.
 
 ## Algorithms
 
@@ -101,10 +105,9 @@ HaTeX implements the `algorithmicx` / `algpseudocode` commands:
 
 The body of each block is indented by one level (1.4em). The text of a line runs up to the next algorithmic command, so it can contain maths, formatting and `\textbf`.
 
-### Not supported
+### Other packages
 
-- `algorithm2e` (`\KwIn`, `\eIf`, `\SetKwFunction`, …) and the older `algorithmic` package (`\STATE`, `\IF`): their commands degrade to text. Rewrite them with `algpseudocode` commands.
-- `\algnewcommand`, `\algrenewcommand` and custom block definitions.
+The commands of `algorithm2e` (`\KwIn`, `\KwOut`, `\eIf{…}{…}{…}`, `\For{…}{…}`, `\;`) and the capitals of the older `algorithmic` (`\STATE`, `\IF` … `\ENDIF`) are read too and give the same kind of lines.
 
 ---
 Previous: [TikZ](tikz.md) · [Contents](README.md) · Next: [Code](code.md)

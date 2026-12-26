@@ -10,6 +10,8 @@
 | In a numbered equation row | The equation number, e.g. `3` |
 | In a `figure`, `table` or `algorithm` with a caption | The float number, e.g. `2` |
 | In a `subfigure` or `subtable` | The float number and the letter, e.g. `2b` |
+| In an item of an `enumerate` | The item's number as printed, e.g. `(ii)` |
+| In a footnote | The footnote's number |
 | In a numbered theorem-like environment | Its number, e.g. `4` |
 | Anywhere else | The number of the enclosing section, float or sub-float, if there is one |
 
@@ -23,11 +25,15 @@ A label on something unnumbered (a starred section, a float without a caption) s
 |---|---|
 | `\ref{key}` | `2` |
 | `\eqref{key}` | `(3)` |
-| `\autoref{key}`, `\cref{key}`, `\Cref{key}` | `Figure 2`, `Section 1`, `Equation 3`, `Theorem 4` |
-| `\pageref{key}`, `\nameref{key}` | `2`, the number (there are no pages or names) |
+| `\autoref{key}`, `\cref{key}`, `\Cref{key}` | `Figure 2`, `Section 1`, `Theorem 4` |
+| `\cref{a,b,c}` | `Figures 1, 2 and 4`; different kinds are listed one after the other |
+| `\nameref{key}` | The title of the section or the caption |
+| `\subref{key}` | `(b)`, the letter of a sub-figure |
+| `\hyperref[key]{text}` | *text*, as a link |
+| `\pageref{key}` | `2`, the number of the target (there are no pages) |
 | `\ref{a,b}` | `1, 2`: several keys at once, each linked |
 
-The word that `\autoref` and `\cref` put in front comes from the kind of target: Figure, Table, Algorithm, Section, Equation, or the theorem's name, such as Theorem, Lemma or your `\newtheorem` title. In Chinese documents they are 图, 表, 算法, 节 and 式. `\cref` and `\Cref` give the same result, capitalised. A non-breaking space joins the word and the number.
+The word that `\autoref` and `\cref` put in front comes from the kind of target: Figure, Table, Algorithm, Section, Equation, or the theorem's name, such as Theorem, Lemma or your `\newtheorem` title. In Chinese documents they are 图, 表, 算法, 节 and 式. `\cref` and `\Cref` give the same result, capitalised. `\crefname{equation}{Eq.}{Eqs.}` changes the words, and equations have parentheses with `\cref`, as in cleveref: `Equation (3)`. A non-breaking space joins the word and the number.
 
 A reference to a label that doesn't exist shows `??`. [Lint](checking.md) reports it.
 
@@ -88,9 +94,9 @@ See [`HaTeX.Bib`](api.md#hatexbib) for all the functions, and [`examples/editor.
 
 ## Footnotes
 
-`\footnote{text}` puts a superscript number in the text and the note at the end of the document, in a numbered list. The number links to the note, and the note has a ↩ link back. Footnotes are numbered through the whole document. `\footnote[5]{…}` is accepted, but the number is ignored.
+`\footnote{text}` puts a superscript number in the text and the note at the end of the document, in a numbered list. The number links to the note, and the note has a ↩ link back. Footnotes are numbered through the whole document. `\footnote[5]{…}` shows the 5 and leaves the counter alone.
 
-`\footnotemark` and `\footnotetext` are not supported.
+`\footnotemark` and `\footnotetext{…}` put the mark and the note in different places, for a table or a heading. `\renewcommand{\thefootnote}{\fnsymbol{footnote}}` changes the marks.
 
 ---
 Previous: [Code](code.md) · [Contents](README.md) · Next: [Two columns and multicols](columns.md)
