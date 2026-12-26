@@ -611,6 +611,28 @@
       if (e.target.closest('a, button')) return;
       go(e.clientX < window.innerWidth / 3 ? -1 : 1);
     };
+    // The wheel: a notch turns one slide. A swipe on a trackpad sends a long
+    // run of events that dies away, and turns one slide too.
+    let heard = 0, turned = 0, sum = 0, last = 0, coasting = false;
+    const onWheel = (e) => {
+      if (e.ctrlKey) return; // zooming
+      e.preventDefault();
+      const by = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      const d = by * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      const now = performance.now(), size = Math.abs(d), before = last;
+      if (!size) return;
+      if (now - heard > 120) { sum = 0; coasting = false; }
+      heard = now;
+      last = size;
+      if (now - turned < 250 || (coasting && size < 100 && size <= before)) return;
+      if (sum * d < 0) sum = 0;
+      sum += d;
+      if (Math.abs(sum) < 40) return;
+      go(sum > 0 ? 1 : -1);
+      sum = 0;
+      turned = now;
+      coasting = true;
+    };
     const onFs = () => { if (!document.fullscreenElement) stop(); };
     // The double-click that started presenting selected a word; don't show it.
     if (window.getSelection) window.getSelection().removeAllRanges();
@@ -618,6 +640,7 @@
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('fullscreenchange', onFs);
       deck.removeEventListener('click', onClick);
+      deck.removeEventListener('wheel', onWheel);
       deck.classList.remove('hatex-presenting');
       frames.forEach(f => f.classList.remove('current'));
       if (document.fullscreenElement === deck && document.exitFullscreen) document.exitFullscreen().catch(() => {});
@@ -627,6 +650,7 @@
     show();
     document.addEventListener('keydown', onKey);
     deck.addEventListener('click', onClick);
+    deck.addEventListener('wheel', onWheel, { passive: false });
     if (deck.requestFullscreen) {
       deck.requestFullscreen().then(() => {
         document.addEventListener('fullscreenchange', onFs);

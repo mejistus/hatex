@@ -165,8 +165,8 @@ Above the deck is a bar saying "12 slides · double-click one to present from it
 
 | Key or action | Effect |
 |---|---|
-| → ↓ Page Down, Space, Enter | Next slide |
-| ← ↑ Page Up, Backspace | Previous slide |
+| → ↓ Page Down, Space, Enter, or the mouse wheel down | Next slide |
+| ← ↑ Page Up, Backspace, or the mouse wheel up | Previous slide |
 | Home, End | First, last slide |
 | Click in the right two thirds | Next slide |
 | Click in the left third | Previous slide |
