@@ -17,7 +17,7 @@ HaTeX renders the LaTeX that articles, notes and talks use. It is not a TeX engi
 
 **Floats, tables and theorems**
 
-- `\arraystretch`, `\tabcolsep` and the total width of `tabularx` are ignored.
+- The total width of `tabularx` is ignored.
 - `\pageref` shows the number of its target, since there are no pages.
 - All theorem-like environments look the same; `\theoremstyle` changes nothing.
 

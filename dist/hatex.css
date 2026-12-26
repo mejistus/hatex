@@ -1,4 +1,4 @@
-/*! hatex v3.2.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.3.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -24,6 +24,7 @@
   --hx-surface: #fff;         /* copy button */
   --hx-paper: #fff;           /* behind TikZ drawings, which are ink on paper */
   --hx-danger: #b3261e;       /* TikZ errors */
+  --hx-cite-ink: #1a4fa3;     /* citation numbers, unless the paper sets hyperref's citecolor */
   --hx-cite: transparent;     /* frame around citation numbers, e.g. #3aa35b for hyperref's green box */
   --hx-flash: rgba(0, 0, 0, 0.08); /* a clicked \ref's target lights up */
   /* Code tokens (Prism): One Light here, One Dark below. */
@@ -485,8 +486,9 @@
 .hatex .latex-toc-2 { padding-left: 1.6em; }
 .hatex .latex-toc-3 { padding-left: 3.6em; }
 .hatex .latex-toc-4 { padding-left: 5.6em; }
-.hatex .latex-subfloat figcaption { margin-top: 0.3rem; }
+.hatex .latex-subfloat figcaption { margin-top: 0.3rem; text-align: left; }
 .hatex .latex-subfloat .latex-img { width: 100%; }
+.hatex .latex-minipage.latex-centered { text-align: center; }
 .hatex .latex-minipage {
   display: inline-block;
   box-sizing: border-box;
@@ -539,12 +541,20 @@
 .hatex .latex-table th,
 .hatex .latex-table td {
   border: none;
-  padding: 0.45rem 1rem;
+  padding: 0.04em var(--hx-tabcolsep, 0.6em);
+  line-height: calc(1.32 * var(--hx-arraystretch, 1));
   text-align: left;
   vertical-align: middle;
+  white-space: nowrap; /* only p, m, b and X columns break lines */
   color: var(--hx-ink);
   background: transparent;
 }
+.hatex .latex-table .wraps { white-space: normal; }
+/* A little air at the rules, as booktabs gives. */
+.hatex .latex-table :is(tr.rule-top > *, .cline) { padding-top: 0.22em; }
+.hatex .latex-table :is(tr.rule-next > *, tr.rule-bottom > *, .rule-bottom) { padding-bottom: 0.22em; }
+.hatex .latex-phantom { visibility: hidden; }
+.hatex .latex-phantom::before { content: attr(data-text); }
 .hatex .latex-table th { font-weight: 600; }
 .hatex .latex-table .a-center { text-align: center !important; }
 .hatex .latex-table .a-right { text-align: right !important; }
@@ -575,21 +585,21 @@
 .hatex .latex-table .cline.cl-l.cl-r { background-size: calc(100% - 1em) 0.8px !important; background-position: center top !important; }
 
 /* ── Citations and footnotes ── */
-/* hyperref-style: a green frame around the cited number. */
+/* In the colour of hyperref's citecolor; --hx-cite draws its frames. */
 .hatex .latex-cite { white-space: nowrap; }
 .hatex .latex-cite-link {
   display: inline-block;
-  padding: 0 0.2em;
   line-height: 1.25;
-  border: 1px solid var(--hx-cite);
-  border-radius: 2px;
-  color: inherit !important;
+  outline: 1px solid var(--hx-cite);
+  outline-offset: 1px;
+  border-radius: 1px;
+  color: color-mix(in srgb, var(--author-color, var(--hx-cite-ink)) var(--hx-color-keep), #fff) !important;
   text-decoration: none !important;
 }
 /* Author-year citations are words in the sentence: no padding around the
    names, and a long (A, 2017; B, 2018) may wrap. */
 .hatex .latex-cite-ay { white-space: normal; }
-.hatex .latex-cite-ay .latex-cite-link { display: inline; padding: 0; }
+.hatex .latex-cite-ay .latex-cite-link { display: inline; }
 .hatex .latex-cite-link:hover {
   background: color-mix(in srgb, var(--hx-cite) 12%, transparent);
   text-decoration: underline !important;

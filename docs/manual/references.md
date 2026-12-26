@@ -74,7 +74,7 @@ As shown by \citet[Thm.~2]{song2021}, …
 - Each number links to its entry in the bibliography.
 - A key without a `\bibitem` shows the key itself, e.g. `[smith99]`. [Lint](checking.md) reports it.
 - With two optional arguments (natbib's `\citep[see][p.~7]{a}`), only the second is shown.
-- Citation brackets never break across lines. By default they look like plain numbers; set `--hx-cite` to draw hyperref-style boxes around them ([Theming](theming.md)).
+- Citation brackets never break across lines. The numbers are blue (`--hx-cite-ink`), or in the colours the paper gives to hyperref: `\usepackage[colorlinks,citecolor=teal]{hyperref}` or `\hypersetup{…}`, also in a conference's `.sty`. `linkcolor` and `urlcolor` colour the other links, and `hidelinks` leaves all of them black. Set `--hx-cite` to draw hyperref's boxes around the numbers ([Theming](theming.md)).
 
 ## The bibliography
 

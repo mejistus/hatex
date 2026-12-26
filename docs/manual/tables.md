@@ -105,6 +105,12 @@ A table is numbered when it has a `\caption`: `\begin{table}…\caption{…}…\
 
 `table*` is the same as `table`, except that in a [two-column layout](columns.md) it spans both columns.
 
+## Size and spacing
+
+Rows are set as tight as in LaTeX. `\small`, `\footnotesize` and the other sizes before the table, `\renewcommand{\arraystretch}{1.2}` and `\setlength{\tabcolsep}{4pt}` change it, until the end of the float or group they are in, or for all tables from the preamble.
+
+As in LaTeX, a cell of an `l`, `c` or `r` column stays on one line; `p{…}`, `m{…}`, `b{…}` and `X` columns break lines. Only a cell of more than about 60 characters wraps in any column. `\phantom{0}` before a number takes the space of a digit, to align it.
+
 ## Wide tables
 
 A table is only as wide as its content. When that is wider than the page:
@@ -117,7 +123,7 @@ The same fitting works for anything inside `\resizebox`, not only tables.
 
 ## What doesn't work
 
-- `\arraystretch` and `\tabcolsep`, and the total width of `tabularx`: the layout is left to the browser.
+- The total width of `tabularx`: the table is as wide as its content.
 - Cell counts that don't match the column spec: HTML tables don't mind, but it is usually a mistake, so [lint](checking.md) warns about it.
 
 ---

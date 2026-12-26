@@ -31,6 +31,7 @@ HaTeX doesn't set a width: the output fills its container. A comfortable measure
 | `--hx-paper` | `#fff` | `#fff` | Behind images and TikZ drawings in the zoom overlay |
 | `--hx-danger` | `#b3261e` | `#e4796f` | TikZ errors, `alertblock` titles |
 | `--hx-example` | `#2e7d32` | `#2e7d32` | `exampleblock` titles (not defined by default; the fallback is used) |
+| `--hx-cite-ink` | `#1a4fa3` | the same, lifted towards white | Citation numbers, unless the paper sets hyperref's `citecolor` |
 | `--hx-cite` | `transparent` | `transparent` | The frame around citation numbers |
 | `--hx-flash` | `rgba(0,0,0,.08)` | `rgba(255,255,255,.12)` | The highlight on a clicked reference's target |
 | `--hx-slide-bg` | `#fff` | `#161616` | Slide background |

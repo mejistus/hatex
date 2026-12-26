@@ -72,6 +72,15 @@
     return m ? { text: m[0], end: i + m[0].length } : null;
   }
 
+  // \setlength{\tabcolsep}{4pt}, as latex.js wants it: in units of 10pt text.
+  const PT = { pt: 1, bp: 1.004, mm: 2.845, cm: 28.45, in: 72.27, em: 10, ex: 4.3, pc: 12, sp: 0 };
+  function tabSep(v) {
+    const m = /^\s*(-?[\d.]*)\s*(\\tabcolsep|[a-z]{2})/.exec(v);
+    if (!m) return '';
+    const n = m[1] === '' ? 1 : parseFloat(m[1]);
+    return `\\hxtab{sep}{${Math.max(0, n * (m[2][0] === '\\' ? 6 : PT[m[2]] || 0)).toFixed(2)}}`;
+  }
+
   // Where the formula opened by `mark` ends: \text{$x$} inside it doesn't.
   hx.mathEnd = (s, i, mark) => {
     let first = -1;
@@ -358,6 +367,8 @@
           if (!h) { copy(at); continue; }
           const to = h[2].slice(1);
           if (macros[to]) macros[h[1]] = macros[to];
+          // The original of a command that is about to be redefined.
+          else if (/^(?:text(?:bf|it|sl|tt|sc|sf)|emph|underline)$/.test(to)) macros[h[1]] = { nargs: 0, dflt: null, body: `\\hxo${to}` };
           else if (/^\\[a-zA-Z]+$/.test(h[2]) && !KEEP.test(h[1]) && h[1] !== to && !/^(?:old|orig|save)/i.test(h[1])) macros[h[1]] = { nargs: 0, dflt: null, body: h[2] };
           put('', at + h[0].length);
           continue;
@@ -529,19 +540,24 @@
         }
         if (/^(?:subfloat|subfigure|subtable|subcaptionbox)$/.test(name)) {
           // subfig's \subfloat[caption]{content}, as the environment.
-          let cap = null, body = null;
+          let cap = null, body = null, wide = '';
           if (name === 'subcaptionbox') {
             if (s[at] === '*') at++;
             cap = groupAt(s, at);
             const w = cap && optAt(s, cap.end);
             body = cap && groupAt(s, (w || cap).end);
+            if (w && /width/.test(w.text)) wide = w.text;
           } else {
             const a = optAt(s, at), b = a && optAt(s, a.end);
             cap = b || a;
             body = groupAt(s, cap ? cap.end : at);
           }
           if (!body) { copy(at); continue; }
-          const w = /\\includegraphics\*?\s*\[[^\]]*?width\s*=\s*([\d.]*\s*\\(?:linewidth|textwidth|columnwidth|hsize))/.exec(body.text);
+          // A share of the line is the sub-figure's, so what is in it fills it.
+          const box = /\\begin\s*\{minipage\}\s*(?:\[[^\]]*\]\s*)*\{\s*([\d.]+\s*\\(?:linewidth|textwidth|columnwidth|hsize))\s*\}/g;
+          const boxes = [...body.text.matchAll(box)];
+          if (!wide && boxes.length === 1) { wide = boxes[0][1]; body.text = body.text.replace(box, '\\begin{minipage}{\\linewidth}'); }
+          const w = wide ? [0, wide] : /\\includegraphics\*?\s*\[[^\]]*?width\s*=\s*([\d.]*\s*\\(?:linewidth|textwidth|columnwidth|hsize))/.exec(body.text);
           again(`\\begin{${name === 'subtable' ? 'subtable' : 'subfigure'}}{${w ? w[1] : ''}}${body.text}${cap ? `\\caption{${cap.text}}` : ''}\\end{${name === 'subtable' ? 'subtable' : 'subfigure'}}`, body.end);
           continue;
         }
@@ -590,12 +606,12 @@
           /^\s*=?\s*(?:-?[\d.]+\s*\\?[a-zA-Z@]*(?:\s*(?:plus|minus)\s*-?[\d.]+\s*[a-z]+)*|\\[a-zA-Z]+)/.exec(s.slice(at));
         if (len) {
           const v = /^[ \t]*=?[ \t]*(?:-?[\d.]+[ \t]*(?:(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?![a-zA-Z])|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))?(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp|fil+))*|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))/.exec(s.slice(at));
-          if (v) { put(name === 'hskip' ? ' ' : '', at + v[0].length); continue; }
+          if (v) { put(name === 'hskip' ? ' ' : name === 'tabcolsep' ? tabSep(v[0].replace(/^\s*=?\s*/, '')) : '', at + v[0].length); continue; }
         }
         if (name === 'setlength' || name === 'addtolength' || name === 'settowidth') {
           const h = /^\s*(?:\{\s*\\[a-zA-Z@]+\s*\}|\\[a-zA-Z@]+)\s*/.exec(s.slice(at));
           const v = h && groupAt(s, at + h[0].length);
-          if (v) { put('', v.end); continue; }
+          if (v) { put(name === 'setlength' && /\\tabcolsep(?![a-zA-Z])/.test(h[0]) ? tabSep(v.text) : '', v.end); continue; }
         }
 
         if (restated[name]) { again(restated[name], s[at] === '*' ? at + 1 : at); continue; }

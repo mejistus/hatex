@@ -1,4 +1,4 @@
-/*! hatex v3.2.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.3.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -185,6 +185,15 @@ const hx = {};
     while (/\s/.test(s[i] || '')) i++;
     const m = /^\\(?:[a-zA-Z]+|[\s\S])|^[^{}\\$%&]/.exec(s.slice(i, i + 60));
     return m ? { text: m[0], end: i + m[0].length } : null;
+  }
+
+  // \setlength{\tabcolsep}{4pt}, as latex.js wants it: in units of 10pt text.
+  const PT = { pt: 1, bp: 1.004, mm: 2.845, cm: 28.45, in: 72.27, em: 10, ex: 4.3, pc: 12, sp: 0 };
+  function tabSep(v) {
+    const m = /^\s*(-?[\d.]*)\s*(\\tabcolsep|[a-z]{2})/.exec(v);
+    if (!m) return '';
+    const n = m[1] === '' ? 1 : parseFloat(m[1]);
+    return `\\hxtab{sep}{${Math.max(0, n * (m[2][0] === '\\' ? 6 : PT[m[2]] || 0)).toFixed(2)}}`;
   }
 
   // Where the formula opened by `mark` ends: \text{$x$} inside it doesn't.
@@ -473,6 +482,8 @@ const hx = {};
           if (!h) { copy(at); continue; }
           const to = h[2].slice(1);
           if (macros[to]) macros[h[1]] = macros[to];
+          // The original of a command that is about to be redefined.
+          else if (/^(?:text(?:bf|it|sl|tt|sc|sf)|emph|underline)$/.test(to)) macros[h[1]] = { nargs: 0, dflt: null, body: `\\hxo${to}` };
           else if (/^\\[a-zA-Z]+$/.test(h[2]) && !KEEP.test(h[1]) && h[1] !== to && !/^(?:old|orig|save)/i.test(h[1])) macros[h[1]] = { nargs: 0, dflt: null, body: h[2] };
           put('', at + h[0].length);
           continue;
@@ -644,19 +655,24 @@ const hx = {};
         }
         if (/^(?:subfloat|subfigure|subtable|subcaptionbox)$/.test(name)) {
           // subfig's \subfloat[caption]{content}, as the environment.
-          let cap = null, body = null;
+          let cap = null, body = null, wide = '';
           if (name === 'subcaptionbox') {
             if (s[at] === '*') at++;
             cap = groupAt(s, at);
             const w = cap && optAt(s, cap.end);
             body = cap && groupAt(s, (w || cap).end);
+            if (w && /width/.test(w.text)) wide = w.text;
           } else {
             const a = optAt(s, at), b = a && optAt(s, a.end);
             cap = b || a;
             body = groupAt(s, cap ? cap.end : at);
           }
           if (!body) { copy(at); continue; }
-          const w = /\\includegraphics\*?\s*\[[^\]]*?width\s*=\s*([\d.]*\s*\\(?:linewidth|textwidth|columnwidth|hsize))/.exec(body.text);
+          // A share of the line is the sub-figure's, so what is in it fills it.
+          const box = /\\begin\s*\{minipage\}\s*(?:\[[^\]]*\]\s*)*\{\s*([\d.]+\s*\\(?:linewidth|textwidth|columnwidth|hsize))\s*\}/g;
+          const boxes = [...body.text.matchAll(box)];
+          if (!wide && boxes.length === 1) { wide = boxes[0][1]; body.text = body.text.replace(box, '\\begin{minipage}{\\linewidth}'); }
+          const w = wide ? [0, wide] : /\\includegraphics\*?\s*\[[^\]]*?width\s*=\s*([\d.]*\s*\\(?:linewidth|textwidth|columnwidth|hsize))/.exec(body.text);
           again(`\\begin{${name === 'subtable' ? 'subtable' : 'subfigure'}}{${w ? w[1] : ''}}${body.text}${cap ? `\\caption{${cap.text}}` : ''}\\end{${name === 'subtable' ? 'subtable' : 'subfigure'}}`, body.end);
           continue;
         }
@@ -705,12 +721,12 @@ const hx = {};
           /^\s*=?\s*(?:-?[\d.]+\s*\\?[a-zA-Z@]*(?:\s*(?:plus|minus)\s*-?[\d.]+\s*[a-z]+)*|\\[a-zA-Z]+)/.exec(s.slice(at));
         if (len) {
           const v = /^[ \t]*=?[ \t]*(?:-?[\d.]+[ \t]*(?:(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?![a-zA-Z])|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))?(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp|fil+))*|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))/.exec(s.slice(at));
-          if (v) { put(name === 'hskip' ? ' ' : '', at + v[0].length); continue; }
+          if (v) { put(name === 'hskip' ? ' ' : name === 'tabcolsep' ? tabSep(v[0].replace(/^\s*=?\s*/, '')) : '', at + v[0].length); continue; }
         }
         if (name === 'setlength' || name === 'addtolength' || name === 'settowidth') {
           const h = /^\s*(?:\{\s*\\[a-zA-Z@]+\s*\}|\\[a-zA-Z@]+)\s*/.exec(s.slice(at));
           const v = h && groupAt(s, at + h[0].length);
-          if (v) { put('', v.end); continue; }
+          if (v) { put(name === 'setlength' && /\\tabcolsep(?![a-zA-Z])/.test(h[0]) ? tabSep(v.text) : '', v.end); continue; }
         }
 
         if (restated[name]) { again(restated[name], s[at] === '*' ? at + 1 : at); continue; }
@@ -1096,10 +1112,10 @@ const hx = {};
     WarningFilter: 2, PassOptionsToPackage: 2, RequirePackage: 1, theoremheaderfont: 1, theorembodyfont: 1, thickhline: 0, definecolorset: 4, tablehead: 1, tabletail: 1, tablefirsthead: 1, tablelasttail: 1, bottomcaption: 1, qedhere: 0, ContinuedFloat: 0, NiceMatrixOptions: 1, SetTblrInner: 1, SetTblrOuter: 1, UseTblrLibrary: 1,
  bibliography: 1,
     graphicspath: 1, hypersetup: 1, geometry: 1, lstset: 1, setminted: 1,
-    usetikzlibrary: 1, addbibresource: 1, printbibliography: 0, phantom: 1,
+    usetikzlibrary: 1, addbibresource: 1, printbibliography: 0,
     vskip: 0, kern: 0, index: 1, nocite: 1, input: 1, include: 1, usepackage: 1,
     documentclass: 1, newenvironment: 3, renewenvironment: 3, linespread: 1,
-    fontsize: 2, fontseries: 1, fontfamily: 1, fontshape: 1, fontencoding: 1, usefont: 4, hphantom: 1, vphantom: 1, markboth: 2, markright: 1,
+    fontsize: 2, fontseries: 1, fontfamily: 1, fontshape: 1, fontencoding: 1, usefont: 4, vphantom: 1, markboth: 2, markright: 1,
     authorrunning: 1, titlerunning: 1, orcidlink: 1, orcidID: 1, orcid: 1, institute: 1, affil: 1, arrayrulecolor: 1,
     addtocontents: 2, etocsettocstyle: 4, phantomsection: 0, enlargethispage: 1, looseness: 0, noalign: 1, vadjust: 1,
     theoremstyle: 1, titleformat: 5, titlespacing: 4, sisetup: 1, tcbset: 1, tcbuselibrary: 1, urlstyle: 1, algsetup: 1, setlist: 1,
@@ -1254,6 +1270,8 @@ const hx = {};
       captions: {},                    // \captionsetup: { '' | type: { name, sep, bare } }
       floats: {},                      // \newfloat
       colTypes: {},                    // \newcolumntype
+      tab: { size: 1, sep: 6, stretch: 1 }, // font size, \tabcolsep in pt, \arraystretch
+      tabs: [],
       crefNames: {},
       toc: [],
       theorems: {
@@ -1404,7 +1422,10 @@ const hx = {};
     // 3. Preamble: keep only the document body when there is one.
     const docStart = s.indexOf('\\begin{document}');
     if (docStart >= 0) {
-      counterCommands(ctx, collectDefinitions(ctx, s.slice(0, docStart)));
+      const pre = collectDefinitions(ctx, s.slice(0, docStart));
+      counterCommands(ctx, pre);
+      for (const m of pre.matchAll(/\\hxtab\{(\w+)\}\{([^{}]*)\}/g)) setTab(ctx, m[1], m[2]);
+      ctx.links = linkColours(pre);
       const bodyStart = docStart + '\\begin{document}'.length;
       const docEnd = s.indexOf('\\end{document}', bodyStart);
       s = s.slice(bodyStart, docEnd < 0 ? s.length : docEnd);
@@ -1449,8 +1470,43 @@ const hx = {};
       const l = ctx.labels[key];
       return l ? esc(l.num || ctx.names.above) : '??';
     });
+    if (ctx.links) {
+      const { cite, link, url } = ctx.links, ink = (c) => `style="--author-color:${c}"`;
+      html = html.replace(/<a class="latex-cite-link"/g, `$& ${ink(cite)}`);
+      if (link) html = html.replace(/<a class="latex-ref"/g, `<a class="latex-ref latex-color" ${ink(link)}`);
+      if (url) html = html.replace(/<a href="(?!#)([^"]*)"( class="latex-url)?"?/g, (m, u, c) => `<a href="${u}" class="${c ? 'latex-url ' : ''}latex-color" ${ink(url)}`);
+    }
     return html;
   }
+
+  // The colours hyperref is told to give to links, or null when it isn't:
+  // \usepackage[colorlinks,citecolor=blue]{hyperref}, \hypersetup{…}.
+  function linkColours(pre) {
+    const re = /\\(?:(?:usepackage|RequirePackage)\s*\[((?:[^\[\]{}]|\{[^{}]*\})*)\]\s*\{[^{}]*\bhyperref\b[^{}]*\}|PassOptionsToPackage\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*\{hyperref\}|hypersetup\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\})/g;
+    const set = {};
+    let told = false;
+    for (const m of stripMarks(pre).matchAll(re)) {
+      const opts = m[1] || m[2] || m[3] || '';
+      for (const o of opts.matchAll(/(?:^|,)\s*(colorlinks|hidelinks|allcolors|citecolor|linkcolor|urlcolor)\s*(?:=\s*(?:\{([^{}]*)\}|([^,{}]*)))?/g)) {
+        const v = (o[2] !== undefined ? o[2] : o[3] || '').trim();
+        if (o[1] === 'colorlinks' || o[1] === 'hidelinks') { told = true; set.on = o[1] === 'colorlinks' && !/^false$/i.test(v); }
+        else if (o[1] === 'allcolors') set.citecolor = set.linkcolor = set.urlcolor = v;
+        else set[o[1]] = v;
+      }
+    }
+    if (!told) return null;
+    if (!set.on) return { cite: 'currentColor' };
+    const css = (c, dflt) => { const x = inkColor(c || dflt); return x === 'inherit' ? 'currentColor' : x; };
+    return { cite: css(set.citecolor, 'green'), link: css(set.linkcolor, 'red'), url: css(set.urlcolor, 'magenta') };
+  }
+
+  // \hxtab{sep}{4}, \hxtab{stretch}{1.2}: how the next tables are set.
+  function setTab(ctx, what, value) {
+    const v = parseFloat(value);
+    if (v >= 0) ctx.tab = { ...ctx.tab, [what]: what === 'stretch' ? Math.min(4, v || 1) : Math.min(60, v) };
+  }
+  // Text that TeX would keep on one line but a page had better not.
+  const isLong = (t) => stripMarks(t).replace(/\\[a-zA-Z]+|[{}$\\]/g, '').replace(/[\u2e80-\u9fff\uff00-\uffef]/g, 'xx').length > 60;
 
   // \autoref, \cref and \Cref: the word that belongs to a label, and its
   // number. Several labels of one kind share the word: "Figures 1 and 2".
@@ -1671,7 +1727,7 @@ const hx = {};
         declared.split(',').map(x => x.trim()).filter(Boolean).forEach(l => ctx.tikzLibs.add(l));
         return '';
       }
-      let m = stripMarks(whole);
+      let m = stripMarks(whole).replace(/\\hxtab\{\w+\}\{[^{}]*\}/g, '');
       const packages = {};
       if (env === 'tikzcd') packages['tikz-cd'] = '';
       if (ctx.tikzPgfplots || /\\begin\{(axis|semilogxaxis|semilogyaxis|loglogaxis|polaraxis)\}|\\addplot/.test(m)) {
@@ -1846,6 +1902,7 @@ const hx = {};
     '\\mathup': '\\mathrm{#1}', '\\symbf': '\\mathbf{#1}', '\\symbfit': '\\boldsymbol{#1}', '\\symbb': '\\mathbb{#1}', '\\symcal': '\\mathcal{#1}', '\\symscr': '\\mathscr{#1}', '\\symfrak': '\\mathfrak{#1}', '\\symup': '\\mathrm{#1}', '\\symrm': '\\mathrm{#1}', '\\symit': '\\mathit{#1}', '\\symsf': '\\mathsf{#1}', '\\symtt': '\\mathtt{#1}',
     '\\textsuperscript': '^{\\text{#1}}', '\\textsubscript': '_{\\text{#1}}', '\\textmd': '\\text{#1}', '\\textup': '\\text{#1}', '\\enquote': '\\text{“#1”}', '\\texorpdfstring': '#1', '\\uline': '\\underline{#1}', '\\ding': '', '\\nobreak': '', '\\nolinebreak': '', '\\allowbreak': '', '\\noindent': '', '\\centering': '', '\\par': '', '\\xmark': '✗', '\\cmark': '✓', '\\textdegree': '^{\\circ}', '\\E': '\\operatorname{E}', '\\Var': '\\operatorname{Var}', '\\Cov': '\\operatorname{Cov}',
     ...Object.fromEntries('alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi chi psi omega'.split(' ').map((n, k) => ['\\up' + n, `\\text{${'αβγδεζηθικλμνξπρστυφχψω'[k]}}`])),
+    '\\hxotextbf': '{\\bf\\text{#1}}', '\\hxotextit': '{\\it\\text{#1}}', '\\hxotextsl': '{\\it\\text{#1}}', '\\hxoemph': '{\\it\\text{#1}}', '\\hxotexttt': '{\\tt\\text{#1}}', '\\hxotextsc': '\\text{#1}', '\\hxotextsf': '{\\sf\\text{#1}}', '\\hxounderline': '\\underline{#1}',
     // physics
     '\\dv': derivative(D), '\\derivative': derivative(D), '\\odv': derivative(D), '\\pdv': derivative('\\partial'), '\\partialderivative': derivative('\\partial'), '\\fdv': derivative('\\delta'),
     '\\dd': macro((r) => { const n = r.opt(''); const p = n ? `^{${n}}` : ''; if (r.more()) return `\\,${D}${p}${r.arg()}`; const g = r.paired(); return `\\,${D}${p}${g ? `\\left${g.open}${g.text}\\right${g.close}` : ''}`; }),
@@ -1950,6 +2007,11 @@ const hx = {};
           last = re.lastIndex = i;
           continue;
         }
+        if (name === 'arraystretch') {
+          out += s.slice(last, m.index) + (/^\s*[\d.]+\s*$/.test(body.content) ? `\\hxtab{stretch}{${body.content.trim()}}` : '');
+          last = re.lastIndex = i;
+          continue;
+        }
         const word = /^(figure|table|abstract|proof|contents|ref|bib|appendix|part|chapter|algorithm|lstlisting)name$/.exec(name) || (name === 'qedsymbol' ? [0, 'qed'] : null);
         if (word) {
           out += s.slice(last, m.index) + `\\hxname{${{ ref: 'references', bib: 'references', lstlisting: 'listing' }[word[1]] || word[1]}}{${body.content}}`;
@@ -1963,7 +2025,8 @@ const hx = {};
         // Redefining a sectioning or reference command must not undo it here.
         if (kind === 'newcommand' || kind === 'DeclareMathOperator' || !/^(?:the[a-zA-Z]+|arraystretch|baselinestretch|(?:sub)*(?:section|paragraph)|cite[a-z]*|ref|label|caption|footnote)$/.test(name)) ctx.macros[name] = { nargs, body: expansion };
         // \let\old\x \renewcommand{\x}{…\x…} would never end.
-        if (!new RegExp(`\\\\${name}(?![a-zA-Z])`).test(expansion)) ctx.katexMacros['\\' + name] = dflt ? withDefault(expansion, stripMarks(dflt.content)) : expansion;
+        // In a formula \textbf stays KaTeX's own: \oldtextbf isn't known there.
+        if (!new RegExp(`\\\\${name}(?![a-zA-Z])`).test(expansion) && !/^(?:text(?:bf|it|sl|tt|sc|sf)|emph|underline)$/.test(name)) ctx.katexMacros['\\' + name] = dflt ? withDefault(expansion, stripMarks(dflt.content)) : expansion;
         if (kind !== 'DeclareMathOperator') ctx.tikzPreamble.push({ text: stripMarks(s.slice(m.index, i)), macro: name });
       }
       out += s.slice(last, m.index);
@@ -2020,6 +2083,7 @@ const hx = {};
       return `\\text{${inMathMark(ctx.inMath.length - 1)}}`;
     });
     // What only matters on paper, and boxes around a formula.
+    tex = tex.replace(/\\hxtab\{(\w+)\}\{([^{}]*)\}/g, (m, k, v) => (k === 'stretch' ? `\\def\\arraystretch{${v}}` : ''));
     tex = tex.replace(/\\(?:setlength|addtolength)\s*(?:\{[^{}]*\}|\\[a-zA-Z]+)\s*\{[^{}]*\}|\\(?:vspace|vskip|label|MoveEqLeft(?:\[[^\]]*\])?|belowdisplayskip|abovedisplayskip)\*?(?:\s*\{[^{}]*\})?(?![a-zA-Z])/g, (m) => (m.startsWith('\\MoveEqLeft') ? '&' : ''));
     for (let k = 0, x; k < 20 && (x = /\\(resizebox|scalebox)\*?(?![a-zA-Z])/.exec(tex)); k++) {
       let at = x.index + x[0].length;
@@ -2381,11 +2445,13 @@ const hx = {};
   // One environment that can't be rendered must not take the page with it:
   // its words are shown instead.
   function renderEnvironment(ctx, env, body) {
+    const tab = ctx.tab, tabs = ctx.tabs;
+    ctx.tabs = [];
     try { return environment(ctx, env, body); }
     catch (error) {
       hx.report(hx.current, `the environment ${env}`, error);
       return `<p>${esc(stripMarks(body).replace(/\u0001\d+\u0001/g, ' ').replace(/\\[a-zA-Z]+\*?|[{}]/g, ' ').replace(/\s+/g, ' ').trim())}</p>`;
-    }
+    } finally { ctx.tab = tab; ctx.tabs = tabs; }
   }
 
   function environment(ctx, env, body) {
@@ -2461,7 +2527,7 @@ const hx = {};
     if (env === 'minipage') {
       const w = readGroup(body, afterOptions(body, 0));
       const width = w ? cssWidth(w.content) : '';
-      return `<div class="latex-minipage"${width ? ` style="width:${width}"` : ''}>` +
+      return `<div class="latex-minipage${/\\(?:centering|centerline)(?![a-zA-Z])/.test(body) ? ' latex-centered' : ''}"${width ? ` style="width:${width}"` : ''}>` +
         renderBlocks(ctx, w ? body.slice(w.end) : body) + '</div>';
     }
     if (ctx.theorems[env] || ctx.theorems[base]) return renderTheorem(ctx, ctx.theorems[env] || ctx.theorems[base], env, body);
@@ -2618,7 +2684,9 @@ const hx = {};
       // The caption's own source line goes on the <figcaption>.
       const t = /\u0005(\d+)\u0005[ \t]*$/.exec(out);
       if (t) out = out.slice(0, t.index);
+      const tab = ctx.tab;
       const words = renderInline(ctx, g.content);
+      ctx.tab = tab;
       if (ctx.currentRef) ctx.currentRef.title = words;
       const cap = `<figcaption${capAttr(ctx, kind, g.content)}${t ? ` data-line="${t[1]}"` : ''}>${label && !bare.includes(done++) ? `<span class="latex-cap-label">${label}</span> ` : ''}` +
         words + '</figcaption>';
@@ -2650,7 +2718,7 @@ const hx = {};
   function renderFloat(ctx, kind, env, body) {
     const prev = ctx.currentRef;
     // What is set in a float ends with it.
-    const state = { captions: ctx.captions, rowColors: ctx.rowColors, formats: ctx.formats, names: ctx.names };
+    const state = { captions: ctx.captions, rowColors: ctx.rowColors, tab: ctx.tab, formats: ctx.formats, names: ctx.names };
     ctx.formats = { ...ctx.formats };
     let wrap = '', wide = '';
     if (env === 'wrapfigure' || env === 'wraptable') { // [lines]{r}[overhang]{width}
@@ -3050,7 +3118,7 @@ const hx = {};
       const color = /\\columncolor\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}(?:\s*\[[^\]]*\]){0,2}/.exec(pre);
       if (color) pre = pre.replace(color[0], '');
       pre = pre.replace(/\\(?:centering|raggedleft|raggedright|arraybackslash|Centering|RaggedLeft|RaggedRight|collectcell\s*\S*|hspace\*?\s*\{[^}]*\})(?![a-zA-Z])/g, '').trim();
-      cols.push({ align, left: rule, right: false, pre, post: '', lead, tail: '', tightL: tight, tightR: false, width, bg: color ? safeColor(color[2], color[1]) : null });
+      cols.push({ align, left: rule, right: false, pre, post: '', lead, tail: '', tightL: tight, tightR: false, width, wrap: /[pmbPMXQJ]/.test(c), bg: color ? safeColor(color[2], color[1]) : null });
       rule = tight = false; pre = lead = '';
     }
     if (lead && cols.length) cols[cols.length - 1].tail = lead;
@@ -3212,6 +3280,9 @@ const hx = {};
     if (mid > 0) headerCount = mid;
     else if (rows.length > 1 && rows[0].rules.length && rows[1].rules.some(x => x.kind === 'hline' || x.kind === 'midrule')) headerCount = 1;
 
+    // The size of the text is on the table already, for one inside a cell.
+    const tab = ctx.tab;
+    ctx.tab = { ...tab, size: 1 };
     const rowspanLeft = [];
     const lastRules = ruleClass(bottomRules).replace(/rule-top/g, 'rule-bottom');
     const covered = (raw) => !raw.replace(/\\cellcolor\s*(?:\[[^\]]*\])?\s*\{[^}]*\}/g, '').trim();
@@ -3233,7 +3304,7 @@ const hx = {};
         if (rowspanLeft[col] > 0 && covered(raw)) { rowspanLeft[col]--; col++; return; }
         let span = 1, rowspan = 1, align = cols[col] ? cols[col].align : 'left', content = raw.trim();
         let colSpec = cols[col];
-        let cellBg = null;
+        let cellBg = null, wraps = false;
         const takeBg = () => {
           content = content.replace(/\\cellcolor\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}(?:\s*\[[^\]]*\]){0,2}/, (m, model, c) => {
             cellBg = safeColor(c, model);
@@ -3256,8 +3327,9 @@ const hx = {};
         const mr = /^\\multirow\s*(?:\[[^\]]*\])?\s*(?:\{\s*(-?[\d.]+)\s*\}|(\d))\s*/.exec(content);
         if (mr) {
           // A negative count (with colortbl) is written in the last row.
-          rowspan = Math.max(1, Math.min(rows.length - r, Math.round(+(mr[1] || mr[2])) || 1));
+          rowspan = Math.max(1, Math.min(rows.length - r, Math.floor(+(mr[1] || mr[2])) || 1));
           const w = readArg(content, mr[0].length);
+          if (/\d/.test(w.content)) wraps = true;
           const o = readOptional(content, w.end);
           const inner = readGroup(content, o ? o.end : w.end);
           content = inner ? inner.content : '';
@@ -3289,21 +3361,26 @@ const hx = {};
           if (cl.trim && cl.trim.includes('r') && col + span >= cl.range[1]) cls.push('cl-r');
         }
         if (align !== 'left') cls.push('a-' + align);
+        const text = renderInline(ctx, content);
+        if (wraps || (colSpec && colSpec.wrap) || isLong(content) || /<(?:p|div|ul|ol|dl|figure)\b/.test(text)) cls.push('wraps');
         cells.push(`<${tag}${span > 1 ? ` colspan="${span}"` : ''}${rowspan > 1 ? ` rowspan="${rowspan}"` : ''}` +
           `${cls.length ? ` class="${cls.join(' ')}"` : ''}${cellBg ? ` style="background-color:${cellBg}"` : ''}>` +
-          `${renderInline(ctx, content)}</${tag}>`);
+          `${text}</${tag}>`);
         col += span;
       });
       // class stays first: the bottom-rule pass below merges into it.
-      return `<tr${topClass ? ` class="${topClass}"` : ''}${row.line ? ` data-line="${row.line}"` : ''}${row.bg ? ` style="background-color:${row.bg}"` : ''}>${cells.join('')}</tr>`;
+      const near = [topClass, rows[r + 1] && rows[r + 1].rules.length && 'rule-next'].filter(Boolean).join(' ');
+      return `<tr${near ? ` class="${near}"` : ''}${row.line ? ` data-line="${row.line}"` : ''}${row.bg ? ` style="background-color:${row.bg}"` : ''}>${cells.join('')}</tr>`;
     });
 
+    ctx.tab = tab;
+    const own = [tab.size !== 1 && `font-size:${tab.size}em`, (tab.sep !== 6 || tab.size !== 1) && `--hx-tabcolsep:${+(tab.sep / 10 / tab.size).toFixed(3)}em`, tab.stretch !== 1 && `--hx-arraystretch:${tab.stretch}`].filter(Boolean).join(';');
     const bottom = lastRules;
     const head = trHtml.slice(0, headerCount).join('');
     const bodyRows = trHtml.slice(headerCount);
     if (bottom && bodyRows.length) bodyRows[bodyRows.length - 1] = bodyRows[bodyRows.length - 1].replace(/^<tr( class="([^"]*)")?/, (m, a, c) => `<tr class="${c ? c + ' ' : ''}${bottom}"`);
     const sized = cols.some(c => c.width) ? `<colgroup>${cols.map(c => `<col${c.width ? ` style="width:${c.width}"` : ''}>`).join('')}</colgroup>` : '';
-    const table = '<div class="latex-table-wrap"><table class="latex-table">' + sized +
+    const table = `<div class="latex-table-wrap"${own ? ` style="${own}"` : ''}><table class="latex-table">` + sized +
       (head ? '<thead>' + head + '</thead>' : '') + '<tbody>' + bodyRows.join('') + '</tbody></table></div>';
     return captionHtml ? `<figure class="latex-float latex-table-float"${captionHtml[1] ? ` id="${esc(captionHtml[1])}"` : ''}>${captionHtml[0]}${table}</figure>` : table;
   }
@@ -3338,20 +3415,22 @@ const hx = {};
         continue;
       }
       if (c === '\\') {
-        const r = renderCommand(ctx, s, i);
+        const tab = ctx.tab, r = renderCommand(ctx, s, i);
+        if (r.rest == null && !r.sets) ctx.tab = tab;
         if (r.rest != null) return out + r.html + renderInline(ctx, r.rest) + r.close;
         out += r.html;
         i = r.end - 1;
         continue;
       }
       if (c === '{') {
-        const g = readGroup(s, i), colors = ctx.rowColors;
+        const g = readGroup(s, i), colors = ctx.rowColors, tab = ctx.tab;
         out += renderInline(ctx, g.content);
-        ctx.rowColors = colors;
+        if (g.end >= s.length && g.content.length === s.length - s.indexOf('{', i) - 1) ctx.tabs.push(tab); // closed after a table
+        else { ctx.rowColors = colors; ctx.tab = tab; }
         i = g.end - 1;
         continue;
       }
-      if (c === '}') continue;
+      if (c === '}') { if (ctx.tabs.length) ctx.tab = ctx.tabs.pop(); continue; }
       if (c === '~') { out += '&nbsp;'; continue; }
       if (c === '-' && s[i + 1] === '-') {
         if (s[i + 2] === '-') { out += '—'; i += 2; } else { out += '–'; i += 1; }
@@ -3416,7 +3495,16 @@ const hx = {};
       const [open, close] = DECLARATIONS[name];
       return { html: open, rest: s.slice(end), close };
     }
+    if (name.startsWith('hxo') && WRAPPERS[name.slice(3)]) { // \let\oldtextbf\textbf, from tex.js
+      const g = readArg(s, end), [open, close] = WRAPPERS[name.slice(3)];
+      return { html: open + renderInline(ctx, g.content) + close, end: g.end };
+    }
+    if (name === 'fontseries') {
+      const g = readGroup(s, end);
+      if (g && /^(?:[sue]?bx?|sb|bf)$/.test(g.content.trim())) return { html: '<strong>', rest: s.slice(g.end), close: '</strong>' };
+    }
     if (SIZES[name] != null) {
+      ctx.tab = { ...ctx.tab, size: SIZES[name] };
       return { html: `<span style="font-size:${SIZES[name]}em">`, rest: s.slice(end), close: '</span>' };
     }
     if (name === 'color') {
@@ -3490,6 +3578,16 @@ const hx = {};
         const css = (t) => { const v = t.trim() ? safeColor(t) : 'inherit'; return v === 'inherit' || v === '#ffffff' ? null : v; };
         ctx.rowColors = { from: parseInt(a.content, 10) || 1, odd: css(b.content), even: css(c.content) };
         return { html: '', end: c.end };
+      }
+      case 'hxtab': {
+        const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
+        setTab(ctx, a.content, b.content);
+        return { html: '', end: b.end, sets: true };
+      }
+      case 'phantom': case 'hphantom': { // \phantom{0} before a digit, to align it
+        const g = readGroup(s, end); if (!g) break;
+        const t = plainText(ctx, g.content);
+        return { html: t ? `<span class="latex-phantom" data-text="${t.replace(/"/g, '&quot;')}"></span>` : '', end: g.end };
       }
       case 'captionsetup': case 'captionsetup*': {
         const o = readOptional(s, end), g = readGroup(s, o ? o.end : end); if (!g) break;
@@ -4646,6 +4744,16 @@ const hx = {};
   ].map(r => r.source).join('|'), 'g');
   // Style files that lay out the page: HaTeX has its own way of doing that.
   const LAYOUT_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|coling|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|interspeech|spconf|icassp|miccai|llncs|splncs|acmart|ieee|conference|natbib|fancyhdr|algorithm|algpseudo|times|subfig|subcaption|booktabs|multirow|hyperref|cleveref|caption|titlesec|geometry|microtype|xcolor|enumitem|tcolorbox|graphicx|ams|math(?:tools|rsfs)|bbm|bm|arxiv|preprint)/i;
+  // Of a venue's style only the colours of its links matter.
+  const VENUE_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|arxiv|preprint)/i;
+  function linkColoursOf(sty) {
+    const src = hx.mask(sty.replace(/\r\n?/g, '\n'));
+    const set = [...src.matchAll(/\\hypersetup\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g)]
+      .map(m => [...m[1].matchAll(/(?:^|[,\s])((?:colorlinks|hidelinks|allcolors|(?:cite|link|url)color)\s*(?:=\s*(?:\{[^{}]*\}|[^,{}\s]+))?)/g)].map(x => x[1]).join(',')).filter(Boolean);
+    if (!set.length) return '';
+    const used = [...src.matchAll(/\\definecolor\s*\{([^{}]*)\}\s*\{[^{}]*\}\s*\{[^{}]*\}/g)].filter(m => set.some(s => s.includes(m[1]))).map(m => m[0]);
+    return used.join(' ') + set.map(s => `\\hypersetup{${s}}`).join('');
+  }
   const slash = (p) => p.replace(/\\/g, '/').split('/').reduce((out, part) => {
     if (part === '..' && out.length && out[out.length - 1] !== '..') out.pop();
     else if (part !== '.' && (part || !out.length)) out.push(part);
@@ -4735,8 +4843,8 @@ const hx = {};
             : [`\\begin{lstlisting}${src.slice(m.index, m.index + m[0].length).match(/\[[^\]]*\]/) || ''}`, '\\end{lstlisting}'];
         replace(m, [{ text: `${open_}\n${text.replace(/\s+$/, '')}\n${close}`, file, line, still: true }]);
       } else {
-        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && !LAYOUT_STYLE.test(n));
-        const defs = own.map(n => get(n + '.sty', file, true)).filter(Boolean).map(definitionsOf).filter(Boolean);
+        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && (!LAYOUT_STYLE.test(n) || VENUE_STYLE.test(n)));
+        const defs = own.map(n => [n, get(n + '.sty', file, true)]).filter(x => x[1]).map(([n, t]) => (LAYOUT_STYLE.test(n) ? linkColoursOf(t) : definitionsOf(t))).filter(Boolean);
         if (defs.length) {
           out.push(piece(at, m.index), { text: defs.join(' '), file, line, still: true });
           at = m.index;
@@ -7322,7 +7430,7 @@ ${body}
   }
 
   const HaTeX = {
-    version: '3.2.1',
+    version: '3.3.0',
     Error: hx.Error,
     toHTML, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
