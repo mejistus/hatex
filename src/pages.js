@@ -515,7 +515,7 @@ hx.paging = (() => {
       fitTables(more);
       const maths = more.flatMap(b => [...(b.matches('.katex-display') ? [b] : []), ...b.querySelectorAll('.katex-display')]).filter(d => !d.matches('.pg-still'));
       const fresh = maths.filter(d => !st.fitted.has(d));
-      if (!st.whole && fresh.length) hx.fitDisplays(fresh);
+      if (!st.whole && fresh.length) hx.fitDisplays(fresh, true);
       if (fresh.some(d => d.style.zoom && weigh(d) > 2 * LOT)) yield; // it is laid out once more now
       // Measured once, before the lines are set: what comes after must not make
       // the browser look into the formulas again.
@@ -960,6 +960,10 @@ hx.paging = (() => {
     blocks.filter(b => b.matches(HEADING) && b.firstElementChild?.matches('.latex-secnum') && !b.style.textIndent && getComputedStyle(b).textAlign !== 'center')
       .map(b => [b, rect(b.firstElementChild).width + px(getComputedStyle(b.firstElementChild).marginRight)])
       .forEach(([b, w]) => { b.style.paddingLeft = w + 'px'; b.style.textIndent = -w + 'px'; });
+    // jmlr2e sets a caption longer than its line as a list, beside its label.
+    blocks.flatMap(b => [...b.querySelectorAll('figcaption')]).filter(c => !c.classList.contains('hang') && c.closest('.captions-list') && c.firstElementChild?.matches('.latex-cap-label') && c.offsetHeight > 1.6 * px(getComputedStyle(c).lineHeight))
+      .map(c => [c, rect(c.firstElementChild).width + 5 * 96 / 72.27])
+      .forEach(([c, w]) => { c.classList.add('hang'); c.style.paddingLeft = w.toFixed(2) + 'px'; c.style.textIndent = -w.toFixed(2) + 'px'; });
   }
   function fitTables(blocks) {
     const all = (sel) => blocks.flatMap(b => [...(b.matches(sel) ? [b] : []), ...b.querySelectorAll(sel)]);

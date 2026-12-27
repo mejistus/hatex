@@ -1,4 +1,4 @@
-/*! hatex v3.10.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.11.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -401,6 +401,8 @@
   font-style: italic;
 }
 .hatex .latex-thm-note { font-weight: normal; }
+.hatex .latex-up { font-style: normal; }
+.hatex .latex-md { font-weight: normal; }
 .hatex .latex-skip { display: inline-block; text-indent: 0; } /* \hspace */
 .hatex .latex-fill { display: inline-block; width: 0; min-width: 1em; }
 .hatex .latex-fill.rule { height: max(0.4pt, 0.5px); min-width: 4em; background: currentColor; }
@@ -1225,6 +1227,14 @@
 .hatex .latex-page .latex-cite { white-space: normal; }
 .hatex .latex-page .latex-table :not(.wraps) > .latex-cite { white-space: nowrap; }
 .hatex .latex-page .katex { font-size: 1em; }
+/* What a formula needs is in its struts. The line around its letters has the
+   baseline of another font, and would push the lines of the text apart. */
+.hatex .latex-page :not(.katex-display) > .katex { line-height: 1; }
+.hatex .latex-page .latex-qed-line { text-align: right; }
+.hatex .latex-page .latex-qed-line > .latex-qed { float: none; margin: 0; }
+/* A formula too wide for its number: that has a line of its own (runtime.js). */
+.hatex .latex-page .tag-below .katex-html { padding-bottom: var(--below); }
+.hatex .latex-page .tag-below .katex-html > .tag { transform: translateY(var(--below)); }
 .hatex .latex-page .katex-display { margin: var(--pg-eq-gap) 0 var(--pg-eq-below); padding: 0; text-indent: 0; }
 
 /* Headings */
@@ -1365,13 +1375,20 @@
 .hatex .latex-page dd > p { text-indent: calc(-1 * var(--li-in)); }
 .hatex .latex-page blockquote { margin: var(--pg-list-gap) var(--pg-list-inset); padding: 0; border: 0; background: none; font-style: inherit; color: inherit; }
 .hatex .latex-page blockquote > p:first-child { text-indent: 0; }
-.hatex .latex-page .latex-theorem { margin: 0.8em 0; padding: 0; border: 0; background: none; }
+.hatex .latex-page .latex-theorem { margin: var(--pg-thm-above, 0.8em) 0 var(--pg-thm-below, 0.8em); padding: 0; border: 0; background: none; }
+.hatex .latex-page .latex-thm-remark { margin: var(--pg-rem-above, 0.4em) 0 var(--pg-rem-below, 0.4em); }
+.hatex .latex-page .latex-proof { margin: var(--pg-proof-gap, 0.8em) 0; }
 .hatex .latex-page .latex-theorem > p:first-child { text-indent: 0; }
+.hatex .latex-page p.latex-tight { line-height: calc(var(--pg-line) * var(--tight)); }
+.hatex .latex-page p.latex-goes-on { margin-top: 0; }
 .hatex .latex-page .latex-thm p { font-style: italic; color: inherit; }
 .hatex .latex-page :is(.latex-thm-definition, .latex-thm-remark, .latex-proof) p { font-style: normal; }
 .hatex .latex-page .latex-thm .latex-thm-head { font-weight: 700; font-style: normal; margin-right: 0.25em; }
 .hatex .latex-page :is(.latex-thm-remark, .latex-proof) .latex-thm-head { font-weight: 400; font-style: italic; }
 .hatex .latex-page .latex-thm-note { font-weight: 400; }
+/* LaTeX's own \newtheorem, without amsthm: all of the head bold, no full stop. */
+.hatex .latex-page.theorems-plain .latex-thm .latex-thm-head > .latex-thm-note { font-weight: inherit; }
+.hatex .latex-page.theorems-plain .latex-thm-dot { display: none; }
 .hatex .latex-page code { font-size: 1em; padding: 0; background: none; color: inherit; border-radius: 0; }
 .hatex .latex-page pre { margin: 0.8em 0; padding: 0; background: none; border: 0; border-radius: 0; font-size: 1em; line-height: inherit; text-align: left; hyphens: none; }
 /* The size a listing asks for (basicstyle, fontsize), of the text's. */
@@ -1405,6 +1422,7 @@
 .hatex .latex-page .latex-box-body { padding: calc(var(--bx-top, 0pt) + var(--bx-sep, 0pt) - 0.22em) calc(var(--bx-right, 0pt) + var(--bx-sep, 0pt)) calc(var(--bx-bottom, 0pt) + var(--bx-sep, 0pt)) calc(var(--bx-left, 0pt) + var(--bx-sep, 0pt)); }
 .hatex .latex-page .latex-box-body > :is(p, ul, ol, div):first-child { margin-top: 0; }
 .hatex .latex-page .latex-box-body > p { text-indent: 0; }
+.hatex .latex-page .latex-float-box > .latex-box { margin-block: 0; text-align: start; }
 .hatex .latex-page .latex-box-title { margin: 0; border: 0; font-weight: 400; color: var(--bx-title-ink, inherit); background: var(--bx-title-back, var(--bx-frame, none)); padding: calc(var(--bx-toptitle, 0pt) + var(--bx-sep, 0pt) - 0.18em) calc(var(--bx-right, 0pt) + var(--bx-sep, 0pt)) calc(var(--bx-bottomtitle, 0pt) + var(--bx-sep, 0pt) - 0.18em) calc(var(--bx-left, 0pt) + var(--bx-sep, 0pt)); }
 .hatex .latex-page .latex-box[style*="--bx-title-back"] .latex-box-title { border-bottom: var(--bx-rule-top, 0) solid var(--bx-frame); }
 .hatex .latex-page .latex-box.mid .latex-box-title { text-align: center; }
@@ -1450,11 +1468,15 @@
 .hatex .latex-page .latex-float p { text-indent: 0; margin-bottom: 0; }
 .hatex .latex-page :is(.pg-top, .pg-bottom) { margin-block: 0 var(--pg-float-gap); }
 .hatex .latex-page .pg-top-last { margin-bottom: var(--pg-float-text); }
-.hatex .latex-page .a4-top > :is(.hatex-span, .latex-float):last-child:not(.hatex-titleblock) { margin-bottom: var(--pg-float-text); }
+.hatex .latex-page .a4-top > :is(.pg-top, .pg-bottom) { margin-block: 0 var(--pg-wide-gap, var(--pg-float-gap)); }
+.hatex .latex-page .a4-top > :is(.hatex-span, .latex-float):last-child:not(.hatex-titleblock) { margin-bottom: var(--pg-wide-text, var(--pg-float-text)); }
 /* \twocolumn[…]: LaTeX takes the space under it back. */
-.hatex .latex-page .a4-top > .hatex-span:has(> .hatex-titleblock):last-child { margin-bottom: 0; }
+.hatex .latex-page .a4-top > .hatex-span:has(> .hatex-titleblock):not(:has(~ .hatex-span, ~ .latex-float)) { margin-bottom: 0; }
 .hatex .latex-page .pg-bottom { margin-block: var(--pg-float-low) 0; }
 .hatex .latex-page :is(figcaption, .latex-caption) { font: var(--pg-cap-font); color: inherit; margin: var(--pg-cap-gap) auto var(--pg-cap-low); hyphens: auto; text-indent: 0; }
+/* jmlr2e: \topsep and \partopsep around a long one, 12pt, over \vskip 10pt. */
+.hatex .latex-page.captions-list .latex-float > figcaption.hang { margin-block: calc(var(--pg-cap-gap) + 2.66px) calc(var(--pg-cap-low) + 15.94px); }
+.hatex .latex-page.captions-list .latex-float > figcaption.hang:first-child { margin-bottom: calc(var(--pg-cap-below) + 15.94px); }
 /* A line of pictures has no depth, and \lineskip above it. */
 .hatex .latex-page .pg-pics { margin-top: -1.33px; }
 .hatex .latex-page .pg-pics .latex-img { vertical-align: bottom; margin-top: 1.33px; }
@@ -1517,6 +1539,7 @@
 .hatex .latex-page .latex-vskip { display: block; height: 0; margin: 0; }
 .hatex .latex-page .latex-vskip-up { margin-top: var(--v); }
 .hatex .latex-page .latex-vskip-down { height: var(--v); }
+.hatex .latex-page :is(.latex-centered, .latex-center, td, th, figcaption) .latex-emptyline { height: 0; }
 
 /* ── Articles as printed pages, wherever they show (src/pages.js) ──
    Size, margins and columns come from the document class as --a4-*; the look

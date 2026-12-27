@@ -421,7 +421,9 @@
           const count = n && optAt(s, n.end), dflt = count && optAt(s, count.end);
           const b = n && groupAt(s, (dflt || count || n).end), e = b && groupAt(s, b.end);
           if (!e) { copy(at); continue; }
-          if (!/^(?:abstract|thebibliography|figure|table|itemize|enumerate|proof)\*?$/.test(n.text)) {
+          // A proof of its own making is taken as it is, one on top of amsthm's is not.
+          const plain = n.text === 'proof' && /^\s*\\(?:par|noindent)(?![a-zA-Z])/.test(b.text) && !/proof|@/.test(b.text + e.text);
+          if (plain || !/^(?:abstract|thebibliography|figure|table|itemize|enumerate|proof)\*?$/.test(n.text)) {
             let begin = flat(b.text), end = flat(e.text);
             // \innerthm … \endinnerthm are \begin and \end of that environment.
             end = end.replace(/\\end([a-zA-Z]{3,})(?![a-zA-Z{])\s*/g, (m, env) => {

@@ -177,6 +177,8 @@
   };
   SETTING.ieeejournal = SETTING.ieeeconf = SETTING.ieee;
 
+  // \topsep and \partopsep as the venue's style leaves them.
+  const TOPSEP = { cvpr: [8, 2], llncs: [8, 2], ieee: [6, 0], ieeeconf: [6, 0], ieeejournal: [6, 0], ieeecs: [6, 0], jmlr: [9, 3], acm: [5.5, 0], icassp: [8, 2] };
   // How far white space gives, [stretch, shrink] in points: above and below
   // the three levels of heading, above a run-in one, above a list, between its
   // items; and LaTeX's float rules: [\topfraction, \bottomfraction,
@@ -337,8 +339,8 @@
     const geo = styles.find(s => s.name === 'geometry');
     if (geo) geometry(at, [geo.options, at.page === LETTER ? '' : ''].filter(Boolean).join(','), !!venue);
     for (const m of pre.matchAll(/\\geometry\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g)) geometry(at, m[1], !!venue);
-    const width = at.text[0];
-    const set = { textwidth: v => { if (v > 60) at.text = [v, at.text[1]]; }, textheight: v => { if (v > 60) at.text = [at.text[0], v]; }, columnsep: v => { at.sep = v; }, parindent: v => { at.indent = v; at.first = at.first && v; }, parskip: v => { at.skip = v; }, oddsidemargin: v => { at.at = [72.27 + v, at.at[1]]; at.side = true; },
+    const width = at.text[0], dbl = [...(at.floats || [20, 12])]; // floats across both columns have lengths of their own
+    const set = { dbltextfloatsep: v => { dbl[0] = v; }, dblfloatsep: v => { dbl[1] = v; }, textwidth: v => { if (v > 60) at.text = [v, at.text[1]]; }, textheight: v => { if (v > 60) at.text = [at.text[0], v]; }, columnsep: v => { at.sep = v; }, parindent: v => { at.indent = v; at.first = at.first && v; }, parskip: v => { at.skip = v; }, oddsidemargin: v => { at.at = [72.27 + v, at.at[1]]; at.side = true; },
       textfloatsep: v => { at.floats = [v, ...(at.floats || [20, 12, 12]).slice(1)]; }, floatsep: v => { const f = at.floats || [20, 12, 12]; at.floats = [f[0], v, f[2]]; }, intextsep: v => { at.floats = [...(at.floats || [20, 12, 12]).slice(0, 2), v]; },
       abovecaptionskip: v => { at.cap = [at.cap[0], at.cap[1], at.cap[2] - 10 + v, ...at.cap.slice(3)]; } };
     for (const m of pre.matchAll(/\\(?:setlength\s*\{?\s*\\([a-zA-Z]+)\s*\}?\s*\{([^{}]*)\}|(textwidth|textheight|columnsep|parindent|parskip|oddsidemargin)\s*=?\s*(-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|pc)))/g)) {
@@ -388,8 +390,17 @@
     // under a last line; and from a float to the first baseline (\topskip).
     const mid = at.font === 'cm' && size < 10.5 ? 0.375 : at.font === 'palatino' && !at.sans ? 0.2 : 0.335;
     const under = (f) => f[1] / 2 - mid * f[0], over = (f) => f[1] / 2 + mid * f[0];
-    const floats = at.floats || [20, 12, size > 11.5 ? 14 : 12], floatText = floats[0] + (at.topskip || Math.round(size)) - over(body);
+    const floats = at.floats || [20, 12, size > 11.5 ? 14 : 12], skip0 = (at.topskip || Math.round(size)) - over(body), floatText = floats[0] + skip0;
     const pack = has(/^(?:sub)?caption$/), eccv = has(/^eccv$/), strut = pack || eccv || STRUTS.test(venue), first = /^ieee/.test(venue) ? 3.3 : !pack && (!venue || FIRST.test(venue)) ? cd - cl : 0;
+    // The white around theorems. amsthm: \topsep above, and \parskip below too.
+    // LaTeX's own: a trivlist, with \partopsep and \parskip on both sides.
+    // amsthm's proof is one with a \topsep of 6pt.
+    const ams = venue === 'acm' || has(/^(?:amsthm|ntheorem|thmtools|newtxthm)$/) || /^ams(?:art|book|proc)$/.test(cls.name) || /\\theoremstyle(?![a-zA-Z])/.test(source) || (!/^(?:jmlr|llncs)$/.test(venue) && /\\begin\s*\{proof\}/.test(source));
+    const [topsep, partop] = TOPSEP[venue] || (venue ? [4, 1] : size > 11.5 ? [10, 3] : size > 10.5 ? [9, 3] : [8, 2]), skips = at.skip || 0;
+    const thm = {
+      'thm-above': px(ams ? topsep : topsep + partop + skips), 'thm-below': px(topsep + (ams ? 0 : partop) + skips),
+      'rem-above': px(ams ? topsep / 2 : topsep + partop + skips), 'rem-below': px(ams ? topsep / 2 + skips : topsep + partop + skips), 'proof-gap': px(6 + partop + skips),
+    };
     const vars = {
       'font': font(size, line), 'family': family, 'sans': fontAt(at.sans || 'cmss', size), 'mono': fontAt(has(/^(?:inconsolata|zi4)$/) ? 'inconsolata' : at.mono || (at.font === 'times' && has(/^(?:times|courier|aaai\d*|ijcai\d*|icml\d*|cvpr|iccv|wacv|acl)$/) ? 'courier' : 'cmtt'), size), 'size': px(size), 'line': px(line),
       'indent': px(at.indent), 'first': px(at.first || 0), 'skip': px(at.skip || 0),
@@ -409,12 +420,13 @@
       'abs-first': px(/n/.test(at.abs[7] + at.abs[2]) ? at.indent : 0),
       'par-gap': px(Math.max(0, gap(wide(at.par[1]), body, body))), 'par-font': `${/i/.test(at.par[0]) ? 'italic' : 'normal'} normal ${/b/.test(at.par[0]) ? 700 : 400} 1em/1 ${family}`, 'par-indent': px(/n/.test(at.par[0]) ? at.indent : 0),
       'list-gap': px(Math.max(0, gap(at.list[0], plain, plain))), 'item-gap': px(Math.max(0, gap(at.list[1], plain, plain))), 'list-inset': px(at.list[2]), 'bullet': at.dash ? '"–"' : at.font === 'times' ? '"•"' : '"\u2219"',
+      ...thm,
       // \u2219 in KaTeX_Main is the bullet of Computer Modern, which most fonts leave as it is.
       'bullet-font': at.font === 'times' || at.dash ? '"Times New Roman", "Nimbus Roman", serif' : 'KaTeX_Main, serif',
       'cap-font': font(cs, cl, cstyle), 'cap-label': font(cs, cl, cname), 'cap-gap': px(cd - over([cs, cl])), 'cap-low': px((strut ? 0.3 * cl : 0.2 * cs) - under([cs, cl])), 'cap-first': px(first + (strut ? 0.7 * cl : 0.69 * cs) - over([cs, cl])), 'cap-below': px(tableGap - under([cs, cl]) - 0.75 - 0.7 * rows[1]), 'row-low': px(mid * rows[0] - 0.2 * rows[1]), 'row': +(rows[1] / rows[0]).toFixed(4),
       'center': px(venue ? CENTER[venue] : size > 11.5 ? 13.5 : size > 10.5 ? 12.4 : 10), 'subcap-font': font(...(at.subcap || [cs, cl])),
       'bib-font': font(at.bib[0], at.bib[1]), 'bib-gap': px(Math.max(0, at.bib[2] - at.bib[1])),
-      'note-font': font(...at.note), 'note-rule': NOTE_RULE[venue] === undefined ? '40%' : px(NOTE_RULE[venue]), 'float-text': px(floatText), 'float-low': px(floats[0]), 'float-gap': px(floats[1]), 'float-in': px(floats[2]),
+      'note-font': font(...at.note), 'note-rule': NOTE_RULE[venue] === undefined ? '40%' : px(NOTE_RULE[venue]), 'float-text': px(floatText), 'float-low': px(floats[0]), 'float-gap': px(floats[1]), 'wide-text': px((at.columns === 2 ? dbl[0] : floats[0]) + skip0), 'wide-gap': px(at.columns === 2 ? dbl[1] : floats[1]), 'float-in': px(floats[2]),
       'table-font': at.tableSize ? font(...at.tableSize) : 'inherit', 'eq-gap': px(disp[0]), 'eq-below': px(disp[1]), 'eq-short': px(disp[2]), 'eq-short-below': px(disp[3]),
       'rule-top': px(rules[0]), 'rule-low': px(rules[1]), 'rule-up': px(Math.max(0, rules[2] - at.title[1] / 2 - 0.335 * at.title[0])), 'rule-down': px(Math.max(0, rules[3] - below)),
     };
@@ -427,7 +439,7 @@
     }
     // \IEEEraisesectionheading: above the columns, a line and a half over the text.
     const raised = venue === 'ieeecs' && /(?:^|[^\\])\\IEEEraisesectionheading\s*\{/m.test(String(source).replace(/(^|[^\\])%[^\n]*/g, '$1')) ? 21.8 + (at.h1[1] - line) / 2 : 0;
-    const classes = [`latex-look-${venue || 'article'}`, at.columns === 2 && 'two', at.rules && 'title-rules', /r/.test(at.abs[2]) && 'abs-run', /r/.test(at.h3[2]) && 'h3-run', at.compact && 'lists-flush', plainCaptions(venue, styles) && 'captions-plain', people.side && 'authors-tables', people.points && 'authors-points', people.last && 'authors-last', box && 'title-boxed', plainUrls(venue, pre) && 'urls-plain'].filter(Boolean);
+    const classes = [`latex-look-${venue || 'article'}`, at.columns === 2 && 'two', at.rules && 'title-rules', /r/.test(at.abs[2]) && 'abs-run', /r/.test(at.h3[2]) && 'h3-run', at.compact && 'lists-flush', plainCaptions(venue, styles) && 'captions-plain', venue === 'jmlr' && !plainCaptions(venue, styles) && 'captions-list', !ams && !/^(?:llncs|ieee)/.test(venue) && 'theorems-plain', people.side && 'authors-tables', people.points && 'authors-points', people.last && 'authors-last', box && 'title-boxed', plainUrls(venue, pre) && 'urls-plain'].filter(Boolean);
     // ── For breaking paragraphs into lines ──
     const micro = styles.filter(s => s.name === 'microtype');
     const tex = {
@@ -448,6 +460,10 @@
     tex.lineskip *= PT;
     tex.lineHeight = line * PT;
     tex.display = disp.map(v => v * PT);
+    // What that white gives, [stretch, shrink]: above, after a short line, below, below that.
+    const IEEEQ = [[3, 1], [3, 0], [3, 1], [3, 1]], give = /^ieee/.test(venue) ? IEEEQ : venue === 'acm' ? [[1.3, 1.3], [0, 0], [1.3, 1.3], [0.6, 0.6]] : size < 9.5 ? [[3, 4], [2, 0], [3, 4], [2, 2]]
+      : size < 10.5 || disp[0] === 7 ? [[2, 5], [3, 0], [2, 5], [3, 3]] : [[3, size > 11.5 ? 7 : 6], [3, 0], [3, size > 11.5 ? 7 : 6], [3.5, 3]];
+    tex.eq = give.map(g => g.map(v => v * PT));
     const ex = at.size[0] * 0.43, normal = [[ex, ex * 0.2], [ex * 0.2, 0], [ex, ex * 0.2], [ex * 0.2, 0], [ex, ex * 0.2], [ex * 0.2, 0], [ex, ex * 0.2], [at.size[0] > 11.5 ? 4 : at.size[0] > 10.5 ? 3 : 2, 4], [4, 2]];
     const scaled = (l) => l.map(g => g.map(v => v * PT));
     Object.assign(tex, {

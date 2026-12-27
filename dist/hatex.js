@@ -1,4 +1,4 @@
-/*! hatex v3.10.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.11.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -1687,7 +1687,9 @@ const hx = {};
           const count = n && optAt(s, n.end), dflt = count && optAt(s, count.end);
           const b = n && groupAt(s, (dflt || count || n).end), e = b && groupAt(s, b.end);
           if (!e) { copy(at); continue; }
-          if (!/^(?:abstract|thebibliography|figure|table|itemize|enumerate|proof)\*?$/.test(n.text)) {
+          // A proof of its own making is taken as it is, one on top of amsthm's is not.
+          const plain = n.text === 'proof' && /^\s*\\(?:par|noindent)(?![a-zA-Z])/.test(b.text) && !/proof|@/.test(b.text + e.text);
+          if (plain || !/^(?:abstract|thebibliography|figure|table|itemize|enumerate|proof)\*?$/.test(n.text)) {
             let begin = flat(b.text), end = flat(e.text);
             // \innerthm … \endinnerthm are \begin and \end of that environment.
             end = end.replace(/\\end([a-zA-Z]{3,})(?![a-zA-Z{])\s*/g, (m, env) => {
@@ -2322,6 +2324,8 @@ const hx = {};
   };
   SETTING.ieeejournal = SETTING.ieeeconf = SETTING.ieee;
 
+  // \topsep and \partopsep as the venue's style leaves them.
+  const TOPSEP = { cvpr: [8, 2], llncs: [8, 2], ieee: [6, 0], ieeeconf: [6, 0], ieeejournal: [6, 0], ieeecs: [6, 0], jmlr: [9, 3], acm: [5.5, 0], icassp: [8, 2] };
   // How far white space gives, [stretch, shrink] in points: above and below
   // the three levels of heading, above a run-in one, above a list, between its
   // items; and LaTeX's float rules: [\topfraction, \bottomfraction,
@@ -2482,8 +2486,8 @@ const hx = {};
     const geo = styles.find(s => s.name === 'geometry');
     if (geo) geometry(at, [geo.options, at.page === LETTER ? '' : ''].filter(Boolean).join(','), !!venue);
     for (const m of pre.matchAll(/\\geometry\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g)) geometry(at, m[1], !!venue);
-    const width = at.text[0];
-    const set = { textwidth: v => { if (v > 60) at.text = [v, at.text[1]]; }, textheight: v => { if (v > 60) at.text = [at.text[0], v]; }, columnsep: v => { at.sep = v; }, parindent: v => { at.indent = v; at.first = at.first && v; }, parskip: v => { at.skip = v; }, oddsidemargin: v => { at.at = [72.27 + v, at.at[1]]; at.side = true; },
+    const width = at.text[0], dbl = [...(at.floats || [20, 12])]; // floats across both columns have lengths of their own
+    const set = { dbltextfloatsep: v => { dbl[0] = v; }, dblfloatsep: v => { dbl[1] = v; }, textwidth: v => { if (v > 60) at.text = [v, at.text[1]]; }, textheight: v => { if (v > 60) at.text = [at.text[0], v]; }, columnsep: v => { at.sep = v; }, parindent: v => { at.indent = v; at.first = at.first && v; }, parskip: v => { at.skip = v; }, oddsidemargin: v => { at.at = [72.27 + v, at.at[1]]; at.side = true; },
       textfloatsep: v => { at.floats = [v, ...(at.floats || [20, 12, 12]).slice(1)]; }, floatsep: v => { const f = at.floats || [20, 12, 12]; at.floats = [f[0], v, f[2]]; }, intextsep: v => { at.floats = [...(at.floats || [20, 12, 12]).slice(0, 2), v]; },
       abovecaptionskip: v => { at.cap = [at.cap[0], at.cap[1], at.cap[2] - 10 + v, ...at.cap.slice(3)]; } };
     for (const m of pre.matchAll(/\\(?:setlength\s*\{?\s*\\([a-zA-Z]+)\s*\}?\s*\{([^{}]*)\}|(textwidth|textheight|columnsep|parindent|parskip|oddsidemargin)\s*=?\s*(-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|pc)))/g)) {
@@ -2533,8 +2537,17 @@ const hx = {};
     // under a last line; and from a float to the first baseline (\topskip).
     const mid = at.font === 'cm' && size < 10.5 ? 0.375 : at.font === 'palatino' && !at.sans ? 0.2 : 0.335;
     const under = (f) => f[1] / 2 - mid * f[0], over = (f) => f[1] / 2 + mid * f[0];
-    const floats = at.floats || [20, 12, size > 11.5 ? 14 : 12], floatText = floats[0] + (at.topskip || Math.round(size)) - over(body);
+    const floats = at.floats || [20, 12, size > 11.5 ? 14 : 12], skip0 = (at.topskip || Math.round(size)) - over(body), floatText = floats[0] + skip0;
     const pack = has(/^(?:sub)?caption$/), eccv = has(/^eccv$/), strut = pack || eccv || STRUTS.test(venue), first = /^ieee/.test(venue) ? 3.3 : !pack && (!venue || FIRST.test(venue)) ? cd - cl : 0;
+    // The white around theorems. amsthm: \topsep above, and \parskip below too.
+    // LaTeX's own: a trivlist, with \partopsep and \parskip on both sides.
+    // amsthm's proof is one with a \topsep of 6pt.
+    const ams = venue === 'acm' || has(/^(?:amsthm|ntheorem|thmtools|newtxthm)$/) || /^ams(?:art|book|proc)$/.test(cls.name) || /\\theoremstyle(?![a-zA-Z])/.test(source) || (!/^(?:jmlr|llncs)$/.test(venue) && /\\begin\s*\{proof\}/.test(source));
+    const [topsep, partop] = TOPSEP[venue] || (venue ? [4, 1] : size > 11.5 ? [10, 3] : size > 10.5 ? [9, 3] : [8, 2]), skips = at.skip || 0;
+    const thm = {
+      'thm-above': px(ams ? topsep : topsep + partop + skips), 'thm-below': px(topsep + (ams ? 0 : partop) + skips),
+      'rem-above': px(ams ? topsep / 2 : topsep + partop + skips), 'rem-below': px(ams ? topsep / 2 + skips : topsep + partop + skips), 'proof-gap': px(6 + partop + skips),
+    };
     const vars = {
       'font': font(size, line), 'family': family, 'sans': fontAt(at.sans || 'cmss', size), 'mono': fontAt(has(/^(?:inconsolata|zi4)$/) ? 'inconsolata' : at.mono || (at.font === 'times' && has(/^(?:times|courier|aaai\d*|ijcai\d*|icml\d*|cvpr|iccv|wacv|acl)$/) ? 'courier' : 'cmtt'), size), 'size': px(size), 'line': px(line),
       'indent': px(at.indent), 'first': px(at.first || 0), 'skip': px(at.skip || 0),
@@ -2554,12 +2567,13 @@ const hx = {};
       'abs-first': px(/n/.test(at.abs[7] + at.abs[2]) ? at.indent : 0),
       'par-gap': px(Math.max(0, gap(wide(at.par[1]), body, body))), 'par-font': `${/i/.test(at.par[0]) ? 'italic' : 'normal'} normal ${/b/.test(at.par[0]) ? 700 : 400} 1em/1 ${family}`, 'par-indent': px(/n/.test(at.par[0]) ? at.indent : 0),
       'list-gap': px(Math.max(0, gap(at.list[0], plain, plain))), 'item-gap': px(Math.max(0, gap(at.list[1], plain, plain))), 'list-inset': px(at.list[2]), 'bullet': at.dash ? '"–"' : at.font === 'times' ? '"•"' : '"\u2219"',
+      ...thm,
       // \u2219 in KaTeX_Main is the bullet of Computer Modern, which most fonts leave as it is.
       'bullet-font': at.font === 'times' || at.dash ? '"Times New Roman", "Nimbus Roman", serif' : 'KaTeX_Main, serif',
       'cap-font': font(cs, cl, cstyle), 'cap-label': font(cs, cl, cname), 'cap-gap': px(cd - over([cs, cl])), 'cap-low': px((strut ? 0.3 * cl : 0.2 * cs) - under([cs, cl])), 'cap-first': px(first + (strut ? 0.7 * cl : 0.69 * cs) - over([cs, cl])), 'cap-below': px(tableGap - under([cs, cl]) - 0.75 - 0.7 * rows[1]), 'row-low': px(mid * rows[0] - 0.2 * rows[1]), 'row': +(rows[1] / rows[0]).toFixed(4),
       'center': px(venue ? CENTER[venue] : size > 11.5 ? 13.5 : size > 10.5 ? 12.4 : 10), 'subcap-font': font(...(at.subcap || [cs, cl])),
       'bib-font': font(at.bib[0], at.bib[1]), 'bib-gap': px(Math.max(0, at.bib[2] - at.bib[1])),
-      'note-font': font(...at.note), 'note-rule': NOTE_RULE[venue] === undefined ? '40%' : px(NOTE_RULE[venue]), 'float-text': px(floatText), 'float-low': px(floats[0]), 'float-gap': px(floats[1]), 'float-in': px(floats[2]),
+      'note-font': font(...at.note), 'note-rule': NOTE_RULE[venue] === undefined ? '40%' : px(NOTE_RULE[venue]), 'float-text': px(floatText), 'float-low': px(floats[0]), 'float-gap': px(floats[1]), 'wide-text': px((at.columns === 2 ? dbl[0] : floats[0]) + skip0), 'wide-gap': px(at.columns === 2 ? dbl[1] : floats[1]), 'float-in': px(floats[2]),
       'table-font': at.tableSize ? font(...at.tableSize) : 'inherit', 'eq-gap': px(disp[0]), 'eq-below': px(disp[1]), 'eq-short': px(disp[2]), 'eq-short-below': px(disp[3]),
       'rule-top': px(rules[0]), 'rule-low': px(rules[1]), 'rule-up': px(Math.max(0, rules[2] - at.title[1] / 2 - 0.335 * at.title[0])), 'rule-down': px(Math.max(0, rules[3] - below)),
     };
@@ -2572,7 +2586,7 @@ const hx = {};
     }
     // \IEEEraisesectionheading: above the columns, a line and a half over the text.
     const raised = venue === 'ieeecs' && /(?:^|[^\\])\\IEEEraisesectionheading\s*\{/m.test(String(source).replace(/(^|[^\\])%[^\n]*/g, '$1')) ? 21.8 + (at.h1[1] - line) / 2 : 0;
-    const classes = [`latex-look-${venue || 'article'}`, at.columns === 2 && 'two', at.rules && 'title-rules', /r/.test(at.abs[2]) && 'abs-run', /r/.test(at.h3[2]) && 'h3-run', at.compact && 'lists-flush', plainCaptions(venue, styles) && 'captions-plain', people.side && 'authors-tables', people.points && 'authors-points', people.last && 'authors-last', box && 'title-boxed', plainUrls(venue, pre) && 'urls-plain'].filter(Boolean);
+    const classes = [`latex-look-${venue || 'article'}`, at.columns === 2 && 'two', at.rules && 'title-rules', /r/.test(at.abs[2]) && 'abs-run', /r/.test(at.h3[2]) && 'h3-run', at.compact && 'lists-flush', plainCaptions(venue, styles) && 'captions-plain', venue === 'jmlr' && !plainCaptions(venue, styles) && 'captions-list', !ams && !/^(?:llncs|ieee)/.test(venue) && 'theorems-plain', people.side && 'authors-tables', people.points && 'authors-points', people.last && 'authors-last', box && 'title-boxed', plainUrls(venue, pre) && 'urls-plain'].filter(Boolean);
     // ── For breaking paragraphs into lines ──
     const micro = styles.filter(s => s.name === 'microtype');
     const tex = {
@@ -2593,6 +2607,10 @@ const hx = {};
     tex.lineskip *= PT;
     tex.lineHeight = line * PT;
     tex.display = disp.map(v => v * PT);
+    // What that white gives, [stretch, shrink]: above, after a short line, below, below that.
+    const IEEEQ = [[3, 1], [3, 0], [3, 1], [3, 1]], give = /^ieee/.test(venue) ? IEEEQ : venue === 'acm' ? [[1.3, 1.3], [0, 0], [1.3, 1.3], [0.6, 0.6]] : size < 9.5 ? [[3, 4], [2, 0], [3, 4], [2, 2]]
+      : size < 10.5 || disp[0] === 7 ? [[2, 5], [3, 0], [2, 5], [3, 3]] : [[3, size > 11.5 ? 7 : 6], [3, 0], [3, size > 11.5 ? 7 : 6], [3.5, 3]];
+    tex.eq = give.map(g => g.map(v => v * PT));
     const ex = at.size[0] * 0.43, normal = [[ex, ex * 0.2], [ex * 0.2, 0], [ex, ex * 0.2], [ex * 0.2, 0], [ex, ex * 0.2], [ex * 0.2, 0], [ex, ex * 0.2], [at.size[0] > 11.5 ? 4 : at.size[0] > 10.5 ? 3 : 2, 4], [4, 2]];
     const scaled = (l) => l.map(g => g.map(v => v * PT));
     Object.assign(tex, {
@@ -3054,7 +3072,7 @@ const hx = {};
     tt: ['<code class="latex-tt">', '</code>'], ttfamily: ['<code class="latex-tt">', '</code>'],
     sc: ['<span class="latex-sc">', '</span>'], scshape: ['<span class="latex-sc">', '</span>'],
     sf: ['<span class="latex-sf">', '</span>'], sffamily: ['<span class="latex-sf">', '</span>'],
-    rm: ['', ''], rmfamily: ['', ''], upshape: ['', ''], mdseries: ['', ''], normalfont: ['', ''],
+    rm: ['<span class="latex-up latex-md">', '</span>'], rmfamily: ['', ''], upshape: ['<span class="latex-up">', '</span>'], mdseries: ['<span class="latex-md">', '</span>'], normalfont: ['<span class="latex-up latex-md">', '</span>'],
   };
   const WRAPPERS = {
     textbf: ['<strong>', '</strong>'], textit: ['<em>', '</em>'], emph: ['<em>', '</em>'],
@@ -3062,7 +3080,7 @@ const hx = {};
     texttt: ['<code class="latex-tt">', '</code>'], textsc: ['<span class="latex-sc">', '</span>'],
     textsf: ['<span class="latex-sf">', '</span>'], sout: ['<s>', '</s>'], st: ['<s>', '</s>'],
     hl: ['<mark>', '</mark>'], textsuperscript: ['<sup>', '</sup>'], textsubscript: ['<sub>', '</sub>'],
-    natexlab: ['', ''], textrm: ['', ''], textup: ['', ''], textmd: ['', ''], textnormal: ['', ''],
+    natexlab: ['', ''], textrm: ['', ''], textup: ['<span class="latex-up">', '</span>'], textmd: ['<span class="latex-md">', '</span>'], textnormal: ['<span class="latex-up latex-md">', '</span>'],
     mbox: ['', ''], hbox: ['', ''], text: ['', ''], fbox: ['<span class="latex-fbox">', '</span>'],
     smash: ['', ''], makecell: ['<span class="latex-stack">', '</span>'], shortstack: ['<span class="latex-stack">', '</span>'],
     thead: ['<span class="latex-stack">', '</span>'], Centerstack: ['<span class="latex-stack">', '</span>'],
@@ -4280,6 +4298,7 @@ const hx = {};
       ctx.inMath.push(renderInline(ctx, m));
       return `\\text{${inMathMark(ctx.inMath.length - 1)}}`;
     });
+    const under = display ? skipsIn(tex) : [];
     // What only matters on paper, and boxes around a formula.
     tex = tex.replace(/\\hxtab\{(\w+)\}\{([^{}]*)\}/g, (m, k, v) => (k === 'stretch' ? `\\def\\arraystretch{${v}}` : ''));
     tex = tex.replace(/\\(?:setlength|addtolength)\s*(?:\{[^{}]*\}|\\[a-zA-Z]+)\s*\{[^{}]*\}|\\(?:vspace|vskip|label|MoveEqLeft(?:\[[^\]]*\])?|belowdisplayskip|abovedisplayskip)\*?(?:\s*\{[^{}]*\})?(?![a-zA-Z])/g, (m) => (m.startsWith('\\MoveEqLeft') ? '&' : ''));
@@ -4326,7 +4345,7 @@ const hx = {};
       let html;
       try { html = draw(tex, true); } catch (e) { html = draw(forgive(tex, display), false); }
       const label = esc(tex.replace(IN_MATH, '').replace(/\s+/g, ' ').trim());
-      return html.replace('<span class="katex">', () => `<span class="katex" role="math" aria-label="${label}">`);
+      return under.reduce((h, v) => skipAt(h, 'below', v), html).replace('<span class="katex">', () => `<span class="katex" role="math" aria-label="${label}">`);
     } catch (e) {
       return '<code>' + esc(tex) + '</code>';
     }
@@ -4548,13 +4567,34 @@ const hx = {};
   const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\hxcolumns\{[12]\}|\\vspace\*?\s*\{[^{}]*\}|\\(?:small|med|big)skip(?![a-zA-Z])|\\appendix(?![a-zA-Z])|\\pagenumbering\s*\{[^{}]*\}|\\setcounter\s*\{page\}\s*\{\d+\}|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage|cleardoublepage|pagebreak(?!\s*\[))\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
 
   // \vspace{-2mm}: nothing on a web page, some room on a printed one.
-  function vskip(tex) {
+  function vspaceOf(tex) {
     const own = { smallskip: 3, medskip: 6, bigskip: 12 }[tex.slice(1)];
     const m = own ? [0, own, 'pt'] : /\{\s*(-?[\d.]*)\s*(pt|bp|in|cm|mm|em|ex|pc|\\baselineskip|\\parskip)/.exec(tex);
     const n = m && (m[1] === '' ? 1 : m[1] === '-' ? -1 : parseFloat(m[1]));
     if (!n || !isFinite(n) || m[2] === '\\parskip') return '';
-    const unit = { bp: 'pt', '\\baselineskip': 'lh' }[m[2]] || m[2];
-    return `<div class="latex-vskip latex-vskip-${n < 0 ? 'up' : 'down'}" style="--v:${+n.toFixed(3)}${unit}"></div>`;
+    return +n.toFixed(3) + ({ bp: 'pt', '\\baselineskip': 'lh' }[m[2]] || m[2]);
+  }
+  function vskip(tex) {
+    const v = vspaceOf(tex);
+    return v && `<div class="latex-vskip latex-vskip-${v[0] === '-' ? 'up' : 'down'}" style="--v:${v}"></div>`;
+  }
+  // In a paragraph \vspace is a \vadjust: it goes under the line it stands in,
+  // above a formula that follows, or under the formula it stands in (tex.web
+  // §1205). Within an alignment it does nothing.
+  const skipAt = (html, side, v) => html.replace(/<span class="katex-display"(?: style="([^"]*)")?/, (m, css = '') => {
+    const at = `--v-${side}:calc(`;
+    return `<span class="katex-display" style="${css.includes(at) ? css.replace(at, () => `${at}${v} + `) : `${css}${at}${v});`}"`;
+  });
+  const isShown = (ctx, n) => /katex-display/.test((ctx.slots[+n] || {}).html || '');
+  function skipsIn(tex) {
+    const out = [], re = /\\(begin|end)\s*\{(?!(?:equation|displaymath)\*?\})[^{}]*\}|\\(?:begin|end)\s*\{[^{}]*\}|\\vspace\*?\s*\{[^{}]*\}|\\[^]|[{}]/g;
+    for (let m, deep = 0; (m = re.exec(tex));) {
+      if (m[1]) deep += m[1] === 'begin' ? 1 : -1;
+      else if (m[0] === '{') deep++;
+      else if (m[0] === '}') deep--;
+      else if (!deep && /^\\vspace/.test(m[0])) out.push(vspaceOf(m[0]));
+    }
+    return out.filter(Boolean);
   }
 
   const LAYOUT_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|par|medskip|bigskip|smallskip|vfill|noindent)(?![a-zA-Z])|\\[hv]space\*?\s*\{[^}]*\}|~|\\\\/g;
@@ -4609,16 +4649,35 @@ const hx = {};
   const FULL_PICTURE = /\\includegraphics\s*\[(?:[^\]]*,)?\s*width\s*=\s*(?:1(?:\.0*)?)?\s*\\(?:linewidth|textwidth|columnwidth|hsize)\s*(?:,[^\]]*)?\]\s*\{[^{}]*\}\s+$/;
   const FULL_BOX = /^\s*(?:\[w=1(?:\.0*)?\]|\{\s*width\s*=\s*(?:1(?:\.0*)?)?\s*\\(?:linewidth|textwidth|columnwidth)\s*\})/;
 
+  // text {\small \begin{equation} … \end{equation}} text: TeX breaks the lines
+  // so far when the formula begins, with the \baselineskip of \small.
+  function tightened(ctx, line, cls, html) {
+    const GAP = '(?:\\s|<span class="latex-line"[^>]*><\\/span>)*';
+    const x = ofPaper() && new RegExp(`<span style="font-size:(0?\\.\\d+)em">${GAP}\u0001(\\d+)\u0001`).exec(html);
+    const shown = (n) => isShown(ctx, n);
+    if (!x || !shown(x[2])) return '';
+    const end = x.index + x[0].length, before = [...html.slice(0, x.index).matchAll(/\u0001(\d+)\u0001/g)].filter(m => shown(m[1])).pop();
+    // What stands before an earlier formula was broken with that one.
+    const from = before ? before.index + before[0].length : 0, text = (h) => h.replace(/<[^>]*>/g, '').trim();
+    if (!text(html.slice(from, x.index))) return '';
+    const tight = ` style="--tight:${+(x[1] * leadOf(+x[1]) / leadOf(1)).toFixed(3)}"`, closed = new RegExp(`^${GAP}<\\/span>`), rest = html.slice(end);
+    const more = closed.test(rest) ? rest.replace(closed, '') : `<span style="font-size:${x[1]}em">` + rest, own = (/class="([^"]*)"/.exec(cls) || [])[1];
+    return (before ? `<p${line}${cls}>${html.slice(0, from)}</p><p class="latex-noindent latex-goes-on latex-tight"${tight}>` : `<p${line} class="latex-tight${own ? ' ' + own : ''}"${tight}>`)
+      + html.slice(from, end) + '</span></p>' + (text(more) ? `<p class="latex-noindent latex-goes-on">${more.trim()}</p>` : '');
+  }
+
   function renderBlocks(ctx, s) {
+    const shown = (n) => isShown(ctx, n);
     // joined: what follows goes on in the same paragraph, so it has no indent
     // of its own ('first': it is the one under a heading).
-    let out = '', para = '', joined = '', later = '', wide = false;
+    let out = '', para = '', joined = '', later = '', wide = 0; // wide: where such a picture ended in out
     // A picture as wide as the line, a space, \vspace, and the paragraph ends:
     // TeX has begun another line for the space, and it stays empty.
     const emptyLine = (before, after) => {
-      const t = stripMarks(before);
-      if (!/\s$/.test(t) || !(t.trim() ? FULL_PICTURE.test(t) : wide && out)) return false;
-      wide = false;
+      const t = stripMarks(before), own = /\u0001(\d+)\u0001\s*$/.exec(t);
+      // So it has under a formula, where the \\vspace is all that is left.
+      if (!(own && shown(own[1])) && (!/\s$/.test(t) || !(t.trim() ? FULL_PICTURE.test(t) : wide && wide === out.length))) return false;
+      wide = 0;
       return /^(?:[ \t]*\n?[ \t]*\\vspace\*?\s*\{[^{}]*\})*\s*(?:\n[ \t]*\n|\\par(?![a-zA-Z])|$)/.test(stripMarks(after));
     };
     const flush = () => { paragraph(); out += later; later = ''; };
@@ -4626,6 +4685,13 @@ const hx = {};
       let text = para.trim();
       para = '';
       if (!text) return;
+      // \\ at the end of a paragraph: TeX has begun another line, and it stays
+      // empty (not where text is centred: \@centercr; the style sheet knows).
+      const over = /\\\\\*?\s*(?:\[\s*([^\]\n]*)\])?((?:\s|\u0005\d+\u0005)*)$/.exec(text);
+      if (over && text[over.index - 1] !== '\\' && stripMarks(text.slice(0, over.index)).trim()) {
+        text = text.slice(0, over.index) + over[2];
+        later = '<div class="latex-vskip latex-vskip-down latex-emptyline" style="--v:1lh"></div>' + (over[1] ? vskip(`\\vspace{${over[1]}}`) : '') + later;
+      }
       const boxes = boxRows(ctx, text);
       if (boxes) {
         out += boxes.html;
@@ -4645,7 +4711,7 @@ const hx = {};
       const html = renderInline(ctx, first ? text.slice(first[0].length) : text).trim();
       if (html.startsWith('<span class="latex-drop')) cls = ' class="latex-noindent"';
       if (html.replace(/<(?!img|hr|br|\u0001|span class="latex-fill (?:rule|dots))[^>]*>/g, '').trim()) {
-        out += `<p${first ? ` data-line="${first[1]}"` : ''}${cls}>` + html + '</p>';
+        out += tightened(ctx, `${first ? ` data-line="${first[1]}"` : ''}`, cls, html) || `<p${first ? ` data-line="${first[1]}"` : ''}${cls}>` + html + '</p>';
         joined = '';
       } else if (/ id="[^"]*-fnref/.test(html)) out += html; // \footnotetext by itself
     };
@@ -4687,10 +4753,11 @@ const hx = {};
         }
         const inText = para.trim(), was = joined;
         flush();
-        out += tagLine(renderEnvironment(ctx, env, body), line);
-        wide = (env === 'latexfit' || env === 'adjustbox') && FULL_BOX.test(stripMarks(body));
+        const made = renderEnvironment(ctx, env, body), floats = /^<(?:div class="hatex-span"><)?figure class="latex-float latex-float-box/.test(made);
+        out += tagLine(made, line);
+        wide = (env === 'latexfit' || env === 'adjustbox') && FULL_BOX.test(stripMarks(body)) ? out.length : 0;
         // A float only interrupts the text around it.
-        joined = FLOAT_ENVS[env.replace(/\*$/, '')] || ctx.floats[env.replace(/\*$/, '')] ? (inText ? 'noindent' : was) : 'noindent';
+        joined = floats || FLOAT_ENVS[env.replace(/\*$/, '')] || ctx.floats[env.replace(/\*$/, '')] ? (inText ? 'noindent' : was) : 'noindent';
         last = end;
         re.lastIndex = end;
       } else if (m[2]) {
@@ -4745,7 +4812,9 @@ const hx = {};
         if (joined === 'noindent') joined = '';
       } else if (/^\\(?:vspace|(?:small|med|big)skip)/.test(tok)) {
         const text = stripMarks(para).replace(BEFORE_TEXT, '').trim(), v = (!/1lh/.test(later) && emptyLine(para, s.slice(re.lastIndex)) ? '<div class="latex-vskip latex-vskip-down" style="--v:1lh"></div>' : '') + vskip(tok);
-        if (v && text) later += v; // under the line it stands in
+        const next = v && text && /^\s*\u0001(\d+)\u0001/.exec(stripMarks(s.slice(re.lastIndex)).replace(/^(?:\s*\\vspace\*?\s*\{[^{}]*\})+/, ''));
+        if (next && shown(next[1])) { const at = ctx.slots[+next[1]]; at.html = skipAt(at.html, 'above', vspaceOf(tok)); }
+        else if (v && text) later += v; // under the line it stands in
         else out += v;
         if (line) para += `\u0005${line}\u0005`;
       } else if (tok === '\\noindent' && !stripMarks(para).trim()) {
@@ -4905,6 +4974,8 @@ const hx = {};
     const breaks = env !== 'tcolorbox' && env !== 'mybox' ? true : set.has('breakable') && set.get('breakable') !== 'false';
     return {
       style: css.join(';').replace(/"/g, "'"), kind: get('hxbox'), label: get('label'), title: get('title', 'adjusted title', 'frametitle'), fontTitle: get('fonttitle', 'frametitlefont'),
+      // float=htb: \begin{tcolorbox} is a float of its own kind.
+      float: ['float', 'float*'].filter(k => tcb && set.has(k)).map(k => [k === 'float*', (/^[htbpH!]+$/.exec(set.get(k) || '') || ['htb'])[0]]).pop(),
       fontUpper: get('fontupper') ? get('fontupper') + ' ' : '',
       classes: `${tcb ? ' tcb' : ''}${breaks ? '' : ' whole'}${set.has('enhanced') || set.has('enhanced jigsaw') ? ' open' : ''}${set.get('center title') || /center/.test(get('halign title')) ? ' mid' : ''}${/center/.test(get('halign', 'halign upper')) || set.has('center upper') ? ' latex-centered' : ''}`,
     };
@@ -4983,8 +5054,14 @@ const hx = {};
         title = title.replace(/\\thetcbcounter(?![a-zA-Z])/g, () => String(num));
         if (label) ctx.labels[label] = { num: String(num), type: 'box' };
       }
+      // The size of fontupper holds to the end of the box, so its lines are as close.
+      let small = '';
+      const upper = look.fontUpper.replace(/\\(tiny|scriptsize|footnotesize|small|large)(?![a-zA-Z])\s*/, (x, n) => { small = ` style="font-size:${SIZES[n]}em;line-height:${leadOf(SIZES[n])}"`; return ''; });
       const bare = title.trim() && look.fontTitle ? `{${look.fontTitle} ${title}}` : title;
-      return `<div class="latex-box${look.classes}"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}${look.style ? ` style="${look.style}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, bare)}</div>` : ''}<div class="latex-box-body">${renderBlocks(ctx, look.fontUpper + (o ? body.slice(o.end) : body))}</div></div>`;
+      const boxed = `<div class="latex-box${look.classes}"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}${look.style ? ` style="${look.style}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, bare)}</div>` : ''}<div class="latex-box-body"${small}>${renderBlocks(ctx, upper + (o ? body.slice(o.end) : body))}</div></div>`;
+      if (!look.float || !ofPaper()) return boxed;
+      const float = `<figure class="latex-float latex-float-box" data-place="${look.float[1]}">${boxed}</figure>`;
+      return look.float[0] ? `<div class="hatex-span">${float}</div>` : float;
     }
     if (env === 'overpic') return renderOverpic(ctx, body);
     if (ENV_ARGS[base]) { // lengths, before the text
@@ -5630,14 +5707,20 @@ const hx = {};
     });
     const head = `<span class="latex-thm-head">${title}${num ? ' ' + num : ''}` +
       (note ? ` <span class="latex-thm-note">(${note})</span>` : '') +
-      (isProof ? '.' : (ctx.zh ? '' : '.')) + '</span> ';
+      (isProof ? '.' : ctx.zh ? '' : ofPaper() ? '<span class="latex-thm-dot">.</span>' : '.') + '</span> ';
+    // \emph in italic text is upright.
+    const slanted = ctx.italic;
+    ctx.italic = !isProof && !/^(?:definition|remark)$/.test(def.style || '');
     let html = renderBlocks(ctx, body);
+    ctx.italic = slanted;
     ctx.currentRef = before;
     if (/^<p[ >]/.test(html)) html = html.replace(/^(<p[^>]*>)/, (m) => m + head);
     else html = '<p>' + head + '</p>' + html;
     if (isProof) {
       const qed = `<span class="latex-qed">${esc(ctx.names.qed || '□')}</span>`;
-      html = html.endsWith('</p>') ? html.slice(0, -4) + qed + '</p>' : html + qed;
+      // After a formula it stands on a line of its own, as amsthm's \qed does.
+      const end = /\u0001(\d+)\u0001(?:\s|<[^>]*>)*$/.exec(html), shown = end && /katex-display/.test((ctx.slots[+end[1]] || {}).html || '');
+      html = shown && ofPaper() ? html + `<p class="latex-noindent latex-goes-on latex-qed-line">${qed}</p>` : html.endsWith('</p>') ? html.slice(0, -4) + qed + '</p>' : html + qed;
     }
     const look = isProof ? 'proof' : `thm${/^(?:definition|remark)$/.test(def.style || '') ? ` latex-thm-${def.style}` : ''}`;
     return `<div class="latex-theorem latex-${look}"${id ? ` id="${esc(id)}"` : ''}>${html}</div>`;
@@ -5971,7 +6054,7 @@ const hx = {};
     });
 
     ctx.tab = tab;
-    const own = [tab.size !== 1 && `font-size:${tab.size}em`, (tab.sep !== 6 || tab.size !== 1) && `--hx-tabcolsep:${+(tab.sep / 10 / tab.size).toFixed(3)}em`, tab.stretch !== 1 && `--hx-arraystretch:${tab.stretch}`].filter(Boolean).join(';');
+    const own = [tab.size !== 1 && `font-size:${tab.size}em`, tab.size !== 1 && ofPaper() && `--pg-row:${leadOf(tab.size)}`, (tab.sep !== 6 || tab.size !== 1) && `--hx-tabcolsep:${+(tab.sep / 10 / tab.size).toFixed(3)}em`, tab.stretch !== 1 && `--hx-arraystretch:${tab.stretch}`].filter(Boolean).join(';');
     const bottom = lastRules;
     const head = trHtml.slice(0, headerCount).join('');
     const bodyRows = trHtml.slice(headerCount);
@@ -6090,7 +6173,7 @@ const hx = {};
     if (ACCENTS[name] && name.length === 1) { const a = readArg(s, end); return { html: accent(ctx, a.content, name), end: a.end }; }
 
     if (DECLARATIONS[name]) {
-      const [open, close] = DECLARATIONS[name];
+      const [open, close] = name === 'em' && ctx.italic ? ['<em class="latex-up">', '</em>'] : DECLARATIONS[name];
       return { html: open, rest: s.slice(end), close };
     }
     if (name.startsWith('hxo') && WRAPPERS[name.slice(3)]) { // \let\oldtextbf\textbf, from tex.js
@@ -6113,7 +6196,7 @@ const hx = {};
     if (WRAPPERS[name]) {
       if (/^(?:makecell|shortstack|thead|Centerstack)$/.test(name)) { if (s[end] === '*') end++; const o = readOptional(s, end); if (o) end = o.end; }
       const a = readArg(s, end);
-      const [open, close] = WRAPPERS[name];
+      const [open, close] = name === 'emph' && ctx.italic ? ['<em class="latex-up">', '</em>'] : WRAPPERS[name];
       const body = renderInline(ctx, a.content);
       return { html: open + (name === 'texttt' ? body.replace(/”/g, '&quot;') : body) + close, end: a.end };
     }
@@ -8255,14 +8338,14 @@ const hx = {};
   ].map(r => r.source).join('|'), 'g');
   // Style files that lay out the page: HaTeX has its own way of doing that.
   const LAYOUT_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|coling|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|interspeech|spconf|icassp|miccai|llncs|splncs|acmart|ieee|conference|natbib|fancyhdr|algorithm|algpseudo|times|subfig|subcaption|booktabs|multirow|hyperref|cleveref|caption|titlesec|geometry|microtype|xcolor|enumitem|tcolorbox|graphicx|ams|math(?:tools|rsfs)|bbm|bm|arxiv|preprint)/i;
-  // Of a venue's style only the colours of its links matter, and the answers
-  // of its checklist (\answerYes, \justificationTODO).
+  // Of a venue's style only the colours of its links matter, the answers of
+  // its checklist (\answerYes, \justificationTODO), and its theorems and proofs.
   const VENUE_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|arxiv|preprint)/i;
   function linkColoursOf(sty) {
     const src = hx.mask(sty.replace(/\r\n?/g, '\n'));
     const set = [...src.matchAll(/\\hypersetup\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g)]
       .map(m => [...m[1].matchAll(/(?:^|[,\s])((?:colorlinks|hidelinks|allcolors|(?:cite|link|url)color)\s*(?:=\s*(?:\{[^{}]*\}|[^,{}\s]+))?)/g)].map(x => x[1]).join(',')).filter(Boolean);
-    const answers = [...src.matchAll(/^[ \t]*(\\newcommand\*?\s*\{?\\(?:answer|justification)[A-Za-z]+\}?.*\})[ \t]*$/gm)].map(m => m[1]).join(' ');
+    const answers = [...src.matchAll(/^[ \t]*(\\newcommand\*?\s*\{?\\(?:(?:answer|justification)[A-Za-z]+|BlackBox)\}?.*\}|\\newtheorem\*?\{\w+\}(?:\[\w+\])?\{[^{}]*\}(?:\[\w+\])?|\\renewenvironment\{proof\}.*\})[ \t]*$/gm)].map(m => m[1]).join(' ');
     if (!set.length) return answers;
     const used = [...src.matchAll(/\\definecolor\s*\{([^{}]*)\}\s*\{[^{}]*\}\s*\{[^{}]*\}/g)].filter(m => set.some(s => s.includes(m[1]))).map(m => m[0]);
     return answers + used.join(' ') + set.map(s => `\\hypersetup{${s}}`).join('');
@@ -9908,9 +9991,9 @@ hx.cuts = (() => {
   // The places in these blocks where TeX's space can stretch or shrink:
   // { el, side, st, sh }, with el's margin on that side.
   function glueIn(blocks, page) {
-    const { heads, parskip, display } = page.tex, out = [];
+    const { heads, parskip, eq } = page.tex, out = [];
     const add = (el, side, g) => { if (g[0] || g[1]) out.push({ el, side, st: g[0], sh: g[1] }); };
-    const PT = 96 / 72.27, eq = [[2 * PT, 5 * PT], [3 * PT, 0], [2 * PT, 5 * PT], [3 * PT, 3 * PT]];
+    const PT = 96 / 72.27;
     const inside = (el) => {
       el.querySelectorAll('.katex-display').forEach(d => { const s = d.dataset.short !== undefined; if (!d.matches('.pg-next')) add(d, 'top', eq[s ? 1 : 0]); if (!d.matches('.pg-row') || !d.nextElementSibling?.matches('.pg-next')) add(d, 'bottom', eq[s ? 3 : 2]); });
       const items = el.matches('ul, ol, dl') ? el.children : el.querySelectorAll('li + li, dd + dt');
@@ -10547,7 +10630,11 @@ hx.typeset = (() => {
     let run = [];
     const end = (last) => { runs.push({ nodes: run, stop: last }); run = []; };
     for (const n of el.childNodes) {
-      if (n.nodeType === 8 || n.nodeType === 1 && n.classList.contains('latex-drop')) continue;
+      // (What a link to a formula points at is no text, and no end of it.)
+      if (n.nodeType === 8 || n.nodeType === 1 && (n.classList.contains('latex-drop') || n.classList.contains('latex-anchor'))) continue;
+      // {\small \begin{equation} … \end{equation}}: a formula in a group of its own.
+      const alone = n.nodeType === 1 && n.nodeName === 'SPAN' && [...n.childNodes].filter(c => (c.nodeType === 3 ? c.data.trim() : c.nodeType === 1 && !c.matches('.latex-anchor, .latex-line')));
+      if (alone && alone.length === 1 && alone[0].nodeType === 1 && alone[0].classList.contains('katex-display')) { end(alone[0]); continue; }
       if (n.nodeType === 1 && (n.nodeName === 'BR' || n.classList.contains('katex-display') || n.classList.contains('latex-vskip') || /^(?:block|flex|table|grid|list-item)$/.test(getComputedStyle(n).display))) { end(n); continue; }
       run.push(n);
     }
@@ -10614,6 +10701,9 @@ hx.typeset = (() => {
       d.down = Math.min(d.height, down);
       d.up = d.height - d.down;
       d.width = s.length ? Math.max(...[...d.el.querySelectorAll('.katex-html > .base')].map(x => x.getBoundingClientRect().right)) - Math.min(...s.map(x => x.left)) : 0;
+      // The number beside it takes part in where TeX puts the formula (tex.web §1202).
+      const tag = d.el.classList.contains('tag-below') ? [] : [...d.el.querySelectorAll('.katex-html > .tag > :not(.strut)')].map(x => x.getBoundingClientRect().width);
+      d.tag = tag.reduce((a, b) => a + b, 0);
       d.aligned = /^\s*\\begin\{(?:align|gather|multline|flalign|eqnarray)/.test(d.el.dataset.env || d.el.querySelector('.katex').getAttribute('aria-label') || '');
     }
     return { el, out, own, line, fil, displays };
@@ -10658,6 +10748,12 @@ hx.typeset = (() => {
     puts.forEach(([list, room, more]) => { if (room > 0) share(list, room, more); });
   }
   // The glue of each line, and the marks that carry it.
+  function begins(el, formula) {
+    const prev = el.previousElementSibling;
+    if (el.nodeName !== 'P' || !prev || !/^(?:P|UL|OL|DL)$/.test(prev.nodeName) || el.matches('.latex-noindent, .latex-first, .latex-goes-on, .hatex-split-after, [data-a4-cont]')) return false;
+    for (let n = formula.previousSibling; n; n = n.previousSibling) if (!(n.nodeType === 3 ? !n.data.trim() : n.nodeType === 8 || n.matches('.latex-anchor, .latex-line'))) return false;
+    return true;
+  }
   function apply({ el, out, own, line, fil, displays }, tex) {
     if (!out.length && !displays.length) return;
     pen.font = own.css;
@@ -10704,7 +10800,7 @@ hx.typeset = (() => {
         }
         // Two lines that would touch are set further apart.
         const need = Math.max(up, own.size * 0.7) + depth + tex.lineskip - line;
-        if (up > own.size * 0.75 && need > tex.lineskip && k > 0) puts.push({ at: at[k - 1] && items[at[k - 1].i].at, order: 1, el: () => { const m = make('pg-up'); m.style.height = (over + need).toFixed(2) + 'px'; return m; } });
+        if ((up > own.size * 0.75 || depth > own.size * 0.5) && need > tex.lineskip && k > 0) puts.push({ at: at[k - 1] && items[at[k - 1].i].at, order: 1, el: () => { const m = make('pg-up'); m.style.height = (over + need).toFixed(2) + 'px'; return m; } });
         depth = Math.max(down, own.size * 0.21);
         if (!tail) {
           // The space after a relation at the end of a line is dropped.
@@ -10724,13 +10820,18 @@ hx.typeset = (() => {
     const [above, below, shortAbove, shortBelow] = tex.display;
     for (const d of displays) {
       if (!d.height) continue;
-      const pre = d.run && d.run.used !== undefined ? d.run.used + 2 * own.size : -1e9;
-      const short = !d.aligned && !fil && (d.wide - d.width) / 2 > pre;
+      // A formula that begins a paragraph, after a blank line: TeX has made a
+      // line of the paragraph's indent by then, which stays empty.
+      const empty = !d.run && d === displays[0] && begins(el, d.el), skip = empty ? line + (parseFloat(getComputedStyle(el.previousElementSibling).marginBottom) || 0) : 0;
+      const pre = d.run && d.run.used !== undefined ? d.run.used + 2 * own.size : empty ? (parseFloat(getComputedStyle(el).textIndent) || 0) + 2 * own.size : -1e9;
+      const side = (d.wide - d.width) / 2, aside = d.tag > 0 && side < 2 * d.tag ? (d.wide - d.width - d.tag) / 2 : side;
+      const short = !d.aligned && !fil && aside > pre;
       const a = (short ? shortAbove : above) + Math.max(line, (d.run ? d.run.depth || 0 : 0) + d.up + tex.lineskip);
-      const b = (short ? shortBelow : below) + Math.max(line, d.down + own.size * 0.68 + tex.lineskip);
+      const off = d.el.classList.contains('tag-below') ? parseFloat(d.el.style.getPropertyValue('--below')) : 0;
+      const b = off ? off + line : (short ? shortBelow : below) + Math.max(line, d.down + own.size * 0.68 + tex.lineskip);
       if (short) d.el.dataset.short = '';
-      d.el.style.setProperty('margin-top', (a - d.up - (line - over) - d.top).toFixed(2) + 'px', 'important');
-      d.el.style.setProperty('margin-bottom', (b - d.down - over - d.low).toFixed(2) + 'px', 'important');
+      d.el.style.setProperty('margin-top', `calc(${(a + skip - d.up - (line - over) - d.top).toFixed(2)}px + var(--v-above, 0px))`, 'important');
+      d.el.style.setProperty('margin-bottom', `calc(${(b - d.down - over - d.low).toFixed(2)}px + var(--v-below, 0px))`, 'important');
     }
     if (fil) el.classList.add('pg-ragged'); else el.style.wordSpacing = (-slack - 0.02).toFixed(3) + 'px';
     // Back to front, so that places in the same text stay right.
@@ -11341,7 +11442,7 @@ hx.paging = (() => {
       fitTables(more);
       const maths = more.flatMap(b => [...(b.matches('.katex-display') ? [b] : []), ...b.querySelectorAll('.katex-display')]).filter(d => !d.matches('.pg-still'));
       const fresh = maths.filter(d => !st.fitted.has(d));
-      if (!st.whole && fresh.length) hx.fitDisplays(fresh);
+      if (!st.whole && fresh.length) hx.fitDisplays(fresh, true);
       if (fresh.some(d => d.style.zoom && weigh(d) > 2 * LOT)) yield; // it is laid out once more now
       // Measured once, before the lines are set: what comes after must not make
       // the browser look into the formulas again.
@@ -11786,6 +11887,10 @@ hx.paging = (() => {
     blocks.filter(b => b.matches(HEADING) && b.firstElementChild?.matches('.latex-secnum') && !b.style.textIndent && getComputedStyle(b).textAlign !== 'center')
       .map(b => [b, rect(b.firstElementChild).width + px(getComputedStyle(b.firstElementChild).marginRight)])
       .forEach(([b, w]) => { b.style.paddingLeft = w + 'px'; b.style.textIndent = -w + 'px'; });
+    // jmlr2e sets a caption longer than its line as a list, beside its label.
+    blocks.flatMap(b => [...b.querySelectorAll('figcaption')]).filter(c => !c.classList.contains('hang') && c.closest('.captions-list') && c.firstElementChild?.matches('.latex-cap-label') && c.offsetHeight > 1.6 * px(getComputedStyle(c).lineHeight))
+      .map(c => [c, rect(c.firstElementChild).width + 5 * 96 / 72.27])
+      .forEach(([c, w]) => { c.classList.add('hang'); c.style.paddingLeft = w.toFixed(2) + 'px'; c.style.textIndent = -w.toFixed(2) + 'px'; });
   }
   function fitTables(blocks) {
     const all = (sel) => blocks.flatMap(b => [...(b.matches(sel) ? [b] : []), ...b.querySelectorAll(sel)]);
@@ -13092,6 +13197,51 @@ hx.paging = (() => {
     return formula + (tag ? 2 * (tag + 20) : 0);
   }
 
+  // On pages TeX's own rule (tex.web, "finishing a displayed formula"; amsmath
+  // goes row by row): a number that comes near moves the formula to the left.
+  // One that is still too wide is squeezed a little, else its number goes on
+  // a line of its own, and what then does not fit sticks out.
+  const SQUEEZE = 0.955;
+  function placeDisplays(all) {
+    const todo = all.map(d => {
+      const html = d.querySelector('.katex-html');
+      if (!html) return null;
+      const bases = [...html.children].filter(c => c.classList.contains('base')), tags = [...html.querySelectorAll(':scope > .tag .text, :scope > .tag > .mord')];
+      let w = 0, line = 0;
+      for (const part of html.children) {
+        if (part.classList.contains('newline')) line = 0;
+        else if (part.classList.contains('base')) w = Math.max(w, line += part.getBoundingClientRect().width);
+      }
+      const z = d.getBoundingClientRect().width, boxes = tags.map(t => t.getBoundingClientRect()).filter(r => r.width), em = parseFloat(getComputedStyle(html).fontSize), e = Math.max(0, ...boxes.map(r => r.width)), q = e ? e + em : 0;
+      const it = { d, html };
+      if (!z || !bases.length) return null;
+      if (w + q <= z) return e && (z - w) / 2 < 2 * e ? { ...it, pad: e } : null;
+      const rows = boxes.length && html.querySelector(':scope > .tag > .vlist-t') && bases.length === 1 && html.querySelectorAll(':scope > .base > .mtable > [class*="col-align"]:first-child > .vlist-t > .vlist-r:first-child > .vlist > span').length > 1;
+      if (rows) {
+        const left = Math.min(...bases.map(b => b.getBoundingClientRect().left));
+        let right = 0;
+        for (const l of html.querySelectorAll('.base .mord, .base .mclose, .base .mpunct, .base .mrel, .base .mbin')) {
+          const r = l.getBoundingClientRect();
+          if (r.right - left > right && r.height < 4 * em && boxes.some(b => r.top < b.bottom - 1 && r.bottom > b.top + 1)) right = r.right - left;
+        }
+        if (right + q <= z) return w <= z ? { ...it, pad: Math.max(0, z - w - 2 * Math.min((z - w) / 2, z - q - right)) } : null;
+        return { ...it, zoom: z / (w + q), pad: e };
+      }
+      if (z / (w + q) >= SQUEEZE) return { ...it, zoom: z / (w + q), pad: e };
+      if (!e) return null;
+      const down = Math.max(...bases.flatMap(b => [...b.querySelectorAll(':scope > .strut')]).map(s => -(parseFloat(s.style.verticalAlign) || 0))) * em;
+      return { ...it, below: Math.max(em * 1.2, down + em * 0.85), zoom: z / w >= SQUEEZE && w > z ? z / w : 0 };
+    });
+    all.forEach((d, i) => {
+      const t = todo[i];
+      d.classList.toggle('tag-below', !!(t && t.below));
+      if (!t) return;
+      if (t.zoom) d.style.zoom = (Math.floor(t.zoom * 1000) / 1000).toString();
+      if (t.pad) t.html.style.paddingRight = t.pad.toFixed(2) + 'px';
+      if (t.below) d.style.setProperty('--below', t.below.toFixed(2) + 'px');
+    });
+  }
+
   // ── \resizebox{\linewidth}{!}{...} ──
   // Scale the content down to the available width (not below 55%, after
   // which it scrolls instead).
@@ -13099,11 +13249,12 @@ hx.paging = (() => {
   // narrow screen) is scaled down until it fits, number included. It never
   // scrolls: a typeset page has no scrollbars.
   // `from`: an element, or the equations themselves.
-  function fitDisplays(from) {
+  function fitDisplays(from, paper) {
     // All are measured, then all are scaled: in turns, the browser would lay
     // the whole paper out again for every equation.
     const all = from.querySelectorAll ? [...from.querySelectorAll('.katex-display')] : from;
     all.forEach(d => { if (d.style.zoom) d.style.zoom = ''; });
+    if (paper) return placeDisplays(all);
     // Both on screen, so a scaled slide or column measures alike.
     const sizes = all.map(d => [displayWidth(d), d.getBoundingClientRect().width]);
     all.forEach((d, i) => {
@@ -13644,7 +13795,7 @@ hx.paging = (() => {
 
   hx.fitDisplays = fitDisplays;
   const HaTeX = {
-    version: '3.10.0',
+    version: '3.11.0',
     Error: hx.Error,
     toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, pages, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,

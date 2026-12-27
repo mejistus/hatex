@@ -46,6 +46,18 @@ In a two-column paper the title block spans both columns, like the abstract. Whe
 HaTeX.render('#paper', tex, { titleBlock: false });
 ```
 
+## Formulas, theorems and boxes
+
+On the pages of a paper these follow TeX and the venue's style, since they decide where a page ends:
+
+- **A wide formula** is treated as TeX does it. The formula moves left to make room for its number, then its spaces shrink a little; if that isn't enough, the number goes on a line of its own below. A formula that is wider than the column sticks out, as it does in the PDF.
+- **The space around a formula** is the short one when the line above ends before the formula starts.
+- **`\vspace` around a formula** works as in TeX: before `\begin{equation}` it changes the space above the formula, inside the environment the space below it, and inside `align` it does nothing.
+- **A blank line before a formula** starts a paragraph, which leaves an empty line above the formula.
+- **Theorems and proofs** have the spacing and the heads of the venue: those of `amsthm` if the paper loads it, otherwise those of LaTeX's own `\newtheorem` (all of the head bold, no full stop). A style's or a paper's own `proof` environment is used.
+- **`tcolorbox`** with `float` or `float*` is a float, placed like a figure.
+- **`\\` at the end of a paragraph** leaves an empty line.
+
 ## Citations and the bibliography
 
 [`HaTeX.create`](api.md#hatexcreate) finds the bibliography by itself: the `.bib` files the source names, or else the `.bbl` with the paper's name. To choose, pass one as an option, by file name or as text (`HaTeX.render` and `HaTeX.parse` read no files and take only the text):

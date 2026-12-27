@@ -182,6 +182,8 @@ test('a checklist: \\item[] has no number, the answers come from the style file'
 
 test('a full-width picture, a space and \\vspace: TeX leaves one empty line', () => {
   const lines = (x) => (toHTML(`\\begin{figure}\\centering\n${x}\n\\caption{C}\\end{figure}`).match(/--v:1lh/g) || []).length;
+  // A caption in between ends that paragraph, and the \\vspace is only itself.
+  assert.equal(lines('\\resizebox{\\linewidth}{!}{\\begin{tabular}{c}a\\end{tabular}}\n\\caption{D}\n\\label{d}\n\\vspace{-1em}'), 0);
   const pic = (w) => `\\includegraphics[width=${w}\\linewidth]{a.png}`;
   assert.equal(lines(`${pic('')}\n\\vspace{-10pt}`), 1);
   assert.equal(lines(`${pic('')}\n\\vspace{-10pt}\n\\vspace{-3pt}`), 1);
@@ -241,4 +243,34 @@ test('scaled boxes: of the line, of a length, at most; lists by level', () => {
   assert.match(HaTeX.toHTML('\\begin{adjustbox}{width=0.9\\textwidth,center}\\begin{tabular}{c}x\\end{tabular}\\end{adjustbox}'), /data-width="0\.9"/);
   const list = HaTeX.toHTML('\\begin{itemize}\\item a\\begin{enumerate}\\item b\\begin{enumerate}\\item c\\end{enumerate}\\end{enumerate}\\end{itemize}');
   assert.match(list, /<ol[^>]*type="1" data-level="1"[\s\S]*<ol[^>]*type="a" data-level="2"/);
+});
+
+test('papers: theorems and proofs of the venue, floating boxes, \\\\ at the end, \\small before a formula', () => {
+  const doc = (body, pre = '') => HaTeX.toHTML(`\\documentclass{article}${pre}\\begin{document}\n${body}\n\\end{document}`);
+  // \renewenvironment{proof} of its own making, and the empty line that \\[2mm] leaves.
+  const own = doc('\\begin{proof}It is.\\end{proof}\n\nNext.', '\\newcommand{\\BlackBox}{\\rule{1.5ex}{1.5ex}}\\renewenvironment{proof}{\\par\\noindent{\\bf Proof\\ }}{\\hfill\\BlackBox\\\\[2mm]}');
+  assert.match(own, /<strong>\s*Proof[\s\S]*latex-emptyline[\s\S]*--v:2mm[\s\S]*Next/);
+  assert.doesNotMatch(own, /latex-qed/);
+  // One that builds on amsthm's stays amsthm's.
+  assert.match(doc('\\begin{proof}It is.\\end{proof}', '\\let\\oldproof\\proof\\renewenvironment{proof}{\\oldproof}{\\qed}'), /latex-qed/);
+  // The end of a proof after a formula.
+  assert.match(doc('\\begin{proof}So \\[a=b\\]\\end{proof}'), /latex-qed-line/);
+  // \emph and {\rm …} in a theorem are upright.
+  assert.match(doc('\\begin{theorem}A \\emph{b} {\\rm c}\\end{theorem}', '\\newtheorem{theorem}{Theorem}'), /<em class="latex-up">b<\/em>[\s\S]*<span class="latex-up latex-md">\s*c/);
+  assert.match(doc('A \\emph{b}'), /<em>b<\/em>/);
+  assert.match(doc('\\begin{tcolorbox}[float=tb]x\\end{tcolorbox}'), /<figure[^>]*latex-float-box" data-place="tb"/);
+  assert.doesNotMatch(doc('\\begin{tcolorbox}x\\end{tcolorbox}'), /<figure/);
+  const small = doc('One \\[a\\] two\n{\\small\n\\begin{equation}b\\end{equation}\n}\nthree.');
+  assert.match(small, /<p[^>]*>One[\s\S]*<\/p><p class="latex-noindent latex-goes-on latex-tight" style="--tight:0\.9\d*">\s*two[\s\S]*<\/p><p class="latex-noindent latex-goes-on">[\s\S]*three/);
+  assert.doesNotMatch(doc('One {\\small $b$} two.'), /latex-tight/);
+});
+
+test('\\vspace around formulas: above the one that follows, below the one it stands in', () => {
+  const doc = (x) => toHTML(`\\documentclass{article}\\usepackage{amsmath}\\begin{document}\n${x}\n\\end{document}`);
+  const css = (x) => (/class="katex-display" style="([^"]*)"/.exec(doc(x)) || [])[1] || '';
+  assert.equal(css('Text:\n\\vspace{-2mm}\n\\begin{equation}\n\\vspace{-1mm}\n x=y\n\\vspace{-3pt}\n\\end{equation}\nwhere'), '--v-below:calc(-3pt + -1mm);--v-above:calc(-2mm);');
+  assert.doesNotMatch(doc('Text:\n\\vspace{-2mm}\n\\begin{equation}x\\end{equation}\nwhere'), /latex-vskip/);
+  assert.equal(css('Text:\n\\begin{align}\n\\vspace{-1mm}\n x&=y\n\\end{align}\nwhere'), ''); // nothing, as in TeX
+  // After a formula, with the paragraph at its end: an empty line, and the space.
+  assert.match(doc('Text\n\\begin{equation}x\\end{equation}\n\\vspace{-2mm}\n\nNext'), /--v:1lh[^]*--v:-2mm[^]*Next/);
 });

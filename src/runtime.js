@@ -498,6 +498,51 @@
     return formula + (tag ? 2 * (tag + 20) : 0);
   }
 
+  // On pages TeX's own rule (tex.web, "finishing a displayed formula"; amsmath
+  // goes row by row): a number that comes near moves the formula to the left.
+  // One that is still too wide is squeezed a little, else its number goes on
+  // a line of its own, and what then does not fit sticks out.
+  const SQUEEZE = 0.955;
+  function placeDisplays(all) {
+    const todo = all.map(d => {
+      const html = d.querySelector('.katex-html');
+      if (!html) return null;
+      const bases = [...html.children].filter(c => c.classList.contains('base')), tags = [...html.querySelectorAll(':scope > .tag .text, :scope > .tag > .mord')];
+      let w = 0, line = 0;
+      for (const part of html.children) {
+        if (part.classList.contains('newline')) line = 0;
+        else if (part.classList.contains('base')) w = Math.max(w, line += part.getBoundingClientRect().width);
+      }
+      const z = d.getBoundingClientRect().width, boxes = tags.map(t => t.getBoundingClientRect()).filter(r => r.width), em = parseFloat(getComputedStyle(html).fontSize), e = Math.max(0, ...boxes.map(r => r.width)), q = e ? e + em : 0;
+      const it = { d, html };
+      if (!z || !bases.length) return null;
+      if (w + q <= z) return e && (z - w) / 2 < 2 * e ? { ...it, pad: e } : null;
+      const rows = boxes.length && html.querySelector(':scope > .tag > .vlist-t') && bases.length === 1 && html.querySelectorAll(':scope > .base > .mtable > [class*="col-align"]:first-child > .vlist-t > .vlist-r:first-child > .vlist > span').length > 1;
+      if (rows) {
+        const left = Math.min(...bases.map(b => b.getBoundingClientRect().left));
+        let right = 0;
+        for (const l of html.querySelectorAll('.base .mord, .base .mclose, .base .mpunct, .base .mrel, .base .mbin')) {
+          const r = l.getBoundingClientRect();
+          if (r.right - left > right && r.height < 4 * em && boxes.some(b => r.top < b.bottom - 1 && r.bottom > b.top + 1)) right = r.right - left;
+        }
+        if (right + q <= z) return w <= z ? { ...it, pad: Math.max(0, z - w - 2 * Math.min((z - w) / 2, z - q - right)) } : null;
+        return { ...it, zoom: z / (w + q), pad: e };
+      }
+      if (z / (w + q) >= SQUEEZE) return { ...it, zoom: z / (w + q), pad: e };
+      if (!e) return null;
+      const down = Math.max(...bases.flatMap(b => [...b.querySelectorAll(':scope > .strut')]).map(s => -(parseFloat(s.style.verticalAlign) || 0))) * em;
+      return { ...it, below: Math.max(em * 1.2, down + em * 0.85), zoom: z / w >= SQUEEZE && w > z ? z / w : 0 };
+    });
+    all.forEach((d, i) => {
+      const t = todo[i];
+      d.classList.toggle('tag-below', !!(t && t.below));
+      if (!t) return;
+      if (t.zoom) d.style.zoom = (Math.floor(t.zoom * 1000) / 1000).toString();
+      if (t.pad) t.html.style.paddingRight = t.pad.toFixed(2) + 'px';
+      if (t.below) d.style.setProperty('--below', t.below.toFixed(2) + 'px');
+    });
+  }
+
   // ── \resizebox{\linewidth}{!}{...} ──
   // Scale the content down to the available width (not below 55%, after
   // which it scrolls instead).
@@ -505,11 +550,12 @@
   // narrow screen) is scaled down until it fits, number included. It never
   // scrolls: a typeset page has no scrollbars.
   // `from`: an element, or the equations themselves.
-  function fitDisplays(from) {
+  function fitDisplays(from, paper) {
     // All are measured, then all are scaled: in turns, the browser would lay
     // the whole paper out again for every equation.
     const all = from.querySelectorAll ? [...from.querySelectorAll('.katex-display')] : from;
     all.forEach(d => { if (d.style.zoom) d.style.zoom = ''; });
+    if (paper) return placeDisplays(all);
     // Both on screen, so a scaled slide or column measures alike.
     const sizes = all.map(d => [displayWidth(d), d.getBoundingClientRect().width]);
     all.forEach((d, i) => {

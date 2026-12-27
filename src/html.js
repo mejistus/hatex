@@ -23,14 +23,14 @@
   ].map(r => r.source).join('|'), 'g');
   // Style files that lay out the page: HaTeX has its own way of doing that.
   const LAYOUT_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|coling|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|interspeech|spconf|icassp|miccai|llncs|splncs|acmart|ieee|conference|natbib|fancyhdr|algorithm|algpseudo|times|subfig|subcaption|booktabs|multirow|hyperref|cleveref|caption|titlesec|geometry|microtype|xcolor|enumitem|tcolorbox|graphicx|ams|math(?:tools|rsfs)|bbm|bm|arxiv|preprint)/i;
-  // Of a venue's style only the colours of its links matter, and the answers
-  // of its checklist (\answerYes, \justificationTODO).
+  // Of a venue's style only the colours of its links matter, the answers of
+  // its checklist (\answerYes, \justificationTODO), and its theorems and proofs.
   const VENUE_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|arxiv|preprint)/i;
   function linkColoursOf(sty) {
     const src = hx.mask(sty.replace(/\r\n?/g, '\n'));
     const set = [...src.matchAll(/\\hypersetup\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g)]
       .map(m => [...m[1].matchAll(/(?:^|[,\s])((?:colorlinks|hidelinks|allcolors|(?:cite|link|url)color)\s*(?:=\s*(?:\{[^{}]*\}|[^,{}\s]+))?)/g)].map(x => x[1]).join(',')).filter(Boolean);
-    const answers = [...src.matchAll(/^[ \t]*(\\newcommand\*?\s*\{?\\(?:answer|justification)[A-Za-z]+\}?.*\})[ \t]*$/gm)].map(m => m[1]).join(' ');
+    const answers = [...src.matchAll(/^[ \t]*(\\newcommand\*?\s*\{?\\(?:(?:answer|justification)[A-Za-z]+|BlackBox)\}?.*\}|\\newtheorem\*?\{\w+\}(?:\[\w+\])?\{[^{}]*\}(?:\[\w+\])?|\\renewenvironment\{proof\}.*\})[ \t]*$/gm)].map(m => m[1]).join(' ');
     if (!set.length) return answers;
     const used = [...src.matchAll(/\\definecolor\s*\{([^{}]*)\}\s*\{[^{}]*\}\s*\{[^{}]*\}/g)].filter(m => set.some(s => s.includes(m[1]))).map(m => m[0]);
     return answers + used.join(' ') + set.map(s => `\\hypersetup{${s}}`).join('');

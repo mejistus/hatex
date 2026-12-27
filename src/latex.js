@@ -55,7 +55,7 @@
     tt: ['<code class="latex-tt">', '</code>'], ttfamily: ['<code class="latex-tt">', '</code>'],
     sc: ['<span class="latex-sc">', '</span>'], scshape: ['<span class="latex-sc">', '</span>'],
     sf: ['<span class="latex-sf">', '</span>'], sffamily: ['<span class="latex-sf">', '</span>'],
-    rm: ['', ''], rmfamily: ['', ''], upshape: ['', ''], mdseries: ['', ''], normalfont: ['', ''],
+    rm: ['<span class="latex-up latex-md">', '</span>'], rmfamily: ['', ''], upshape: ['<span class="latex-up">', '</span>'], mdseries: ['<span class="latex-md">', '</span>'], normalfont: ['<span class="latex-up latex-md">', '</span>'],
   };
   const WRAPPERS = {
     textbf: ['<strong>', '</strong>'], textit: ['<em>', '</em>'], emph: ['<em>', '</em>'],
@@ -63,7 +63,7 @@
     texttt: ['<code class="latex-tt">', '</code>'], textsc: ['<span class="latex-sc">', '</span>'],
     textsf: ['<span class="latex-sf">', '</span>'], sout: ['<s>', '</s>'], st: ['<s>', '</s>'],
     hl: ['<mark>', '</mark>'], textsuperscript: ['<sup>', '</sup>'], textsubscript: ['<sub>', '</sub>'],
-    natexlab: ['', ''], textrm: ['', ''], textup: ['', ''], textmd: ['', ''], textnormal: ['', ''],
+    natexlab: ['', ''], textrm: ['', ''], textup: ['<span class="latex-up">', '</span>'], textmd: ['<span class="latex-md">', '</span>'], textnormal: ['<span class="latex-up latex-md">', '</span>'],
     mbox: ['', ''], hbox: ['', ''], text: ['', ''], fbox: ['<span class="latex-fbox">', '</span>'],
     smash: ['', ''], makecell: ['<span class="latex-stack">', '</span>'], shortstack: ['<span class="latex-stack">', '</span>'],
     thead: ['<span class="latex-stack">', '</span>'], Centerstack: ['<span class="latex-stack">', '</span>'],
@@ -1281,6 +1281,7 @@
       ctx.inMath.push(renderInline(ctx, m));
       return `\\text{${inMathMark(ctx.inMath.length - 1)}}`;
     });
+    const under = display ? skipsIn(tex) : [];
     // What only matters on paper, and boxes around a formula.
     tex = tex.replace(/\\hxtab\{(\w+)\}\{([^{}]*)\}/g, (m, k, v) => (k === 'stretch' ? `\\def\\arraystretch{${v}}` : ''));
     tex = tex.replace(/\\(?:setlength|addtolength)\s*(?:\{[^{}]*\}|\\[a-zA-Z]+)\s*\{[^{}]*\}|\\(?:vspace|vskip|label|MoveEqLeft(?:\[[^\]]*\])?|belowdisplayskip|abovedisplayskip)\*?(?:\s*\{[^{}]*\})?(?![a-zA-Z])/g, (m) => (m.startsWith('\\MoveEqLeft') ? '&' : ''));
@@ -1327,7 +1328,7 @@
       let html;
       try { html = draw(tex, true); } catch (e) { html = draw(forgive(tex, display), false); }
       const label = esc(tex.replace(IN_MATH, '').replace(/\s+/g, ' ').trim());
-      return html.replace('<span class="katex">', () => `<span class="katex" role="math" aria-label="${label}">`);
+      return under.reduce((h, v) => skipAt(h, 'below', v), html).replace('<span class="katex">', () => `<span class="katex" role="math" aria-label="${label}">`);
     } catch (e) {
       return '<code>' + esc(tex) + '</code>';
     }
@@ -1549,13 +1550,34 @@
   const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\hxcolumns\{[12]\}|\\vspace\*?\s*\{[^{}]*\}|\\(?:small|med|big)skip(?![a-zA-Z])|\\appendix(?![a-zA-Z])|\\pagenumbering\s*\{[^{}]*\}|\\setcounter\s*\{page\}\s*\{\d+\}|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage|cleardoublepage|pagebreak(?!\s*\[))\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
 
   // \vspace{-2mm}: nothing on a web page, some room on a printed one.
-  function vskip(tex) {
+  function vspaceOf(tex) {
     const own = { smallskip: 3, medskip: 6, bigskip: 12 }[tex.slice(1)];
     const m = own ? [0, own, 'pt'] : /\{\s*(-?[\d.]*)\s*(pt|bp|in|cm|mm|em|ex|pc|\\baselineskip|\\parskip)/.exec(tex);
     const n = m && (m[1] === '' ? 1 : m[1] === '-' ? -1 : parseFloat(m[1]));
     if (!n || !isFinite(n) || m[2] === '\\parskip') return '';
-    const unit = { bp: 'pt', '\\baselineskip': 'lh' }[m[2]] || m[2];
-    return `<div class="latex-vskip latex-vskip-${n < 0 ? 'up' : 'down'}" style="--v:${+n.toFixed(3)}${unit}"></div>`;
+    return +n.toFixed(3) + ({ bp: 'pt', '\\baselineskip': 'lh' }[m[2]] || m[2]);
+  }
+  function vskip(tex) {
+    const v = vspaceOf(tex);
+    return v && `<div class="latex-vskip latex-vskip-${v[0] === '-' ? 'up' : 'down'}" style="--v:${v}"></div>`;
+  }
+  // In a paragraph \vspace is a \vadjust: it goes under the line it stands in,
+  // above a formula that follows, or under the formula it stands in (tex.web
+  // §1205). Within an alignment it does nothing.
+  const skipAt = (html, side, v) => html.replace(/<span class="katex-display"(?: style="([^"]*)")?/, (m, css = '') => {
+    const at = `--v-${side}:calc(`;
+    return `<span class="katex-display" style="${css.includes(at) ? css.replace(at, () => `${at}${v} + `) : `${css}${at}${v});`}"`;
+  });
+  const isShown = (ctx, n) => /katex-display/.test((ctx.slots[+n] || {}).html || '');
+  function skipsIn(tex) {
+    const out = [], re = /\\(begin|end)\s*\{(?!(?:equation|displaymath)\*?\})[^{}]*\}|\\(?:begin|end)\s*\{[^{}]*\}|\\vspace\*?\s*\{[^{}]*\}|\\[^]|[{}]/g;
+    for (let m, deep = 0; (m = re.exec(tex));) {
+      if (m[1]) deep += m[1] === 'begin' ? 1 : -1;
+      else if (m[0] === '{') deep++;
+      else if (m[0] === '}') deep--;
+      else if (!deep && /^\\vspace/.test(m[0])) out.push(vspaceOf(m[0]));
+    }
+    return out.filter(Boolean);
   }
 
   const LAYOUT_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|par|medskip|bigskip|smallskip|vfill|noindent)(?![a-zA-Z])|\\[hv]space\*?\s*\{[^}]*\}|~|\\\\/g;
@@ -1610,16 +1632,35 @@
   const FULL_PICTURE = /\\includegraphics\s*\[(?:[^\]]*,)?\s*width\s*=\s*(?:1(?:\.0*)?)?\s*\\(?:linewidth|textwidth|columnwidth|hsize)\s*(?:,[^\]]*)?\]\s*\{[^{}]*\}\s+$/;
   const FULL_BOX = /^\s*(?:\[w=1(?:\.0*)?\]|\{\s*width\s*=\s*(?:1(?:\.0*)?)?\s*\\(?:linewidth|textwidth|columnwidth)\s*\})/;
 
+  // text {\small \begin{equation} … \end{equation}} text: TeX breaks the lines
+  // so far when the formula begins, with the \baselineskip of \small.
+  function tightened(ctx, line, cls, html) {
+    const GAP = '(?:\\s|<span class="latex-line"[^>]*><\\/span>)*';
+    const x = ofPaper() && new RegExp(`<span style="font-size:(0?\\.\\d+)em">${GAP}\u0001(\\d+)\u0001`).exec(html);
+    const shown = (n) => isShown(ctx, n);
+    if (!x || !shown(x[2])) return '';
+    const end = x.index + x[0].length, before = [...html.slice(0, x.index).matchAll(/\u0001(\d+)\u0001/g)].filter(m => shown(m[1])).pop();
+    // What stands before an earlier formula was broken with that one.
+    const from = before ? before.index + before[0].length : 0, text = (h) => h.replace(/<[^>]*>/g, '').trim();
+    if (!text(html.slice(from, x.index))) return '';
+    const tight = ` style="--tight:${+(x[1] * leadOf(+x[1]) / leadOf(1)).toFixed(3)}"`, closed = new RegExp(`^${GAP}<\\/span>`), rest = html.slice(end);
+    const more = closed.test(rest) ? rest.replace(closed, '') : `<span style="font-size:${x[1]}em">` + rest, own = (/class="([^"]*)"/.exec(cls) || [])[1];
+    return (before ? `<p${line}${cls}>${html.slice(0, from)}</p><p class="latex-noindent latex-goes-on latex-tight"${tight}>` : `<p${line} class="latex-tight${own ? ' ' + own : ''}"${tight}>`)
+      + html.slice(from, end) + '</span></p>' + (text(more) ? `<p class="latex-noindent latex-goes-on">${more.trim()}</p>` : '');
+  }
+
   function renderBlocks(ctx, s) {
+    const shown = (n) => isShown(ctx, n);
     // joined: what follows goes on in the same paragraph, so it has no indent
     // of its own ('first': it is the one under a heading).
-    let out = '', para = '', joined = '', later = '', wide = false;
+    let out = '', para = '', joined = '', later = '', wide = 0; // wide: where such a picture ended in out
     // A picture as wide as the line, a space, \vspace, and the paragraph ends:
     // TeX has begun another line for the space, and it stays empty.
     const emptyLine = (before, after) => {
-      const t = stripMarks(before);
-      if (!/\s$/.test(t) || !(t.trim() ? FULL_PICTURE.test(t) : wide && out)) return false;
-      wide = false;
+      const t = stripMarks(before), own = /\u0001(\d+)\u0001\s*$/.exec(t);
+      // So it has under a formula, where the \\vspace is all that is left.
+      if (!(own && shown(own[1])) && (!/\s$/.test(t) || !(t.trim() ? FULL_PICTURE.test(t) : wide && wide === out.length))) return false;
+      wide = 0;
       return /^(?:[ \t]*\n?[ \t]*\\vspace\*?\s*\{[^{}]*\})*\s*(?:\n[ \t]*\n|\\par(?![a-zA-Z])|$)/.test(stripMarks(after));
     };
     const flush = () => { paragraph(); out += later; later = ''; };
@@ -1627,6 +1668,13 @@
       let text = para.trim();
       para = '';
       if (!text) return;
+      // \\ at the end of a paragraph: TeX has begun another line, and it stays
+      // empty (not where text is centred: \@centercr; the style sheet knows).
+      const over = /\\\\\*?\s*(?:\[\s*([^\]\n]*)\])?((?:\s|\u0005\d+\u0005)*)$/.exec(text);
+      if (over && text[over.index - 1] !== '\\' && stripMarks(text.slice(0, over.index)).trim()) {
+        text = text.slice(0, over.index) + over[2];
+        later = '<div class="latex-vskip latex-vskip-down latex-emptyline" style="--v:1lh"></div>' + (over[1] ? vskip(`\\vspace{${over[1]}}`) : '') + later;
+      }
       const boxes = boxRows(ctx, text);
       if (boxes) {
         out += boxes.html;
@@ -1646,7 +1694,7 @@
       const html = renderInline(ctx, first ? text.slice(first[0].length) : text).trim();
       if (html.startsWith('<span class="latex-drop')) cls = ' class="latex-noindent"';
       if (html.replace(/<(?!img|hr|br|\u0001|span class="latex-fill (?:rule|dots))[^>]*>/g, '').trim()) {
-        out += `<p${first ? ` data-line="${first[1]}"` : ''}${cls}>` + html + '</p>';
+        out += tightened(ctx, `${first ? ` data-line="${first[1]}"` : ''}`, cls, html) || `<p${first ? ` data-line="${first[1]}"` : ''}${cls}>` + html + '</p>';
         joined = '';
       } else if (/ id="[^"]*-fnref/.test(html)) out += html; // \footnotetext by itself
     };
@@ -1688,10 +1736,11 @@
         }
         const inText = para.trim(), was = joined;
         flush();
-        out += tagLine(renderEnvironment(ctx, env, body), line);
-        wide = (env === 'latexfit' || env === 'adjustbox') && FULL_BOX.test(stripMarks(body));
+        const made = renderEnvironment(ctx, env, body), floats = /^<(?:div class="hatex-span"><)?figure class="latex-float latex-float-box/.test(made);
+        out += tagLine(made, line);
+        wide = (env === 'latexfit' || env === 'adjustbox') && FULL_BOX.test(stripMarks(body)) ? out.length : 0;
         // A float only interrupts the text around it.
-        joined = FLOAT_ENVS[env.replace(/\*$/, '')] || ctx.floats[env.replace(/\*$/, '')] ? (inText ? 'noindent' : was) : 'noindent';
+        joined = floats || FLOAT_ENVS[env.replace(/\*$/, '')] || ctx.floats[env.replace(/\*$/, '')] ? (inText ? 'noindent' : was) : 'noindent';
         last = end;
         re.lastIndex = end;
       } else if (m[2]) {
@@ -1746,7 +1795,9 @@
         if (joined === 'noindent') joined = '';
       } else if (/^\\(?:vspace|(?:small|med|big)skip)/.test(tok)) {
         const text = stripMarks(para).replace(BEFORE_TEXT, '').trim(), v = (!/1lh/.test(later) && emptyLine(para, s.slice(re.lastIndex)) ? '<div class="latex-vskip latex-vskip-down" style="--v:1lh"></div>' : '') + vskip(tok);
-        if (v && text) later += v; // under the line it stands in
+        const next = v && text && /^\s*\u0001(\d+)\u0001/.exec(stripMarks(s.slice(re.lastIndex)).replace(/^(?:\s*\\vspace\*?\s*\{[^{}]*\})+/, ''));
+        if (next && shown(next[1])) { const at = ctx.slots[+next[1]]; at.html = skipAt(at.html, 'above', vspaceOf(tok)); }
+        else if (v && text) later += v; // under the line it stands in
         else out += v;
         if (line) para += `\u0005${line}\u0005`;
       } else if (tok === '\\noindent' && !stripMarks(para).trim()) {
@@ -1906,6 +1957,8 @@
     const breaks = env !== 'tcolorbox' && env !== 'mybox' ? true : set.has('breakable') && set.get('breakable') !== 'false';
     return {
       style: css.join(';').replace(/"/g, "'"), kind: get('hxbox'), label: get('label'), title: get('title', 'adjusted title', 'frametitle'), fontTitle: get('fonttitle', 'frametitlefont'),
+      // float=htb: \begin{tcolorbox} is a float of its own kind.
+      float: ['float', 'float*'].filter(k => tcb && set.has(k)).map(k => [k === 'float*', (/^[htbpH!]+$/.exec(set.get(k) || '') || ['htb'])[0]]).pop(),
       fontUpper: get('fontupper') ? get('fontupper') + ' ' : '',
       classes: `${tcb ? ' tcb' : ''}${breaks ? '' : ' whole'}${set.has('enhanced') || set.has('enhanced jigsaw') ? ' open' : ''}${set.get('center title') || /center/.test(get('halign title')) ? ' mid' : ''}${/center/.test(get('halign', 'halign upper')) || set.has('center upper') ? ' latex-centered' : ''}`,
     };
@@ -1984,8 +2037,14 @@
         title = title.replace(/\\thetcbcounter(?![a-zA-Z])/g, () => String(num));
         if (label) ctx.labels[label] = { num: String(num), type: 'box' };
       }
+      // The size of fontupper holds to the end of the box, so its lines are as close.
+      let small = '';
+      const upper = look.fontUpper.replace(/\\(tiny|scriptsize|footnotesize|small|large)(?![a-zA-Z])\s*/, (x, n) => { small = ` style="font-size:${SIZES[n]}em;line-height:${leadOf(SIZES[n])}"`; return ''; });
       const bare = title.trim() && look.fontTitle ? `{${look.fontTitle} ${title}}` : title;
-      return `<div class="latex-box${look.classes}"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}${look.style ? ` style="${look.style}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, bare)}</div>` : ''}<div class="latex-box-body">${renderBlocks(ctx, look.fontUpper + (o ? body.slice(o.end) : body))}</div></div>`;
+      const boxed = `<div class="latex-box${look.classes}"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}${look.style ? ` style="${look.style}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, bare)}</div>` : ''}<div class="latex-box-body"${small}>${renderBlocks(ctx, upper + (o ? body.slice(o.end) : body))}</div></div>`;
+      if (!look.float || !ofPaper()) return boxed;
+      const float = `<figure class="latex-float latex-float-box" data-place="${look.float[1]}">${boxed}</figure>`;
+      return look.float[0] ? `<div class="hatex-span">${float}</div>` : float;
     }
     if (env === 'overpic') return renderOverpic(ctx, body);
     if (ENV_ARGS[base]) { // lengths, before the text
@@ -2631,14 +2690,20 @@
     });
     const head = `<span class="latex-thm-head">${title}${num ? ' ' + num : ''}` +
       (note ? ` <span class="latex-thm-note">(${note})</span>` : '') +
-      (isProof ? '.' : (ctx.zh ? '' : '.')) + '</span> ';
+      (isProof ? '.' : ctx.zh ? '' : ofPaper() ? '<span class="latex-thm-dot">.</span>' : '.') + '</span> ';
+    // \emph in italic text is upright.
+    const slanted = ctx.italic;
+    ctx.italic = !isProof && !/^(?:definition|remark)$/.test(def.style || '');
     let html = renderBlocks(ctx, body);
+    ctx.italic = slanted;
     ctx.currentRef = before;
     if (/^<p[ >]/.test(html)) html = html.replace(/^(<p[^>]*>)/, (m) => m + head);
     else html = '<p>' + head + '</p>' + html;
     if (isProof) {
       const qed = `<span class="latex-qed">${esc(ctx.names.qed || '□')}</span>`;
-      html = html.endsWith('</p>') ? html.slice(0, -4) + qed + '</p>' : html + qed;
+      // After a formula it stands on a line of its own, as amsthm's \qed does.
+      const end = /\u0001(\d+)\u0001(?:\s|<[^>]*>)*$/.exec(html), shown = end && /katex-display/.test((ctx.slots[+end[1]] || {}).html || '');
+      html = shown && ofPaper() ? html + `<p class="latex-noindent latex-goes-on latex-qed-line">${qed}</p>` : html.endsWith('</p>') ? html.slice(0, -4) + qed + '</p>' : html + qed;
     }
     const look = isProof ? 'proof' : `thm${/^(?:definition|remark)$/.test(def.style || '') ? ` latex-thm-${def.style}` : ''}`;
     return `<div class="latex-theorem latex-${look}"${id ? ` id="${esc(id)}"` : ''}>${html}</div>`;
@@ -2972,7 +3037,7 @@
     });
 
     ctx.tab = tab;
-    const own = [tab.size !== 1 && `font-size:${tab.size}em`, (tab.sep !== 6 || tab.size !== 1) && `--hx-tabcolsep:${+(tab.sep / 10 / tab.size).toFixed(3)}em`, tab.stretch !== 1 && `--hx-arraystretch:${tab.stretch}`].filter(Boolean).join(';');
+    const own = [tab.size !== 1 && `font-size:${tab.size}em`, tab.size !== 1 && ofPaper() && `--pg-row:${leadOf(tab.size)}`, (tab.sep !== 6 || tab.size !== 1) && `--hx-tabcolsep:${+(tab.sep / 10 / tab.size).toFixed(3)}em`, tab.stretch !== 1 && `--hx-arraystretch:${tab.stretch}`].filter(Boolean).join(';');
     const bottom = lastRules;
     const head = trHtml.slice(0, headerCount).join('');
     const bodyRows = trHtml.slice(headerCount);
@@ -3091,7 +3156,7 @@
     if (ACCENTS[name] && name.length === 1) { const a = readArg(s, end); return { html: accent(ctx, a.content, name), end: a.end }; }
 
     if (DECLARATIONS[name]) {
-      const [open, close] = DECLARATIONS[name];
+      const [open, close] = name === 'em' && ctx.italic ? ['<em class="latex-up">', '</em>'] : DECLARATIONS[name];
       return { html: open, rest: s.slice(end), close };
     }
     if (name.startsWith('hxo') && WRAPPERS[name.slice(3)]) { // \let\oldtextbf\textbf, from tex.js
@@ -3114,7 +3179,7 @@
     if (WRAPPERS[name]) {
       if (/^(?:makecell|shortstack|thead|Centerstack)$/.test(name)) { if (s[end] === '*') end++; const o = readOptional(s, end); if (o) end = o.end; }
       const a = readArg(s, end);
-      const [open, close] = WRAPPERS[name];
+      const [open, close] = name === 'emph' && ctx.italic ? ['<em class="latex-up">', '</em>'] : WRAPPERS[name];
       const body = renderInline(ctx, a.content);
       return { html: open + (name === 'texttt' ? body.replace(/”/g, '&quot;') : body) + close, end: a.end };
     }

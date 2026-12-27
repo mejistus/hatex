@@ -52,9 +52,9 @@ hx.cuts = (() => {
   // The places in these blocks where TeX's space can stretch or shrink:
   // { el, side, st, sh }, with el's margin on that side.
   function glueIn(blocks, page) {
-    const { heads, parskip, display } = page.tex, out = [];
+    const { heads, parskip, eq } = page.tex, out = [];
     const add = (el, side, g) => { if (g[0] || g[1]) out.push({ el, side, st: g[0], sh: g[1] }); };
-    const PT = 96 / 72.27, eq = [[2 * PT, 5 * PT], [3 * PT, 0], [2 * PT, 5 * PT], [3 * PT, 3 * PT]];
+    const PT = 96 / 72.27;
     const inside = (el) => {
       el.querySelectorAll('.katex-display').forEach(d => { const s = d.dataset.short !== undefined; if (!d.matches('.pg-next')) add(d, 'top', eq[s ? 1 : 0]); if (!d.matches('.pg-row') || !d.nextElementSibling?.matches('.pg-next')) add(d, 'bottom', eq[s ? 3 : 2]); });
       const items = el.matches('ul, ol, dl') ? el.children : el.querySelectorAll('li + li, dd + dt');

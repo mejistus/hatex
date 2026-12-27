@@ -407,7 +407,11 @@ hx.typeset = (() => {
     let run = [];
     const end = (last) => { runs.push({ nodes: run, stop: last }); run = []; };
     for (const n of el.childNodes) {
-      if (n.nodeType === 8 || n.nodeType === 1 && n.classList.contains('latex-drop')) continue;
+      // (What a link to a formula points at is no text, and no end of it.)
+      if (n.nodeType === 8 || n.nodeType === 1 && (n.classList.contains('latex-drop') || n.classList.contains('latex-anchor'))) continue;
+      // {\small \begin{equation} … \end{equation}}: a formula in a group of its own.
+      const alone = n.nodeType === 1 && n.nodeName === 'SPAN' && [...n.childNodes].filter(c => (c.nodeType === 3 ? c.data.trim() : c.nodeType === 1 && !c.matches('.latex-anchor, .latex-line')));
+      if (alone && alone.length === 1 && alone[0].nodeType === 1 && alone[0].classList.contains('katex-display')) { end(alone[0]); continue; }
       if (n.nodeType === 1 && (n.nodeName === 'BR' || n.classList.contains('katex-display') || n.classList.contains('latex-vskip') || /^(?:block|flex|table|grid|list-item)$/.test(getComputedStyle(n).display))) { end(n); continue; }
       run.push(n);
     }
@@ -474,6 +478,9 @@ hx.typeset = (() => {
       d.down = Math.min(d.height, down);
       d.up = d.height - d.down;
       d.width = s.length ? Math.max(...[...d.el.querySelectorAll('.katex-html > .base')].map(x => x.getBoundingClientRect().right)) - Math.min(...s.map(x => x.left)) : 0;
+      // The number beside it takes part in where TeX puts the formula (tex.web §1202).
+      const tag = d.el.classList.contains('tag-below') ? [] : [...d.el.querySelectorAll('.katex-html > .tag > :not(.strut)')].map(x => x.getBoundingClientRect().width);
+      d.tag = tag.reduce((a, b) => a + b, 0);
       d.aligned = /^\s*\\begin\{(?:align|gather|multline|flalign|eqnarray)/.test(d.el.dataset.env || d.el.querySelector('.katex').getAttribute('aria-label') || '');
     }
     return { el, out, own, line, fil, displays };
@@ -518,6 +525,12 @@ hx.typeset = (() => {
     puts.forEach(([list, room, more]) => { if (room > 0) share(list, room, more); });
   }
   // The glue of each line, and the marks that carry it.
+  function begins(el, formula) {
+    const prev = el.previousElementSibling;
+    if (el.nodeName !== 'P' || !prev || !/^(?:P|UL|OL|DL)$/.test(prev.nodeName) || el.matches('.latex-noindent, .latex-first, .latex-goes-on, .hatex-split-after, [data-a4-cont]')) return false;
+    for (let n = formula.previousSibling; n; n = n.previousSibling) if (!(n.nodeType === 3 ? !n.data.trim() : n.nodeType === 8 || n.matches('.latex-anchor, .latex-line'))) return false;
+    return true;
+  }
   function apply({ el, out, own, line, fil, displays }, tex) {
     if (!out.length && !displays.length) return;
     pen.font = own.css;
@@ -564,7 +577,7 @@ hx.typeset = (() => {
         }
         // Two lines that would touch are set further apart.
         const need = Math.max(up, own.size * 0.7) + depth + tex.lineskip - line;
-        if (up > own.size * 0.75 && need > tex.lineskip && k > 0) puts.push({ at: at[k - 1] && items[at[k - 1].i].at, order: 1, el: () => { const m = make('pg-up'); m.style.height = (over + need).toFixed(2) + 'px'; return m; } });
+        if ((up > own.size * 0.75 || depth > own.size * 0.5) && need > tex.lineskip && k > 0) puts.push({ at: at[k - 1] && items[at[k - 1].i].at, order: 1, el: () => { const m = make('pg-up'); m.style.height = (over + need).toFixed(2) + 'px'; return m; } });
         depth = Math.max(down, own.size * 0.21);
         if (!tail) {
           // The space after a relation at the end of a line is dropped.
@@ -584,13 +597,18 @@ hx.typeset = (() => {
     const [above, below, shortAbove, shortBelow] = tex.display;
     for (const d of displays) {
       if (!d.height) continue;
-      const pre = d.run && d.run.used !== undefined ? d.run.used + 2 * own.size : -1e9;
-      const short = !d.aligned && !fil && (d.wide - d.width) / 2 > pre;
+      // A formula that begins a paragraph, after a blank line: TeX has made a
+      // line of the paragraph's indent by then, which stays empty.
+      const empty = !d.run && d === displays[0] && begins(el, d.el), skip = empty ? line + (parseFloat(getComputedStyle(el.previousElementSibling).marginBottom) || 0) : 0;
+      const pre = d.run && d.run.used !== undefined ? d.run.used + 2 * own.size : empty ? (parseFloat(getComputedStyle(el).textIndent) || 0) + 2 * own.size : -1e9;
+      const side = (d.wide - d.width) / 2, aside = d.tag > 0 && side < 2 * d.tag ? (d.wide - d.width - d.tag) / 2 : side;
+      const short = !d.aligned && !fil && aside > pre;
       const a = (short ? shortAbove : above) + Math.max(line, (d.run ? d.run.depth || 0 : 0) + d.up + tex.lineskip);
-      const b = (short ? shortBelow : below) + Math.max(line, d.down + own.size * 0.68 + tex.lineskip);
+      const off = d.el.classList.contains('tag-below') ? parseFloat(d.el.style.getPropertyValue('--below')) : 0;
+      const b = off ? off + line : (short ? shortBelow : below) + Math.max(line, d.down + own.size * 0.68 + tex.lineskip);
       if (short) d.el.dataset.short = '';
-      d.el.style.setProperty('margin-top', (a - d.up - (line - over) - d.top).toFixed(2) + 'px', 'important');
-      d.el.style.setProperty('margin-bottom', (b - d.down - over - d.low).toFixed(2) + 'px', 'important');
+      d.el.style.setProperty('margin-top', `calc(${(a + skip - d.up - (line - over) - d.top).toFixed(2)}px + var(--v-above, 0px))`, 'important');
+      d.el.style.setProperty('margin-bottom', `calc(${(b - d.down - over - d.low).toFixed(2)}px + var(--v-below, 0px))`, 'important');
     }
     if (fil) el.classList.add('pg-ragged'); else el.style.wordSpacing = (-slack - 0.02).toFixed(3) + 'px';
     // Back to front, so that places in the same text stay right.

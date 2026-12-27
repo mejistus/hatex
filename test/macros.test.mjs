@@ -155,7 +155,7 @@ test('titlesec', () => {
   {\thesection}{1em}{}
 \begin{document}\section{One}\end{document}`);
   assert.equal(text(html), '1One');
-  assert.match(html, /<h2[^>]*latex-titled[^>]*><span style="font-size:1.2em"><strong><span class="latex-secnum" style="margin-right:1em">1<\/span>One/);
+  assert.match(html, /<h2[^>]*latex-titled[^>]*>(?:<span class="latex-up latex-md">)?<span style="font-size:1.2em"><strong><span class="latex-secnum" style="margin-right:1em">1<\/span>One/);
   assert.match(toHTML(r`\titleformat{\section}{\centering}{\Roman{section}.}{1em}{}[\titlerule]\section{One}`), /text-align:center[^>]*>.*I\..*One.*latex-title-rule/);
   assert.match(toHTML(r`\makeatletter\renewcommand\section{\@startsection{section}{1}{\z@}{-3ex \@plus -1ex}{2ex}{\itshape}}\makeatother\section{One}`), /margin-top:3ex;margin-bottom:2ex"><em>/);
 });
