@@ -41,6 +41,8 @@
   const MATH = /^(?:equation|align|gather|multline|eqnarray|alignat|flalign|displaymath|math)\*?$/;
   // Redefining these changes TeX's page, not the text.
   const KEEP = /^(?:the[a-zA-Z]+|(?:sub)*(?:section|paragraph)|cite[a-z]*|(?:eq|auto|c|C|page)?ref|label|caption|footnote|includegraphics|item|begin|end|maketitle|title|author|date|and|thanks|(?:abstract|ref|bib|figure|table|contents|appendix|algorithm|proof|section|equation)name|arraystretch|baselinestretch|(?:top|bottom|text|floatpage|dbltop)fraction|(?:head|foot)rulewidth|qedsymbol|label(?:item|enum)[iv]+|input|include|bibliography|url|href|algorithmic[a-z]+|bibfont|topfraction|UrlFont|do|par|footnoterule|normalsize|small|footnotesize|vec|\W)$/;
+  // Commands the macro engine knows too, that the renderer reads itself.
+  const NATIVE = /^(?:begin|end|relax|ignorespaces|unskip|begingroup|endgroup|empty|space)$/;
   const lines = (s) => (s.match(/\n/g) || []).length;
 
   function groupAt(s, i, open = '{', close = '}') {
@@ -123,18 +125,42 @@
     const macros = Object.create(null), envs = Object.create(null), flags = Object.create(null);
     const restated = Object.create(null), toggles = Object.create(null);
     const acronyms = Object.create(null), acroUsed = new Set();
-    const xmath = new Set(); // \NewDocumentCommand macros KaTeX can't take
-    let steps = 0, afterTitle = '';
+    const xmath = new Set(); // macros KaTeX doesn't have, or not as they are now
+    let steps = 0, size = 0, afterTitle = '';
+    const loads = (n) => new RegExp(`\\\\(?:usepackage|RequirePackage)\\s*(?:\\[[^\\]]*\\])?\\s*\\{[^}]*\\b${n.replace(/\W/g, '\\$&')}\\b`).test(src);
+    // Conditions the class of the paper would set: not a draft.
+    const guess = (k) => (/^if(?:[a-z]*submission|latexml|draft|review|CLASSOPTION[a-z]+|anonymous|arxiv)$/i.test(k) ? /arxiv/i.test(k) : null);
+    // Macros that program TeX are run by src/gullet.js, over the same tables.
+    const G = hx.gullet({
+      macros, envs, flags, toggles, guess, loads,
+      isClass: (n) => new RegExp(`\\\\documentclass\\s*(?:\\[[^\\]]*\\])?\\s*\\{${n.replace(/\W/g, '\\$&')}\\}`).test(src),
+      keep: (k) => KEEP.test(k),
+      defined: (k, d) => { if (d && d.g) xmath.add(k); },
+      // Out of a group again: KaTeX may have seen the one that was in it.
+      restored: (k) => { xmath.add(k); },
+    });
+    const broken = (name, error) => hx.report(hx.current, `\\${name}`, error);
 
     // Same number of lines as before; "%" keeps the break from being a space.
     const even = (made, was) => made + '%\n'.repeat(Math.max(0, lines(was) - lines(made)));
 
+    // Notes a macro. Says whether KaTeX may read the definition too: it takes
+    // the last one for the whole paper, so only a macro's first will do.
     function define(name, nargs, dflt, body, renew) {
-      if (renew && KEEP.test(name)) return;
-      if (/\\[a-zA-Z]*@|\\(?:csname|expandafter|futurelet|catcode|noexpand)(?![a-zA-Z])/.test(body)) return;
-      if (new RegExp(`\\\\${name}(?![a-zA-Z])`).test(body)) return; // \let-style wrappers
-      macros[name] = { nargs, dflt, body: flat(body) };
+      if (renew && KEEP.test(name)) return true;
+      const flatBody = flat(body), was = macros[name];
+      if (was && !was.g && was.body === flatBody && was.nargs === nargs) return false;
+      const made = { nargs, dflt, body: flatBody };
+      const own = /^[a-zA-Z@]+$/.test(name) && new RegExp(`\\\\${name}(?![a-zA-Z@])`).test(flatBody);
+      if (own && !/\\(?:if|expandafter|csname)/.test(flatBody)) return true; // it would never end
+      const old = (flatBody.match(/\\[a-zA-Z@]+/g) || []).some(t => macros[t.slice(1)] && macros[t.slice(1)].prim);
+      const again = seen.has(name) || old;
+      seen.add(name);
+      G.set(macros, name, made);
+      if (again) xmath.add(name);
+      return !again;
     }
+    const seen = new Set();
 
     // The branch of \if… … \else … \fi to keep, from just after the condition.
     function branches(s, i) {
@@ -151,52 +177,40 @@
       return null;
     }
 
-    // \IfNoValueTF, \IfBooleanTF and their kin, once the arguments are in.
-    function decide(text) {
-      const re = /\\If(NoValue|Value|Boolean)(TF|T|F)(?![a-zA-Z])/g;
-      for (let x; (x = re.exec(text));) {
-        const a = argAt(text, re.lastIndex), b = a && groupAt(text, a.end), c = b && x[2] === 'TF' ? groupAt(text, b.end) : null;
-        if (!b) continue;
-        const missing = a.text.trim() === '-NoValue-';
-        const yes = x[1] === 'Boolean' ? /BooleanTrue/.test(a.text) : x[1] === 'NoValue' ? missing : !missing;
-        text = text.slice(0, x.index) + (x[2] === 'F' ? (yes ? '' : b.text) : yes ? b.text : c ? c.text : '') + text.slice((c || b).end);
-        re.lastIndex = x.index;
-      }
-      return text;
-    }
     // Those macros inside a formula; KaTeX expands all others itself.
     function formula(t) {
-      if (!xmath.size) return t;
-      const re = new RegExp(`\\\\(${[...xmath].join('|')})(?![a-zA-Z])`, 'g');
-      for (let x, n = 0; (x = re.exec(t)) && n < 5000; n++) {
-        const [args, end] = argsOf(t, re.lastIndex, macros[x[1]]);
-        t = t.slice(0, x.index) + even(decide(fill(macros[x[1]].body, args)), t.slice(x.index, end)) + t.slice(end);
+      if (!xmath.size && !Object.keys(flags).length && !programming) return t;
+      const re = /\\([a-zA-Z@]+)/g;
+      for (let x, n = 0; (x = re.exec(t)) && n < 5000;) {
+        const k = x[1];
+        const mine = k in macros ? xmath.has(k) || G.programs(k) : /^if/.test(k) && !/^iff$/.test(k) ? G.isIf(k) : k !== 'def' && k !== 'begin' && k !== 'end' && /^(?:foreach|expandafter|csname|number|the|numexpr|stepcounter)$/.test(k);
+        if (!mine) continue;
+        n++;
+        let got;
+        if (G.isIf(k) && !(k in macros)) got = conditional(t, x.index, k, re.lastIndex, (u) => u);
+        else try { got = G.exec(x[0], t, re.lastIndex, true); } catch (error) { broken(k, error); }
+        if (!got) continue;
+        const text = got.text + (/\\[a-zA-Z]+$/.test(got.text) && /[a-zA-Z]/.test(t[got.end] || '') ? ' ' : '');
+        if (text === x[0]) continue;
+        t = t.slice(0, x.index) + (/^[a-zA-Z]/.test(text) && /\\[a-zA-Z]+$/.test(t.slice(0, x.index)) ? ' ' : '') + even(text, t.slice(x.index, got.end)) + t.slice(got.end);
         re.lastIndex = x.index;
       }
       return t;
     }
-    // "O{x} m s d()" → what each argument looks like.
-    function xparse(spec) {
-      const list = [];
-      for (let i = 0; i < spec.length; i++) {
-        const c = spec[i];
-        if (c === '>') { const g = groupAt(spec, i + 1); if (g) i = g.end - 1; continue; }
-        if (/[mvb]/.test(c)) list.push({ t: 'm' });
-        else if (c === 's') list.push({ t: 's', mark: '*' });
-        else if (c === 't') list.push({ t: 's', mark: spec[++i] });
-        else if (c === 'o') list.push({ t: 'o', open: '[', close: ']', dflt: '-NoValue-' });
-        else if (c === 'O') { const g = argAt(spec, i + 1); list.push({ t: 'o', open: '[', close: ']', dflt: g ? g.text : '' }); if (g) i = g.end - 1; }
-        else if (/[drDR]/.test(c)) {
-          const open = spec[i + 1], close = spec[i + 2];
-          i += 2;
-          let dflt = '-NoValue-';
-          if (c === 'D' || c === 'R') { const g = argAt(spec, i + 1); if (g) { dflt = g.text; i = g.end - 1; } }
-          list.push({ t: 'o', open, close, dflt });
-        }
-      }
-      return list;
+    // \if… … \else … \fi from `from` on: what is kept of it.
+    function conditional(s, from, name, at, inner) {
+      let got;
+      while (s[at] === ' ' || s[at] === '\t') at++;
+      try { got = G.test(name, s, at); } catch (error) { broken(name, error); }
+      const b = got && branches(s, got.end);
+      if (!b) return null;
+      const keep = got.value ? b.yes : b.no;
+      return { text: keep ? inner(s.slice(keep[0], keep[1])) : '', keep, end: b.end };
     }
-
+    const programming = /\\(?:numexpr|foreach|csname|loop)(?![a-zA-Z])/.test(src);
+    const STOP = /[\\$%{}]/g;
+    // An environment whose definition has to be run.
+    const runs = (own) => own.list || own.environ || own.runs || (own.runs = ((own.begin + own.end).match(/\\[a-zA-Z@]+/g) || []).some(t => { const k = t.slice(1); return k in macros ? G.programs(k) : /@/.test(k) || G.isIf(k) || (G.does(k) && !G.simple(k)); }));
     function run(s, depth) {
       let out = '';
       const openEnvs = [];
@@ -216,22 +230,36 @@
           continue;
         }
         if (c !== '\\') {
-          const n = /[\\$%]/.exec(s.slice(i + 1));
-          const end = n ? i + 1 + n.index : s.length;
+          if (c === '{') G.open('{'); else if (c === '}') { const more = G.close('{'); if (more) s = s.slice(0, i + 1) + more + s.slice(i + 1); } // \aftergroup
+          STOP.lastIndex = i + 1;
+          const n = STOP.exec(s);
+          const end = n ? n.index : s.length;
           out += s.slice(i, end); i = end;
           continue;
         }
-        const x = /^\\([a-zA-Z]+|[\s\S])/.exec(s.slice(i, i + 80));
+        let x = /^\\([a-zA-Z@]+|[\s\S])/.exec(s.slice(i, i + 80));
         if (!x) { out += c; i++; continue; }
+        // "@" is a letter after \makeatletter, and in names the paper made.
+        if (!G.letters && x[1].length > 1 && x[1].includes('@') && !(x[1] in macros)) x = /^\\([a-zA-Z]+|@)/.exec(x[0]);
         const name = x[1], from = i;
         let at = i + x[0].length;
         const copy = (end) => { out += s.slice(from, end); i = end; };
         // A line with nothing left on it is not the blank line that ends a paragraph.
         const bare = (end) => /\n[ \t]*$/.test(out) && /^[ \t]*\n/.test(s.slice(end, end + 200));
-        const put = (text, end) => { text = even(text, s.slice(from, end)); out += text; if (!/[^\s%]/.test(text) && (!text || /\n$/.test(text)) && bare(end)) out += '%'; if (!text && /\\[a-zA-Z]+$/.test(out.slice(-40)) && /[a-zA-Z]/.test(s[end] || '')) out += ' '; i = end; };
+        const put = (text, end) => { text = even(text, s.slice(from, end)); out += text; if (!/[^\s%]/.test(text) && (!text || /\n$/.test(text)) && bare(end)) out += '%'; if (/\\[a-zA-Z]+$/.test(out.slice(-40)) && /[a-zA-Z]/.test(s[end] || '')) out += ' '; i = end; };
         // A letter must not join the command before it: \selectfont\ours.
         const glue = (t) => (/^[a-zA-Z]/.test(t) && /\\[a-zA-Z]+$/.test(out) ? `{${t}}` : t);
-        const again = (text, end) => put(glue(depth < 24 && steps++ < 50000 ? run(text, depth + 1) : text), end);
+        const again = (text, end) => put(glue(depth < 24 && steps++ < 50000 && (size += text.length) < 2e7 ? run(text, depth + 1) : text), end);
+        // Carried out by the macro engine. What that leaves is gone through
+        // once more: \ac, \subfloat and the like are written out here.
+        const program = (text, end) => {
+          let got;
+          try { got = G.exec(text, s, end, false); } catch (error) { broken(name, error); return false; }
+          again(got.text, got.end);
+          return true;
+        };
+        if (name.startsWith('hxo')) { copy(at); continue; }
+        if (name === 'makeatletter' || name === 'makeatother') { G.letters = name === 'makeatletter'; put('', at); continue; }
 
         if (name === '(' || name === '[') {
           const end = s.indexOf(name === '(' ? '\\)' : '\\]', at);
@@ -249,7 +277,7 @@
             // The end may be a macro: \newcommand{\ee}{\end{equation}}.
             if (close >= 0) { const stop = close + env.length + 6; if (MATH.test(env)) put(formula(s.slice(from, stop)), stop); else copy(stop); }
             else {
-              const by = Object.keys(macros).find(k => macros[k].body.includes(`\\end{${env}}`) && new RegExp(`\\\\${k}(?![a-zA-Z])`).test(s.slice(g.end)));
+              const by = Object.keys(macros).find(k => /^[a-zA-Z]+$/.test(k) && macros[k].body && macros[k].body.includes(`\\end{${env}}`) && new RegExp(`\\\\${k}(?![a-zA-Z])`).test(s.slice(g.end)));
               copy(by ? g.end + new RegExp(`\\\\${by}(?![a-zA-Z])`).exec(s.slice(g.end)).index : g.end);
             }
             continue;
@@ -272,18 +300,21 @@
             }
           }
           const own = envs[env];
+          if (own && (name === 'begin' ? runs(own) : G.isOpen(env)) && program(`\\${name}{${env}}`, g.end)) continue;
           if (own && name === 'begin') {
             const [args, end] = argsOf(s, g.end, own);
             openEnvs.push({ env, args });
-            again(own.list ? decide(fill(own.begin, args)) : fill(own.begin, args), end);
+            again(fill(own.begin, args), end);
             continue;
           }
           if (own) {
             const last = openEnvs.map(e => e.env).lastIndexOf(env);
             const args = last < 0 ? [] : openEnvs.splice(last, 1)[0].args;
-            again(own.list ? decide(fill(own.end, args)) : fill(own.end, args), g.end);
+            again(fill(own.end, args), g.end);
             continue;
           }
+          if (env !== 'document') { if (name === 'begin') G.open(env); else G.close(env); }
+          if (env === 'document' && name === 'end') { copy(s.length); continue; }
           copy(g.end);
           continue;
         }
@@ -296,31 +327,27 @@
           const body = n && groupAt(s, (dflt || count || n).end);
           if (!body) { copy(at); continue; }
           const id = n.text.trim().replace(/^\\/, '');
-          if (/^[a-zA-Z]+$/.test(id)) define(id, count ? parseInt(count.text, 10) || 0 : 0, dflt ? dflt.text : null, body.text, name === 'renewcommand' || name === 'providecommand');
-          copy(body.end);
+          if (name === 'providecommand' && G.known(id)) { put('', body.end); continue; }
+          const both = /^[a-zA-Z]+$/.test(id) ? define(id, count ? parseInt(count.text, 10) || 0 : 0, dflt ? dflt.text : null, body.text, name === 'renewcommand' || name === 'providecommand') : !/@/.test(id) || (define(id, count ? parseInt(count.text, 10) || 0 : 0, dflt ? dflt.text : null, body.text), false);
+          if (both) copy(body.end); else put('', body.end);
           continue;
         }
         if (/^(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand$/.test(name)) {
           const n = argAt(s, at), spec = n && groupAt(s, n.end), body = spec && groupAt(s, spec.end);
           if (!body) { copy(at); continue; }
-          const id = n.text.trim().replace(/^\\/, ''), list = xparse(spec.text), text = flat(body.text);
-          if (!/^[a-zA-Z]+$/.test(id)) { put('', body.end); continue; }
-          const plain = list.every((a, k) => a.t === 'm' || (!k && a.open === '[')) && !/\\If(?:NoValue|Value|Boolean)/.test(text);
-          if (plain) { // the same as a \newcommand, which KaTeX understands
+          const id = n.text.trim().replace(/^\\/, ''), list = G.xparse(spec.text), text = flat(body.text);
+          if (!/^[a-zA-Z@]+$/.test(id)) { put('', body.end); continue; }
+          if (list.every((a, k) => !a.by && (a.t === 'm' || (!k && a.open === '['))) && !/\\If(?:NoValue|Value|Boolean|Blank)/.test(text)) {
+            // the same as a \newcommand, which KaTeX understands
             const dflt = list[0] && list[0].t === 'o' ? list[0].dflt.replace('-NoValue-', '') : null;
-            define(id, list.length, dflt, text, false);
-            put(`\\newcommand{\\${id}}${list.length ? `[${list.length}]` : ''}${dflt !== null ? `[${dflt}]` : ''}{${text}}`, body.end);
-          } else {
-            macros[id] = { list, body: text };
-            xmath.add(id);
-            put('', body.end);
-          }
+            put(define(id, list.length, dflt, text, false) ? `\\newcommand{\\${id}}${list.length ? `[${list.length}]` : ''}${dflt !== null ? `[${dflt}]` : ''}{${text}}` : '', body.end);
+          } else { G.set(macros, id, { list, body: text, g: true }); put('', body.end); }
           continue;
         }
         if (/^(?:New|Renew|Provide|Declare)DocumentEnvironment$/.test(name)) {
           const n = groupAt(s, at), spec = n && groupAt(s, n.end), b = spec && groupAt(s, spec.end), e = b && groupAt(s, b.end);
           if (!e) { copy(at); continue; }
-          envs[n.text.trim()] = { list: xparse(spec.text), begin: flat(b.text), end: flat(e.text) };
+          envs[n.text.trim()] = { list: G.xparse(spec.text), begin: flat(b.text), end: flat(e.text) };
           put('', e.end);
           continue;
         }
@@ -347,32 +374,19 @@
           put(`\\newtheorem${star}{${n.text}}${shared ? `[${shared.text}]` : ''}{${title.text}}${within ? `[${within.text}]` : ''}`, e);
           continue;
         }
-        if (/^(?:def|gdef|edef|xdef)$/.test(name)) {
-          // \def\ba#1\ea{…}: the argument runs up to \ea.
-          const until = /^\s*\\([a-zA-Z]+)\s*#1\s*(\\[a-zA-Z]+)\s*(?=\{)/.exec(s.slice(at));
-          if (until) {
-            const b = groupAt(s, at + until[0].length);
-            if (b) { macros[until[1]] = { nargs: 1, dflt: null, until: until[2], body: flat(b.text) }; put('', b.end); continue; }
-          }
-          const inner = /^\s*\\[a-zA-Z]*@[a-zA-Z@]*[^{}\n]*(?=\{)/.exec(s.slice(at)); // \def\@captype{table}
-          const own = inner && groupAt(s, at + inner[0].length);
-          if (own) { put('', own.end); continue; }
-          const h = /^\s*\\([a-zA-Z]+)((?:#\d)*)\s*(?=\{)/.exec(s.slice(at));
+        if (name === 'def') { // the plain kind; others are run
+          const h = /^\s*\\([a-zA-Z]+)((?:#\d)*)\s*(?=\{)/.exec(s.slice(at, at + 200));
           const body = h && groupAt(s, at + h[0].length);
-          if (!body) { copy(at); continue; }
-          define(h[1], h[2].length / 2, null, body.text, true);
-          copy(body.end);
-          continue;
+          if (body && !(h[1] in macros && macros[h[1]].g)) {
+            if (define(h[1], h[2].length / 2, null, body.text, true)) copy(body.end); else put('', body.end);
+            continue;
+          }
         }
-        if (name === 'let') {
-          const h = /^\s*\\([a-zA-Z@]+)\s*=?\s*(\\(?:[a-zA-Z@]+|[^a-zA-Z])|.)/.exec(s.slice(at));
-          if (!h) { copy(at); continue; }
-          const to = h[2].slice(1);
-          if (macros[to]) macros[h[1]] = macros[to];
-          // The original of a command that is about to be redefined.
-          else if (/^(?:text(?:bf|it|sl|tt|sc|sf)|emph|underline)$/.test(to)) macros[h[1]] = { nargs: 0, dflt: null, body: `\\hxo${to}` };
-          else if (/^\\[a-zA-Z]+$/.test(h[2]) && !KEEP.test(h[1]) && h[1] !== to && !/^(?:old|orig|save)/i.test(h[1])) macros[h[1]] = { nargs: 0, dflt: null, body: h[2] };
-          put('', at + h[0].length);
+        if (name === 'NewEnviron' || name === 'RenewEnviron') { // environ: \BODY
+          const n = groupAt(s, at), count = n && optAt(s, n.end), dflt = count && optAt(s, count.end), b = n && groupAt(s, (dflt || count || n).end), e = b && optAt(s, b.end);
+          if (!b) { copy(at); continue; }
+          envs[n.text.trim()] = { nargs: count ? parseInt(count.text, 10) || 0 : 0, dflt: dflt ? dflt.text : null, begin: flat(b.text), end: e ? flat(e.text) : '', environ: true };
+          put('', (e || b).end);
           continue;
         }
         if (name === 'newenvironment' || name === 'renewenvironment') {
@@ -381,7 +395,7 @@
           const count = n && optAt(s, n.end), dflt = count && optAt(s, count.end);
           const b = n && groupAt(s, (dflt || count || n).end), e = b && groupAt(s, b.end);
           if (!e) { copy(at); continue; }
-          if (!/\\[a-zA-Z]*@/.test(b.text + e.text) && !/^(?:abstract|thebibliography|figure|table|itemize|enumerate|proof)\*?$/.test(n.text)) {
+          if (!/^(?:abstract|thebibliography|figure|table|itemize|enumerate|proof)\*?$/.test(n.text)) {
             let begin = flat(b.text), end = flat(e.text);
             // \innerthm … \endinnerthm are \begin and \end of that environment.
             end = end.replace(/\\end([a-zA-Z]{3,})(?![a-zA-Z{])\s*/g, (m, env) => {
@@ -424,54 +438,15 @@
           if (h) { flags[h[1]] = false; put('', at + h[0].length); } else copy(at);
           continue;
         }
-        const flag = /^([a-zA-Z]+)(true|false)$/.exec(name);
-        if (flag && flag[1] in flags) { flags[flag[1]] = flag[2] === 'true'; put('', at); continue; }
-        const text = /^if(strequal|strempty|blank|notblank)$/.exec(name);
-        if (text) { // \ifstrequal{a}{b}{yes}{no}, \ifblank{a}{yes}{no}
-          const g = [];
-          for (let e = at, k = 0; k < (text[1] === 'strequal' ? 4 : 3); k++) { const a = groupAt(s, e); if (!a) break; g.push(a); e = a.end; }
-          if (g.length === (text[1] === 'strequal' ? 4 : 3)) {
-            const yes = text[1] === 'strequal' ? g[0].text === g[1].text : text[1] === 'notblank' ? !!g[0].text.trim() : !g[0].text.trim();
-            const [a, b] = g.slice(-2);
-            again((yes ? a : b).text, b.end);
-            continue;
-          }
-        }
-        if (/^if/.test(name) && !/^(?:iff|ifthenelse|iftoggle|ifbool)$/.test(name)) {
-          let value = null;
-          if (name === 'iffalse') value = false;
-          else if (name === 'iftrue') value = true;
-          else if (name.slice(2) in flags) value = flags[name.slice(2)];
-          else if (name === 'ifdefined') {
-            const h = /^\s*\\([a-zA-Z@]+)/.exec(s.slice(at));
-            if (h) { value = h[1] in macros; at += h[0].length; }
-          } else if (/^if(?:[a-z]*submission|latexml|draft|review|CLASSOPTION[a-z]+|anonymous|arxiv)$/i.test(name)) {
-            value = /arxiv/i.test(name); // set by the paper's class: not a draft
-          } else if (name === 'ifx') {
-            const h = /^\s*(\\[a-zA-Z@]+|\S)\s*(\\[a-zA-Z@]+|\S)/.exec(s.slice(at));
-            if (h) {
-              const none = (c) => /^\\@?undefined$|^\\@empty$/.test(c), id = (c) => c.slice(1);
-              value = none(h[1]) ? !(id(h[2]) in macros) : none(h[2]) ? !(id(h[1]) in macros) : h[1] === h[2];
-              at += h[0].length;
-            }
-          } else if (name === 'ifnum' || name === 'ifdim' || name === 'ifodd') { // between plain numbers
-            const h = name === 'ifodd' ? /^\s*(\d+)\s?/.exec(s.slice(at)) : /^\s*(-?[\d.]+)\s*([a-z]{2})?\s*([<>=])\s*(-?[\d.]+)(?:\s*\2)?\s?/.exec(s.slice(at));
-            if (h) { value = name === 'ifodd' ? +h[1] % 2 === 1 : h[3] === '<' ? +h[1] < +h[4] : h[3] === '>' ? +h[1] > +h[4] : +h[1] === +h[4]; at += h[0].length; }
-          } else if (name === 'ifcase') {
-            const h = /^\s*(\d+)\s?/.exec(s.slice(at)), b = h && branches(s, at + h[0].length);
-            if (b) {
-              const cases = s.slice(b.yes[0], b.yes[1]).split(/\\or(?![a-zA-Z])\s*/), pick = +h[1] < cases.length ? cases[+h[1]] : b.no ? s.slice(b.no[0], b.no[1]) : '';
-              again(pick, b.end);
-              continue;
-            }
-          }
-          const b = value === null ? null : branches(s, at);
+        const flag = /^([a-zA-Z@]+)(true|false)$/.exec(name);
+        if (flag && flag[1] in flags) { G.set(flags, flag[1], flag[2] === 'true'); put('', at); continue; }
+        if (/^if/.test(name) && !(name in macros) && G.isIf(name)) {
+          if (name === 'ifcase') { if (program('\\ifcase', at)) continue; copy(at); continue; }
+          const b = conditional(s, from, name, at, (t) => run(t, depth + 1));
           if (!b) { copy(at); continue; }
-          const keep = value ? b.yes : b.no;
           // The lines of what is left out stay, before and after what is kept.
-          const kept = keep ? run(s.slice(keep[0], keep[1]), depth + 1) : '';
           const blank = (t) => '%\n'.repeat(lines(t));
-          out += keep ? blank(s.slice(from, keep[0])) + kept + blank(s.slice(keep[1], b.end)) : blank(s.slice(from, b.end));
+          out += b.keep ? blank(s.slice(from, b.keep[0])) + b.text + blank(s.slice(b.keep[1], b.end)) : blank(s.slice(from, b.end));
           if (bare(b.end)) out += '%';
           i = b.end;
           continue;
@@ -511,7 +486,7 @@
         }
 
         // ── Other ways of writing what the renderer knows ──
-        if (name === 'xspace') { put('', at); continue; }
+        if (name === 'xspace') { out += XSPACE; i = at; continue; }
         if (name === 'penalty') { // "45\penalty0 (9)", as BibTeX styles write it
           const h = /^\s*=?\s*-?\d+/.exec(s.slice(at));
           if (h) { put('', at + h[0].length); continue; }
@@ -618,7 +593,7 @@
           const v = /^[ \t]*=?[ \t]*(?:-?[\d.]+[ \t]*(?:(?:pt|in|cm|mm|em|ex|bp|pc|sp)(?![a-zA-Z])|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))?(?:\s*(?:plus|minus)\s*-?[\d.]+\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp|fil+))*|\\[a-zA-Z]*(?:width|height|skip|sep|size|indent|dimen)(?![a-zA-Z]))/.exec(s.slice(at));
           if (v) { put(name === 'hskip' ? ' ' : name === 'vskip' ? `\\vspace{${v[0].replace(/^[\s=]+/, '').replace(/\s*(?:plus|minus)[^]*$/, '')}}` : name === 'tabcolsep' ? tabSep(v[0].replace(/^\s*=?\s*/, '')) : listLength(name, v[0]), at + v[0].length); continue; }
         }
-        if (name === 'setlength' || name === 'addtolength' || name === 'settowidth') {
+        if (/^(?:setlength|addtolength|settowidth)$/.test(name) && !/^\s*\{?\s*\\([a-zA-Z@]+)/.exec(s.slice(at, at + 80))?.slice(1).some(k => macros[k] && macros[k].reg)) {
           const h = /^\s*(?:\{\s*\\[a-zA-Z@]+\s*\}|\\[a-zA-Z@]+)\s*/.exec(s.slice(at));
           const v = h && groupAt(s, at + h[0].length);
           if (v) { put(name === 'setlength' && /\\tabcolsep(?![a-zA-Z])/.test(h[0]) ? tabSep(v.text) : name === 'setlength' ? listLength(h[0].replace(/[^a-zA-Z]/g, ''), v.text) : '', v.end); continue; }
@@ -633,72 +608,25 @@
           const o = optAt(s, at), g = groupAt(s, o ? o.end : at);
           if (g) { put(`\\includegraphics${o ? `[${o.text}]` : ''}{${/\.\w{2,4}$/.test(g.text.trim()) ? g.text.trim() : g.text.trim() + '.svg'}}`, g.end); continue; }
         }
-        // etoolbox and ifthen
-        if (/^(?:newtoggle|newboolean|provideboolean|toggletrue|togglefalse|settoggle|setboolean|iftoggle|ifthenelse|ifbool)$/.test(name)) {
-          const a = groupAt(s, at), b = a && groupAt(s, a.end), c2 = b && groupAt(s, b.end);
-          if (a) {
-            const key = a.text.replace(/^\s*\\(?:boolean|toggle)\s*\{([^{}]*)\}\s*$/, '$1').trim();
-            if (name === 'ifthenelse' && c2) { again((holds(a.text) ? b : c2).text, c2.end); continue; }
-            if (/^new|^provide|^toggle/.test(name)) { toggles[key] = name === 'toggletrue'; put('', a.end); continue; }
-            if (/^set/.test(name) && b) { toggles[key] = b.text.trim() === 'true'; put('', b.end); continue; }
-            if (c2) { again((toggles[key] ? b : c2).text, c2.end); continue; }
-          }
-        }
-
         // ── A macro of the paper ──
         const macro = macros[name];
+        // TeX drops the spaces after a control word.
+        const past = (k) => { const w = /^[ \t]*(?:\n(?![ \t]*(?:\n|$))[ \t]*)?/.exec(s.slice(k, k + 200))[0]; return k + w.length; };
         if (macro) {
+          if (G.programs(name)) { if (program(x[0], past(at))) continue; copy(at); continue; }
           const [args, end] = argsOf(s, at, macro);
-          again(macro.list ? decide(fill(macro.body, args)) : fill(macro.body, args), end);
+          again(fill(macro.body, args), end === at ? past(at) : end);
           continue;
         }
+        // A command of TeX, LaTeX, etoolbox … that computes something.
+        if (!NATIVE.test(name) && (G.does(name) || (/@/.test(name) && name !== '@')) && program(x[0], past(at))) continue;
         copy(at);
       }
       return out;
     }
 
-    // The test of \ifthenelse.
-    function holds(t) {
-      t = t.trim();
-      const parts = t.split(/\\(?:AND|and)(?![a-zA-Z])/);
-      if (parts.length > 1) return parts.every(holds);
-      const or = t.split(/\\(?:OR|or)(?![a-zA-Z])/);
-      if (or.length > 1) return or.some(holds);
-      const not = /^\\(?:NOT|not)(?![a-zA-Z])/.exec(t);
-      if (not) return !holds(t.slice(not[0].length));
-      const eq = /^\\equal(?![a-zA-Z])/.exec(t);
-      if (eq) { const a = groupAt(t, 6), b = a && groupAt(t, a.end); return !!b && run(a.text, 1).trim() === run(b.text, 1).trim(); }
-      const flag = /^\\(?:boolean|toggle)\s*\{([^{}]*)\}$/.exec(t);
-      if (flag) return !!(toggles[flag[1].trim()] || flags[flag[1].trim()]);
-      const odd = /^\\isodd\s*\{?\s*(\d+)/.exec(t);
-      if (odd) return +odd[1] % 2 === 1;
-      const n = /^(-?\d+)\s*([<>=])\s*(-?\d+)$/.exec(run(t, 1).trim());
-      return n ? (n[2] === '<' ? +n[1] < +n[3] : n[2] === '>' ? +n[1] > +n[3] : +n[1] === +n[3]) : !!toggles[t];
-    }
-
     function argsOf(s, at, def) {
       const args = [];
-      if (def.list) {
-        for (const a of def.list) {
-          if (a.t === 's') {
-            const h = /^\s*/.exec(s.slice(at))[0].length;
-            const on = s[at + h] === a.mark;
-            args.push(on ? '\\BooleanTrue' : '\\BooleanFalse');
-            if (on) at += h + 1;
-          } else if (a.t === 'o') {
-            const h = /^[ \t]*\n?[ \t]*/.exec(s.slice(at))[0].length;
-            let g = s[at + h] === a.open ? (a.open === a.close ? null : groupAt(s, at + h, a.open, a.close)) : null;
-            if (!g && a.open === a.close && s[at + h] === a.open) { const e = s.indexOf(a.close, at + h + 1); if (e > 0) g = { text: s.slice(at + h + 1, e), end: e + 1 }; }
-            args.push(g ? g.text : a.dflt);
-            if (g) at = g.end;
-          } else { const g = argAt(s, at); args.push(g ? g.text : ''); if (g) at = g.end; }
-        }
-        return [args, at];
-      }
-      if (def.until) {
-        const end = s.indexOf(def.until, at);
-        return end < 0 ? [[''], at] : [[s.slice(at, end)], end + def.until.length];
-      }
       if (def.dflt !== null) {
         const o = optAt(s, at);
         args.push(o ? o.text : def.dflt);
@@ -713,8 +641,13 @@
       return [args, at];
     }
 
-    return run(src, 0);
+    return settle(run(src, 0));
   }
+
+  const XSPACE = '\u0006';
+  // \xspace: a space, unless punctuation or the end of a group follows.
+  const settle = (t) => t.replace(/\u0006+(\s*)([^]?[a-zA-Z]*)/g, (m, sp, next) => (sp || !next || /^(?:[.,'/?;:!~)\]}{-]|\\(?:[ /]|(?:footnote|footnotemark|xspace|space)$))/.test(next) ? '' : ' ') + sp + next)
+    .replace(/\\hxo(?!text(?:bf|it|sl|tt|sc|sf)(?![a-zA-Z])|emph(?![a-zA-Z])|underline(?![a-zA-Z]))([a-zA-Z]+)/g, '\\$1');
 
   hx.expand = (source, options) => {
     try { return expand(source); }

@@ -1078,6 +1078,7 @@
         if (kind !== 'DeclareMathOperator') ctx.tikzPreamble.push({ text: stripMarks(s.slice(m.index, i)), macro: name });
       }
       out += s.slice(last, m.index);
+      if (/[a-zA-Z]/.test(s[i] || '') && /\\[a-zA-Z]+$/.test(out)) out += ' '; // \begingroup\def\a{…}text
       last = i;
       re.lastIndex = i;
     }
