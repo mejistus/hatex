@@ -75,7 +75,7 @@
     textregistered: '®', texttrademark: '™', S: '§', P: '¶', dag: '†', ddag: '‡',
     pounds: '£', euro: '€', texteuro: '€', textdegree: '°', textperiodcentered: '·',
     quad: '&emsp;', enskip: '&ensp;', thinspace: '&thinsp;', negthinspace: '', qquad: '&emsp;&emsp;', enspace: '&ensp;', thinspace: '&thinsp;',
-    newblock: ' ', newline: '<br>', par: ' ', hfill: ' ', hfil: ' ', indent: '',
+    newblock: ' ', newline: '<br>', par: ' ', hfill: ' <span class="latex-fill"></span>', hfil: ' <span class="latex-fill fil"></span>', indent: '',
     noindent: '', centering: '', raggedright: '', raggedleft: '', 
     maketitle: '', newpage: '', clearpage: '', cleardoublepage: '',
     bigskip: '', medskip: '', smallskip: '', protect: '', relax: '', null: '',
@@ -85,7 +85,7 @@
     textalpha: 'α', textbeta: 'β', textmu: 'µ', texttimes: '×', textpm: '±', textonehalf: '½', textordfeminine: 'ª', i: 'ı', j: 'ȷ', DH: 'Ð', dh: 'ð', TH: 'Þ', th: 'þ',
     XSolidBrush: '✗', Checkmark: '✓', CheckmarkBold: '✔', Letter: '✉', faGithub: '', faEnvelope: '✉', Envelope: '✉', bigstar: '★',
     begingroup: '', endgroup: '', bgroup: '', egroup: '', selectfont: '', boldmath: '', unboldmath: '', global: '', ignorespaces: '', unskip: '',
-    hss: '', vfil: '', vfill: '', strut: '', break: ' ', allowbreak: '', sloppy: '', fussy: '', flushbottom: '', raggedbottom: '', xspace: '', hrulefill: '',
+    hss: '', vfil: '', vfill: '', strut: '', break: ' ', allowbreak: '', sloppy: '', fussy: '', flushbottom: '', raggedbottom: '', xspace: '', hrulefill: '<span class="latex-fill rule"></span>',
     onecolumn: '', balance: '', IEEEpeerreviewmaketitle: '', IEEEdisplaynontitleabstractindextext: '', IEEEoverridecommandlockouts: '', makeatletter: '', makeatother: '',
     singlespacing: '', doublespacing: '', onehalfspacing: '', justifying: '', landscape: '', footnoterule: '', FloatBarrier: '', listoffigures: '', listoftables: '',
     guillemotleft: '«', guillemotright: '»', guillemetleft: '«', guillemetright: '»', guilsinglleft: '‹', guilsinglright: '›', og: '«&nbsp;', fg: '&nbsp;»', flqq: '«', frqq: '»', flq: '‹', frq: '›',
@@ -94,7 +94,7 @@
     textbrokenbar: '¦', textsection: '§', textparagraph: '¶', textlnot: '¬', textdiv: '÷', textohm: 'Ω', textmho: '℧', textopenbullet: '◦', textcircledP: '℗', textservicemark: '℠', textreferencemark: '※', textinterrobang: '‽', textmusicalnote: '♪', textblank: '␢',
     textlangle: '⟨', textrangle: '⟩', textlbrackdbl: '⟦', textrbrackdbl: '⟧', textordmasculine: 'º', textmacron: '¯', textacutedbl: '˝', textasciiacute: '´', textasciigrave: '`', textasciidieresis: '¨', textasciimacron: '¯', textasciibreve: '˘', textasciicaron: 'ˇ',
     textgamma: 'γ', textdelta: 'δ', textepsilon: 'ε', textlambda: 'λ', textpi: 'π', textsigma: 'σ', textomega: 'ω', textOmega: 'Ω', textDelta: 'Δ', textinfty: '∞', textapprox: '≈', textleq: '≤', textgeq: '≥', textneq: '≠', textcommaabove: '',
-    guillemets: '', lbrack: '[', rbrack: ']', lq: '‘', rq: '’', ng: 'ŋ', NG: 'Ŋ', dj: 'đ', DJ: 'Đ', IJ: 'Ĳ', ij: 'ĳ', SS: 'ẞ', nobreakspace: '&nbsp;', textvisiblespace: '␣', dotfill: '', arraybackslash: '', tabularnewline: '<br>',
+    guillemets: '', lbrack: '[', rbrack: ']', lq: '‘', rq: '’', ng: 'ŋ', NG: 'Ŋ', dj: 'đ', DJ: 'Đ', IJ: 'Ĳ', ij: 'ĳ', SS: 'ẞ', nobreakspace: '&nbsp;', hxpages: '<span class="latex-pages">, <span data-pages>10&nbsp;pages</span></span>', textvisiblespace: '␣', dotfill: '<span class="latex-fill dots"></span>', arraybackslash: '', tabularnewline: '<br>',
     blacksquare: '■', square: '□', Box: '□', blacktriangleright: '▸', triangleright: '▷', diamond: '⋄', ast: '∗', star: '⋆', circ: '∘', bullet: '•', cdot: '·', times: '×', pm: '±', rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', to: '→', fi: '', else: '', and: ' ', notag: '', nonumber: '', hline: '', midrule: '', toprule: '', bottomrule: '', columnbreak: '', newpage: '',
     markdownRendererWarning: '', slash: '/', leavevmode: '', qed: '<span class="latex-qed">∎</span>', unskip: '', pubidadjcol: '', BIBentryALTinterwordspacing: '', BIBentrySTDinterwordspacing: '', begingroup: '', endgroup: '', rlap: '', sep: ', ',
     appendix: '', frontmatter: '', mainmatter: '', backmatter: '', item: '',
@@ -1429,7 +1429,8 @@
     let out = '', para = '', joined = '', later = '';
     const flush = () => { paragraph(); out += later; later = ''; };
     const paragraph = () => {
-      const text = para.trim(), cls = joined ? ` class="latex-${joined}"` : '';
+      const text = para.trim();
+      let cls = joined ? ` class="latex-${joined}"` : '';
       para = '';
       if (!text) return;
       // A paragraph made only of block-level slots is emitted bare.
@@ -1441,7 +1442,8 @@
       if (onlySlots) { joined = joined || 'noindent'; out += glueless.replace(MARK_RE, (x, n) => lineAnchor(n)).trim(); return; }
       const first = /^\s*\u0005(\d+)\u0005/.exec(text);
       const html = renderInline(ctx, first ? text.slice(first[0].length) : text).trim();
-      if (html.replace(/<(?!img|hr|br|\u0001)[^>]*>/g, '').trim()) {
+      if (html.startsWith('<span class="latex-drop')) cls = ' class="latex-noindent"';
+      if (html.replace(/<(?!img|hr|br|\u0001|span class="latex-fill (?:rule|dots))[^>]*>/g, '').trim()) {
         out += `<p${first ? ` data-line="${first[1]}"` : ''}${cls}>` + html + '</p>';
         joined = '';
       } else if (/ id="[^"]*-fnref/.test(html)) out += html; // \footnotetext by itself
@@ -2981,7 +2983,12 @@
       case 'IEEEPARstart': case 'lettrine': {
         const o = readOptional(s, end);
         const a = readGroup(s, o ? o.end : end), b = a && readGroup(s, a.end); if (!b) break;
-        return { html: renderInline(ctx, a.content + b.content), end: b.end };
+        // A large letter, two lines deep. IEEE's hangs 1.1 lines down and is
+        // bold with capitals behind it; compsoc and lettrine have small caps.
+        const ieee = name === 'IEEEPARstart', soc = !ieee || /\\documentclass\s*\[[^\]]*compsoc/.test(hx.printing || '');
+        const n = ieee ? 2 : Math.max(1, Math.min(9, +(/lines\s*=\s*(\d+)/.exec(o ? o.content : '') || [0, 2])[1]));
+        const word = b.content.trim() ? `<span ${soc ? 'class="latex-sc"' : 'style="text-transform:uppercase"'}>${renderInline(ctx, b.content)}</span>` : '';
+        return { html: `<span class="latex-drop${soc ? '' : ' bold'}${ieee ? '' : ' lettrine'}" style="--n:${n};--d:${ieee ? 1.1 : n - 1}"><span>${renderInline(ctx, a.content)}</span></span>${word}`, end: b.end };
       }
       case 'texorpdfstring': {
         const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
@@ -3139,6 +3146,7 @@
       try { return { html: renderInline(ctx, body), end }; } finally { ctx.nested--; }
     }
 
+    if (/^hspace\*?$/.test(name)) { const a = readGroup(s, end); if (a && /^\s*\\(?:fill|stretch)(?![a-zA-Z])/.test(a.content)) return { html: ' '+SYMBOLS.hfill.trim(), end: a.end }; }
     if (DROP_ARGS[name] != null) {
       const o = readOptional(s, end); if (o) end = o.end;
       for (let k = 0; k < DROP_ARGS[name]; k++) {

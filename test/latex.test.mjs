@@ -124,3 +124,35 @@ test('white at the rules of a table is booktabs\' own', () => {
   assert.match(table('toprule'), /latex-table booktabs/);
   assert.doesNotMatch(table('hline'), /booktabs/);
 });
+
+test('\\hrulefill, \\dotfill and \\hfill fill the line', () => {
+  assert.match(toHTML('Name \\hrulefill\\ Date'), /Name <span class="latex-fill rule"><\/span> Date/);
+  assert.match(toHTML('One \\dotfill 12'), /<span class="latex-fill dots"><\/span>12/);
+  assert.match(toHTML('a \\hfill b\\hspace*{\\fill}c'), /a\s+<span class="latex-fill"><\/span>b\s*<span class="latex-fill"><\/span>c/);
+  assert.match(toHTML('\\noindent\\hrulefill'), /<p[^>]*><span class="latex-fill rule">/); // not an empty paragraph
+});
+
+test('a large first letter', () => {
+  const ieee = toHTML('\\IEEEPARstart{T}{his} is');
+  assert.match(ieee, /<p[^>]* class="latex-noindent"><span class="latex-drop bold" style="--n:2;--d:1\.1"><span>T<\/span><\/span><span style="text-transform:uppercase">his<\/span> is/);
+  assert.match(toHTML('\\documentclass[journal,compsoc]{IEEEtran}\\begin{document}\\IEEEPARstart{T}{his} is\\end{document}'), /latex-drop" [^>]*><span>T<\/span><\/span><span class="latex-sc">his/);
+  assert.match(toHTML('\\lettrine[lines=3]{W}{hen} it'), /latex-drop lettrine" style="--n:3;--d:2"/);
+});
+
+test('ACM Reference Format', () => {
+  const doc = (cls, more = '') => HaTeX.toHTML(`\\documentclass[${cls}]{acmart}\n\\acmYear{2025}\\acmConference[MM '25]{Proc. of MM}{May 1}{Rome}\\acmBooktitle{Proc. of MM (MM '25)}\\acmDOI{10.1145/1.2}${more}\n\\begin{document}\n\\title{A\\footnote{n} B}\n\\author{X}\\author{Y\\authornotemark[1]}\\author{Z}\n\\begin{abstract}Abs.\\end{abstract}\n\\keywords{k}\n\\maketitle\nText.\n\\end{document}`);
+  const html = doc('sigconf'), text = html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+  assert.match(text, /ACM Reference Format: ?X, Y, and Z\. 2025\. A B\. In Proc\. of MM \(MM ’25\)\. ACM, New York, NY, USA, 10 pages\. https:\/\/doi\.org\/10\.1145\/1\.2/);
+  assert.ok(text.indexOf('Keywords') < text.indexOf('ACM Reference') && text.indexOf('ACM Reference') < text.indexOf('Text.'));
+  assert.doesNotMatch(doc('sigconf,nonacm'), /ACM Reference/);
+  assert.doesNotMatch(doc('sigconf', '\\settopmatter{printacmref=false}'), /ACM Reference/);
+  assert.match(doc('sigconf,nonacm', '\\settopmatter{printacmref=true}'), /ACM Reference/);
+});
+
+test('acmart: marks and notes of the authors', () => {
+  const html = HaTeX.toHTML('\\documentclass[sigconf]{acmart}\n\\begin{document}\n\\title{T}\n\\author{A}\\authornote{Both.}\n\\author{B\\authornotemark[1]}\n\\maketitle\nText.\n\\end{document}');
+  assert.doesNotMatch(html, /HXTITLE/);
+  assert.match(html, /A<sup>\*<\/sup>/);
+  assert.match(html, /B<sup>\*<\/sup>/);
+  assert.match(html, /hatex-sym">\*<\/span>Both\./);
+});

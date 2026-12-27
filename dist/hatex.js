@@ -1,4 +1,4 @@
-/*! hatex v3.8.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.9.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -3001,7 +3001,7 @@ const hx = {};
     textregistered: '®', texttrademark: '™', S: '§', P: '¶', dag: '†', ddag: '‡',
     pounds: '£', euro: '€', texteuro: '€', textdegree: '°', textperiodcentered: '·',
     quad: '&emsp;', enskip: '&ensp;', thinspace: '&thinsp;', negthinspace: '', qquad: '&emsp;&emsp;', enspace: '&ensp;', thinspace: '&thinsp;',
-    newblock: ' ', newline: '<br>', par: ' ', hfill: ' ', hfil: ' ', indent: '',
+    newblock: ' ', newline: '<br>', par: ' ', hfill: ' <span class="latex-fill"></span>', hfil: ' <span class="latex-fill fil"></span>', indent: '',
     noindent: '', centering: '', raggedright: '', raggedleft: '', 
     maketitle: '', newpage: '', clearpage: '', cleardoublepage: '',
     bigskip: '', medskip: '', smallskip: '', protect: '', relax: '', null: '',
@@ -3011,7 +3011,7 @@ const hx = {};
     textalpha: 'α', textbeta: 'β', textmu: 'µ', texttimes: '×', textpm: '±', textonehalf: '½', textordfeminine: 'ª', i: 'ı', j: 'ȷ', DH: 'Ð', dh: 'ð', TH: 'Þ', th: 'þ',
     XSolidBrush: '✗', Checkmark: '✓', CheckmarkBold: '✔', Letter: '✉', faGithub: '', faEnvelope: '✉', Envelope: '✉', bigstar: '★',
     begingroup: '', endgroup: '', bgroup: '', egroup: '', selectfont: '', boldmath: '', unboldmath: '', global: '', ignorespaces: '', unskip: '',
-    hss: '', vfil: '', vfill: '', strut: '', break: ' ', allowbreak: '', sloppy: '', fussy: '', flushbottom: '', raggedbottom: '', xspace: '', hrulefill: '',
+    hss: '', vfil: '', vfill: '', strut: '', break: ' ', allowbreak: '', sloppy: '', fussy: '', flushbottom: '', raggedbottom: '', xspace: '', hrulefill: '<span class="latex-fill rule"></span>',
     onecolumn: '', balance: '', IEEEpeerreviewmaketitle: '', IEEEdisplaynontitleabstractindextext: '', IEEEoverridecommandlockouts: '', makeatletter: '', makeatother: '',
     singlespacing: '', doublespacing: '', onehalfspacing: '', justifying: '', landscape: '', footnoterule: '', FloatBarrier: '', listoffigures: '', listoftables: '',
     guillemotleft: '«', guillemotright: '»', guillemetleft: '«', guillemetright: '»', guilsinglleft: '‹', guilsinglright: '›', og: '«&nbsp;', fg: '&nbsp;»', flqq: '«', frqq: '»', flq: '‹', frq: '›',
@@ -3020,7 +3020,7 @@ const hx = {};
     textbrokenbar: '¦', textsection: '§', textparagraph: '¶', textlnot: '¬', textdiv: '÷', textohm: 'Ω', textmho: '℧', textopenbullet: '◦', textcircledP: '℗', textservicemark: '℠', textreferencemark: '※', textinterrobang: '‽', textmusicalnote: '♪', textblank: '␢',
     textlangle: '⟨', textrangle: '⟩', textlbrackdbl: '⟦', textrbrackdbl: '⟧', textordmasculine: 'º', textmacron: '¯', textacutedbl: '˝', textasciiacute: '´', textasciigrave: '`', textasciidieresis: '¨', textasciimacron: '¯', textasciibreve: '˘', textasciicaron: 'ˇ',
     textgamma: 'γ', textdelta: 'δ', textepsilon: 'ε', textlambda: 'λ', textpi: 'π', textsigma: 'σ', textomega: 'ω', textOmega: 'Ω', textDelta: 'Δ', textinfty: '∞', textapprox: '≈', textleq: '≤', textgeq: '≥', textneq: '≠', textcommaabove: '',
-    guillemets: '', lbrack: '[', rbrack: ']', lq: '‘', rq: '’', ng: 'ŋ', NG: 'Ŋ', dj: 'đ', DJ: 'Đ', IJ: 'Ĳ', ij: 'ĳ', SS: 'ẞ', nobreakspace: '&nbsp;', textvisiblespace: '␣', dotfill: '', arraybackslash: '', tabularnewline: '<br>',
+    guillemets: '', lbrack: '[', rbrack: ']', lq: '‘', rq: '’', ng: 'ŋ', NG: 'Ŋ', dj: 'đ', DJ: 'Đ', IJ: 'Ĳ', ij: 'ĳ', SS: 'ẞ', nobreakspace: '&nbsp;', hxpages: '<span class="latex-pages">, <span data-pages>10&nbsp;pages</span></span>', textvisiblespace: '␣', dotfill: '<span class="latex-fill dots"></span>', arraybackslash: '', tabularnewline: '<br>',
     blacksquare: '■', square: '□', Box: '□', blacktriangleright: '▸', triangleright: '▷', diamond: '⋄', ast: '∗', star: '⋆', circ: '∘', bullet: '•', cdot: '·', times: '×', pm: '±', rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', to: '→', fi: '', else: '', and: ' ', notag: '', nonumber: '', hline: '', midrule: '', toprule: '', bottomrule: '', columnbreak: '', newpage: '',
     markdownRendererWarning: '', slash: '/', leavevmode: '', qed: '<span class="latex-qed">∎</span>', unskip: '', pubidadjcol: '', BIBentryALTinterwordspacing: '', BIBentrySTDinterwordspacing: '', begingroup: '', endgroup: '', rlap: '', sep: ', ',
     appendix: '', frontmatter: '', mainmatter: '', backmatter: '', item: '',
@@ -4355,7 +4355,8 @@ const hx = {};
     let out = '', para = '', joined = '', later = '';
     const flush = () => { paragraph(); out += later; later = ''; };
     const paragraph = () => {
-      const text = para.trim(), cls = joined ? ` class="latex-${joined}"` : '';
+      const text = para.trim();
+      let cls = joined ? ` class="latex-${joined}"` : '';
       para = '';
       if (!text) return;
       // A paragraph made only of block-level slots is emitted bare.
@@ -4367,7 +4368,8 @@ const hx = {};
       if (onlySlots) { joined = joined || 'noindent'; out += glueless.replace(MARK_RE, (x, n) => lineAnchor(n)).trim(); return; }
       const first = /^\s*\u0005(\d+)\u0005/.exec(text);
       const html = renderInline(ctx, first ? text.slice(first[0].length) : text).trim();
-      if (html.replace(/<(?!img|hr|br|\u0001)[^>]*>/g, '').trim()) {
+      if (html.startsWith('<span class="latex-drop')) cls = ' class="latex-noindent"';
+      if (html.replace(/<(?!img|hr|br|\u0001|span class="latex-fill (?:rule|dots))[^>]*>/g, '').trim()) {
         out += `<p${first ? ` data-line="${first[1]}"` : ''}${cls}>` + html + '</p>';
         joined = '';
       } else if (/ id="[^"]*-fnref/.test(html)) out += html; // \footnotetext by itself
@@ -5907,7 +5909,12 @@ const hx = {};
       case 'IEEEPARstart': case 'lettrine': {
         const o = readOptional(s, end);
         const a = readGroup(s, o ? o.end : end), b = a && readGroup(s, a.end); if (!b) break;
-        return { html: renderInline(ctx, a.content + b.content), end: b.end };
+        // A large letter, two lines deep. IEEE's hangs 1.1 lines down and is
+        // bold with capitals behind it; compsoc and lettrine have small caps.
+        const ieee = name === 'IEEEPARstart', soc = !ieee || /\\documentclass\s*\[[^\]]*compsoc/.test(hx.printing || '');
+        const n = ieee ? 2 : Math.max(1, Math.min(9, +(/lines\s*=\s*(\d+)/.exec(o ? o.content : '') || [0, 2])[1]));
+        const word = b.content.trim() ? `<span ${soc ? 'class="latex-sc"' : 'style="text-transform:uppercase"'}>${renderInline(ctx, b.content)}</span>` : '';
+        return { html: `<span class="latex-drop${soc ? '' : ' bold'}${ieee ? '' : ' lettrine'}" style="--n:${n};--d:${ieee ? 1.1 : n - 1}"><span>${renderInline(ctx, a.content)}</span></span>${word}`, end: b.end };
       }
       case 'texorpdfstring': {
         const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
@@ -6065,6 +6072,7 @@ const hx = {};
       try { return { html: renderInline(ctx, body), end }; } finally { ctx.nested--; }
     }
 
+    if (/^hspace\*?$/.test(name)) { const a = readGroup(s, end); if (a && /^\s*\\(?:fill|stretch)(?![a-zA-Z])/.test(a.content)) return { html: ' '+SYMBOLS.hfill.trim(), end: a.end }; }
     if (DROP_ARGS[name] != null) {
       const o = readOptional(s, end); if (o) end = o.end;
       for (let k = 0; k < DROP_ARGS[name]; k++) {
@@ -6157,6 +6165,10 @@ const hx = {};
 (function () {
   'use strict';
 
+  const MONTHS = ' January February March April May June July August September October November December'.split(' ');
+  const JOURNALS = { TOG: 'ACM Trans. Graph.', TOIS: 'ACM Trans. Inf. Syst.', TKDD: 'ACM Trans. Knowl. Discov. Data.', TIST: 'ACM Trans. Intell. Syst. Technol.', TOMM: 'ACM Trans. Multimedia Comput. Commun. Appl.', TOCHI: 'ACM Trans. Comput.-Hum. Interact.', CSUR: 'ACM Comput. Surv.', JACM: 'J. ACM', TODS: 'ACM Trans. Datab. Syst.', TOSEM: 'ACM Trans. Softw. Eng. Methodol.', TOPLAS: 'ACM Trans. Program. Lang. Syst.', TOCS: 'ACM Trans. Comput. Syst.', TALLIP: 'ACM Trans. Asian Low-Resour. Lang. Inf. Process.', TWEB: 'ACM Trans. Web', TORS: 'ACM Trans. Recomm. Syst.', TELO: 'ACM Trans. Evol. Learn. Optim.', PACMHCI: 'Proc. ACM Hum.-Comput. Interact.', IMWUT: 'Proc. ACM Interact. Mob. Wearable Ubiquitous Technol.', PACMMOD: 'Proc. ACM Manag. Data', PACMPL: 'Proc. ACM Program. Lang.', PACMSE: 'Proc. ACM Softw. Eng.' };
+  // A title or a name without its notes.
+  const bare = (t) => t.replace(/\\(?:footnote|thanks|titlenote|authornote|authornotemark|footnotemark|orcidlink|textsuperscript|vspace|includegraphics)(?![a-zA-Z])\*?\s*(?:\[[^\]]*\])?\s*(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})?/g, '').replace(/\\\\\s*(?:\[[^\]]*\])?/g, ' ').replace(/\s+/g, ' ').trim();
   const mark = (kind, arg, text) => `\\subsubsection*{@@HX${kind}${arg ? ' ' + arg : ''}@@${text || ''}}`;
   const lines = (s) => (s.match(/\n/g) || []).length;
 
@@ -6366,6 +6378,13 @@ const hx = {};
 
     if (info.beamer) prepareBeamer(src, m, info, edit, each);
 
+    // An edit inside of another one is void: what it would change is gone.
+    edits.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    let from = -1, to = -1;
+    for (let i = 0; i < edits.length; i++) {
+      const [a, b] = edits[i];
+      if (a < to && b <= to && (a > from || a < b)) edits.splice(i--, 1); else if (b > to) [from, to] = [a, b];
+    }
     edits.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
     for (const [s, e, r] of edits) src = src.slice(0, s) + r + src.slice(e);
     // Appended, not prepended, so every line keeps its number.
@@ -6384,7 +6403,7 @@ const hx = {};
       return group(m, src, short ? short.end : x.index + x[0].length);
     };
     // authblk: \author[1]{…} … \affil[1]{…}; Springer: \inst and \institute.
-    const affil = [];
+    const affil = [], marks = []; // marks: acmart's notes to the title and the authors
     each(/\\(aistatstitle|aistatsauthor|aistatsaddress|runningtitle|runningauthor|cortext|titlenote|authornote|authornotemark|subtitle)(?![a-zA-Z])/g, (x) => {
       const o = bracket(m, src, x.index + x[0].length, '[', ']');
       const g = group(m, src, o ? o.end : x.index + x[0].length);
@@ -6393,6 +6412,7 @@ const hx = {};
         else if (x[1] === 'aistatsauthor') p.author = p.author || g.text;
         else if (!affil.length) affil.push(...g.text.split(/\\And(?![a-zA-Z])/).map(t => t.replace(/\\hspace\*?\s*\{[^}]*\}/g, '').trim()).filter(Boolean));
       }
+      if (/note/.test(x[1])) marks.push({ at: x.index, kind: x[1], text: g ? g.text : '', n: o ? +o.text || 1 : 1 });
       edit(x.index, g ? g.end : o ? o.end : x.index + x[0].length, '');
     });
     each(/\\affil(?![a-zA-Z])/g, (x) => {
@@ -6444,6 +6464,16 @@ const hx = {};
       }
       edit(x.index, g.end, '');
     });
+    if (acm) {
+      const plainly = (t) => t.replace(/\\(?:titlenote|authornote|authornotemark)(?![a-zA-Z])\s*(?:\[[^\]]*\])?\s*(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})?/g, '').trim();
+      if (p.title) p.title = plainly(p.title);
+      authors.forEach(a => { a.name = plainly(a.name); });
+      for (const { at, kind, text, n } of marks) {
+        const owner = authors.filter(a => a.at < at).pop();
+        if (kind === 'titlenote') { if (p.title) p.title += `\\thanks{${text}}`; } else if (owner) owner.name += kind === 'authornote' ? `\\thanks{${text}}` : `\\textsuperscript{${SYM[(n - 1) % SYM.length]}}`;
+      }
+      if (authors.length === 1) p.author = authors[0].name;
+    }
     if (authors.length > 1 || authors.some(a => a.lines.length)) p.authors = authors;
     each(/\\begin\{CCSXML\}[\s\S]*?\\end\{CCSXML\}/g, (x) => edit(x.index, x.index + x[0].length, ''));
     // acmart prints the concepts under a heading: 500 bold, 300 italic.
@@ -6471,6 +6501,44 @@ const hx = {};
       if (acm) { edit(x.index, g.end, `\\section*{Keywords}\\noindent ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`); return; }
       edit(x.index, g.end, `\\par\\noindent\\textbf{Keywords:} ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`);
     });
+    if (acm) reference();
+    // ACM Reference Format, under what stands before the text (\\@mkbibcitation).
+    function reference() {
+      const all = [...m.matchAll(/\\(?:documentclass|settopmatter)(?![a-zA-Z])[^{}]*(?:\{[^{}]*\})?/g)].map(x => x[0]).join(' ');
+      const said = [...all.matchAll(/printacmref\s*(?:=\s*(\w+))?/g)].pop(), nonacm = /[[,]\s*nonacm\s*(?:=\s*true\s*)?[,\]]/.test(all);
+      if (!/\{acmart\}/.test(all) || (said ? said[1] === 'false' : nonacm)) return;
+      const get = (name) => {
+        let last = null;
+        each(new RegExp(`\\\\${name}(?![a-zA-Z])`, 'g'), (x) => {
+          const o = bracket(m, src, x.index + x[0].length, '[', ']'), got = [o ? o.text : ''];
+          for (let i = o ? o.end : x.index + x[0].length, g; got.length < 5 && /^\s*\{/.test(m.slice(i, i + 40)) && (g = group(m, src, i)); i = g.end) got.push(g.text.trim());
+          last = got;
+        });
+        return last || [''];
+      };
+      const one = (name, or) => { const g = get(name); return g.length > 1 ? g[1] : or; };
+      const conf = get('acmConference'), year = one('acmYear', String(new Date().getFullYear()));
+      const [C, short, date, venue] = conf.length > 3 ? [conf[1], conf[0] || conf[1], conf[2], conf[3]] : ['ACM Conference', "Conference'17", 'July 2017', 'Washington, DC, USA'];
+      const options = (/\\documentclass\s*\[([^\]]*)\]/.exec(m) || [0, ''])[1].split(',').map(o => o.trim());
+      const journal = !options.some(o => /^(?:sig|acmengage)/.test(o)) && !(options.includes('manuscript') && conf.length > 3);
+      const doi = one('acmDOI', '10.1145/nnnnnnn.nnnnnnn').replace(/^https?:\/\/(?:dx\.)?doi\.org\//, '').trim(), article = one('acmArticle', ''), pages = '\\hxpages ';
+      const names = (authors.length ? authors.map(a => a.name) : [p.author || '']).map(n => bare(n)).filter(Boolean), sub = one('subtitle', '');
+      const list = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+      const title = bare(p.title || '') + (sub ? ': ' + bare(sub) : '');
+      const where = nonacm ? '' : journal
+        ? `\\textit{${JOURNALS[one('acmJournal', '').toUpperCase()] || one('acmJournal', '')}} ${one('acmVolume', '1')}, ${one('acmNumber', '1')}${article ? `, Article~${article}` : ''} (${MONTHS[+one('acmMonth', '1')] || 'January'} ${year})${pages}.`
+        : `In \\textit{${one('acmBooktitle', `Proceedings of ${C}${short === C ? '' : ` (${short})`}, ${date}, ${venue}`)}}${/\.\s*$/.test(one('acmBooktitle', '')) ? '' : '.'} ACM, New York, NY, USA${article ? `, Article~${article}` : ''}${pages}.`;
+      const text = `\\par\\vspace{9pt}\\noindent{\\small\\textbf{ACM Reference Format:}}\\par\\noindent{\\small ${list}. ${year}. ${title}. ${where}${doi ? ` \\url{https://doi.org/${doi}}` : ''}}\\par `.replace(/\s*\n\s*/g, ' ');
+      // After the last of the abstract, the concepts and the keywords.
+      let at = -1;
+      each(/\\end\s*\{abstract\}|\\ccsdesc(?![a-zA-Z])|\\keywords(?![a-zA-Z])/g, (x) => {
+        const o = /ccsdesc/.test(x[0]) ? bracket(m, src, x.index + x[0].length, '[', ']') : null, g = /end/.test(x[0]) ? null : group(m, src, o ? o.end : x.index + x[0].length);
+        at = Math.max(at, g ? g.end : x.index + x[0].length);
+      });
+      if (at < 0) { const x = /\\maketitle(?![a-zA-Z])/.exec(m); if (!x) return; at = x.index + x[0].length; }
+      const e = edits.find(e => e[1] === at && e[2].trim());
+      if (e) e[2] = e[2].replace(/\n*$/, nl => text + nl); else edits.push([at, at, text]);
+    }
     // ICML
     const icml = { authors: [], affils: [], symbols: {}, corr: [] };
     each(/\\icmltitle(?![a-zA-Z])/g, (x) => {
@@ -6593,6 +6661,9 @@ const hx = {};
       }
       return out + t.slice(i);
     };
+    const sized = /^\s*\\(small|normalsize|large|Large|LARGE|huge|Huge)(?![a-zA-Z])/.exec(p.title || '');
+    if (sized) p.title = p.title.slice(sized[0].length);
+    const headline = thanks(p.title || ''); // its marks come first
     let authors = '', affils = '';
     if (p.icml) {
       const order = [];
@@ -6641,10 +6712,8 @@ const hx = {};
     if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
     if (p.boxed) notes.length = 0;
     // \title{\LARGE \bf …}: a size of its own.
-    const sized = /^\s*\\(small|normalsize|large|Large|LARGE|huge|Huge)(?![a-zA-Z])/.exec(p.title || '');
-    if (sized) p.title = p.title.slice(sized[0].length);
     const own = sized ? ` style="--hx-title:${{ small: 0.9, normalsize: 1, large: 1.2, Large: 1.4, LARGE: 1.7, huge: 2, Huge: 2.4 }[sized[1]]}"` : '';
-    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
+    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(headline.replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
     // Without a \date LaTeX's own classes print today's, on a printed page only.
     const today = !p.icml && (p.date == null ? !hx.venueOf(hx.printing) : /^\\today\s*$/.test(p.date.trim()));
     const date = today ? `<div class="hatex-date hatex-today">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>` : p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
@@ -8899,11 +8968,14 @@ hx.cuts = (() => {
   }
   // The same before anything is laid out: a proof with a hundred formulas is
   // divided after the first few of them. null if it is not that long.
-  function chop(el, most) {
+  // With `weight`: or after so many elements.
+  function chop(el, most, weight) {
     if (!el.matches('p, .latex-theorem, div:not([class])')) return null;
     const maths = el.querySelectorAll('.katex-display');
-    if (maths.length < 2 * most) return null;
-    const at = maths[most - 1];
+    let k = 0, sum = 0;
+    while (k < maths.length && k < most && sum < weight) sum += maths[k++].getElementsByTagName('*').length;
+    if (k === maths.length || (sum < weight && maths.length < 2 * most)) return null;
+    const at = maths[k - 1];
     for (let e = at.parentNode; e !== el; e = e.parentNode) if (!e.matches('p, div:not([class]), .latex-theorem')) return null;
     const range = document.createRange();
     range.setStartAfter(at);
@@ -9098,8 +9170,10 @@ hx.typeset = (() => {
   //   glue: w, st, sh; may break before it
   //   pen: cost, w (a hyphen's), hy; may break here
   // `at` says where in the page a break is put: { node, from } or { before }.
+  const URL_BREAK = /[.@\\/!_|;>\]),?&'+=#:]/;
   const CJK = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/;
   const NOSTART = /[、。，．：；！？）」』】》〉”’…—]/, NOEND = /[（「『【《〈“‘]/;
+  const leads = (it) => !!it.fill && /\b(?:rule|dots)\b/.test(it.el.className); // it prints something
   function itemsOf(nodes, tex) {
     const items = [];
     let factor = 1000, word = null, text = false, skipSpace = true;
@@ -9124,6 +9198,18 @@ hx.typeset = (() => {
         if (end > done) items.push({ t: 0, w: width(f, s.slice(0, end)) - (done ? width(f, s.slice(0, done)) : 0), text: s.slice(done, end), f, exp: !f.mono });
         done = end;
       };
+      // url.sty: a break after these, never a hyphen.
+      if (node.parentNode.closest('.latex-url')) {
+        for (let i = 0; i < s.length - 1; i++) {
+          if (!URL_BREAK.test(s[i]) || URL_BREAK.test(s[i + 1])) continue;
+          box(i + 1);
+          items.push({ t: 2, cost: s[i] === ':' ? 100 : 200, w: 0, at: { node, from: from + i + 1 } });
+        }
+        box(s.length);
+        factor = 1000;
+        text = true;
+        return;
+      }
       const re = /[-\u2010–—]+|[\u200b\u00ad]|[A-Za-z]+|[^-\u2010–—\u200b\u00adA-Za-z]+/g;
       for (let m; (m = re.exec(s));) {
         const c = m[0], end = m.index + c.length;
@@ -9171,6 +9257,11 @@ hx.typeset = (() => {
       if (node.nodeType !== 1 || node.nodeName === 'SCRIPT' || node.nodeName === 'STYLE') return;
       const cs = getComputedStyle(node);
       if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed' || cs.float !== 'none') return;
+      if (node.classList.contains('latex-fill')) { // \\hfill, \\hrulefill, \\dotfill
+        items.push({ t: 1, w: 0, st: 0, sh: 0, base: 0, fill: node.classList.contains('fil') ? 1 : 2, el: node, at: { before: node } });
+        factor = 1000;
+        return;
+      }
       if (node.classList.contains('katex')) {
         const parts = node.querySelectorAll('.katex-html > .base');
         const size = parseFloat(cs.fontSize);
@@ -9211,7 +9302,7 @@ hx.typeset = (() => {
     };
     const base = fontOf(getComputedStyle(nodes[0].parentNode));
     nodes.forEach(n => walk(n, base));
-    while (items.length && items[items.length - 1].t === 1) items.pop(); // \unskip
+    while (items.length && items[items.length - 1].t === 1 && !leads(items[items.length - 1])) items.pop(); // \unskip
     return { items, text, base };
   }
   // Puts the syllables in: a marker and the box behind it become several.
@@ -9255,16 +9346,17 @@ hx.typeset = (() => {
     const r = t / s;
     return r > 10.6 ? 10000 : Math.min(10000, Math.floor(100 * r * r * r + 0.5));
   };
-  // Tries one set of breaks. first, rest: how wide the lines are.
-  function pass(items, first, rest, tex, threshold, final, emergency, fil) {
+  // Tries one set of breaks. wide(k): how wide line k is.
+  function pass(items, wide, tex, threshold, final, emergency, fil) {
     const n = items.length, micro = tex.micro ? 0.02 : 0;
-    const W = new Float64Array(n + 1), S = new Float64Array(n + 1), K = new Float64Array(n + 1), X = new Float64Array(n + 1);
+    const W = new Float64Array(n + 1), S = new Float64Array(n + 1), K = new Float64Array(n + 1), X = new Float64Array(n + 1), F = new Uint16Array(n + 1);
     for (let i = 0; i < n; i++) {
       const it = items[i];
       W[i + 1] = W[i] + (it.t < 2 ? it.w : 0);
       S[i + 1] = S[i] + (it.t === 1 ? it.st : 0);
       K[i + 1] = K[i] + (it.t === 1 ? it.sh : 0);
       X[i + 1] = X[i] + (it.exp ? it.w : 0);
+      F[i + 1] = F[i] + (it.fill ? 1 : 0);
     }
     const left = (i) => {
       if (!micro) return 0;
@@ -9292,14 +9384,13 @@ hx.typeset = (() => {
       const it = items[i], end = i === n;
       let cost;
       if (end) cost = -10000;
-      else if (it.t === 1) { const p = items[i - 1]; if (it.fixed || !p || (p.t !== 0 && !p.hy && !p.ex && !(it.zh && p.t === 1))) continue; cost = 0; } else if (it.t === 2) { if (it.cost >= 10000) continue; cost = it.cost; } else continue;
+      else if (it.t === 1) { const p = items[i - 1]; if (it.fixed || !p || (p.t !== 0 && !(it.fill && p.t === 1) && !p.hy && !p.ex && !(it.zh && p.t === 1))) continue; cost = 0; } else if (it.t === 2) { if (it.cost >= 10000) continue; cost = it.cost; } else continue;
       const hy = !end && it.t === 2 && (it.hy || it.ex), more = !end && it.t === 2 ? it.w : 0, r = right(i, !end && it.hy);
       const found = [null, null, null, null];
       const keep = [];
       let low = Infinity;
       for (const a of active) {
-        const wide = a.line === 0 ? first : rest;
-        let short = wide - (W[i] - W[a.s] + more) + a.l + r, st = S[i] - S[a.s] + emergency, sh = K[i] - K[a.s];
+        let short = wide(a.line) - (W[i] - W[a.s] + more) + a.l + r, st = S[i] - S[a.s] + emergency, sh = K[i] - K[a.s];
         if (i < a.s) { keep.push(a); continue; }
         const text = X[i] - X[a.s];
         if (micro && short) {
@@ -9309,9 +9400,10 @@ hx.typeset = (() => {
         }
         let b, fit;
         if (short >= 0) {
-          b = end || fil ? 0 : badness(short, st);
+          const full = end || fil || F[i] > F[a.s]; // something fills the line
+          b = full ? 0 : badness(short, st);
           fit = b > 99 ? 3 : b > 12 ? 2 : 1; // very loose, loose, decent
-          if (end || fil) fit = 1;
+          if (full) fit = 1;
         } else {
           b = -short > sh + 1e-6 ? 10001 : badness(-short, sh);
           fit = b > 12 ? 0 : 1; // tight
@@ -9350,12 +9442,12 @@ hx.typeset = (() => {
     }
     return best;
   }
-  function breaks(items, first, rest, tex, fil) {
+  function breaks(items, wide, tex, fil) {
     const plain = items.filter(i => i.t !== 3);
-    let end = tex.pretolerance >= 0 ? pass(plain, first, rest, tex, tex.pretolerance, false, 0, fil) : null, list = plain;
+    let end = tex.pretolerance >= 0 ? pass(plain, wide, tex, tex.pretolerance, false, 0, fil) : null, list = plain;
     if (!end) {
       list = hyphenate(items, tex);
-      end = pass(list, first, rest, tex, tex.tolerance, !(tex.emergency > 0), 0, fil) || pass(list, first, rest, tex, tex.tolerance, true, tex.emergency || 0, fil);
+      end = pass(list, wide, tex, tex.tolerance, !(tex.emergency > 0), 0, fil) || pass(list, wide, tex, tex.tolerance, true, tex.emergency || 0, fil);
     }
     if (!end) return null;
     const at = [];
@@ -9371,7 +9463,7 @@ hx.typeset = (() => {
     let run = [];
     const end = (last) => { runs.push({ nodes: run, stop: last }); run = []; };
     for (const n of el.childNodes) {
-      if (n.nodeType === 8) continue;
+      if (n.nodeType === 8 || n.nodeType === 1 && n.classList.contains('latex-drop')) continue;
       if (n.nodeType === 1 && (n.nodeName === 'BR' || n.classList.contains('katex-display') || n.classList.contains('latex-vskip') || /^(?:block|flex|table|grid|list-item)$/.test(getComputedStyle(n).display))) { end(n); continue; }
       run.push(n);
     }
@@ -9393,15 +9485,17 @@ hx.typeset = (() => {
     // A heading that runs in with the text takes from its first line.
     if (prev && prev.matches('h4, h5, .latex-abstract-title')) { const ps = getComputedStyle(prev); if (ps.float === 'left') indent += prev.getBoundingClientRect().width + parseFloat(ps.marginRight); }
     const own = fontOf(cs), line = parseFloat(cs.lineHeight) || own.size * 1.2;
+    // A large first letter: the lines beside it are shorter.
+    const letter = el.querySelector(':scope > .latex-drop'), beside = letter ? letter.getBoundingClientRect().width + parseFloat(getComputedStyle(letter).marginRight) : 0, deep = letter ? +letter.style.getPropertyValue('--n') : 0;
     runsOf(el).forEach((run, k) => {
       const shown = run.stop && run.stop.nodeType === 1 && run.stop.classList.contains('katex-display') ? run.stop : null;
       if (shown) displays.push({ el: shown, wide, run: null });
       if (!run.nodes.length) return;
       const { items, text } = itemsOf(run.nodes, tex);
-      if (!items.length || !text) return;
-      const first = wide - (k === 0 ? indent : 0), got = breaks(items, first, wide, tex, fil);
+      if (!items.length || !text && !items.some(i => i.fill)) return;
+      const widths = (n) => wide - (k ? 0 : (n ? 0 : indent) + (n < deep ? beside : 0)), got = breaks(items, widths, tex, fil);
       if (!got) return;
-      out.push({ ...got, first, wide, fil, last: run.nodes[run.nodes.length - 1] });
+      out.push({ ...got, widths, wide, fil, last: run.nodes[run.nodes.length - 1] });
       if (shown) displays[displays.length - 1].run = out[out.length - 1];
     });
     // Formulas on lines of their own, where TeX puts them: its \\abovedisplayskip
@@ -9421,6 +9515,45 @@ hx.typeset = (() => {
     }
     return { el, out, own, line, fil, displays };
   }
+  // Deals `room` out among the fills of a line; what is as strong as \\hfil
+  // gets nothing beside an \\hfill, or else shares with `more` others (the end
+  // of a paragraph, the margins of centred text). Returns what they took.
+  function share(fills, room, more) {
+    const strong = fills.filter(f => !f.classList.contains('fil')), who = strong.length ? strong : fills, each = room / (who.length + (strong.length ? 0 : more));
+    who.forEach(f => { f.style.width = Math.max(0, each - 0.02).toFixed(2) + 'px'; });
+    return each * who.length;
+  }
+  // The same for text that the browser broke into lines: in tables, listings.
+  function fills(elements) {
+    const all = elements.flatMap(e => [...e.querySelectorAll('.latex-fill')]).filter(f => !f.closest('.pg-tex'));
+    if (!all.length) return;
+    const homes = new Map(), range = document.createRange(), puts = [];
+    for (const f of all) {
+      let h = f.parentNode;
+      f.style.width = '0px';
+      while (getComputedStyle(h).display === 'inline' && h.parentElement) h = h.parentNode;
+      if (homes.has(h)) homes.get(h).push(f); else homes.set(h, [f]);
+    }
+    for (const [h, own] of homes) {
+      const cs = getComputedStyle(h), z = h.currentCSSZoom || 1, box = h.getBoundingClientRect(), of = (a, b) => ((parseFloat(cs[a]) || 0) + (parseFloat(cs[b]) || 0)) * z;
+      if (/flex|grid/.test(cs.display) || !box.width) continue;
+      const left = box.left + of('paddingLeft', 'borderLeftWidth'), right = box.right - of('paddingRight', 'borderRightWidth'), centred = /center|right|end/.test(cs.textAlign);
+      range.selectNodeContents(h);
+      const rects = [...range.getClientRects()].filter(r => r.width > 0), lines = new Map();
+      for (const f of own) {
+        const y = f.getBoundingClientRect().bottom, key = Math.round(y);
+        const line = [...lines.values()].find(l => Math.abs(l.y - y) < 3) || { y, list: [] };
+        line.list.push(f);
+        lines.set(key, line);
+      }
+      for (const { y, list } of lines.values()) {
+        const on = rects.filter(r => r.top <= y + 1 && r.bottom >= y - 1);
+        const from = on.length ? Math.min(...on.map(r => r.left)) : left, to = on.length ? Math.max(...on.map(r => r.right)) : left;
+        puts.push([list, (right - to + (centred ? from - left : 0)) / z - 0.5, centred ? 2 : 1]);
+      }
+    }
+    puts.forEach(([list, room, more]) => { if (room > 0) share(list, room, more); });
+  }
   // The glue of each line, and the marks that carry it.
   function apply({ el, out, own, line, fil, displays }, tex) {
     if (!out.length && !displays.length) return;
@@ -9431,23 +9564,26 @@ hx.typeset = (() => {
     const puts = [];
     let slack = own.space[2];
     for (const run of out) {
-      const { items, at, first, wide, last } = run;
+      const { items, at, widths, wide, last } = run;
       let from = 0, depth = 0;
       at.forEach((b, k) => {
         let s = from;
-        while (s < items.length && items[s].t !== 0) s++;
+        while (s < items.length && items[s].t !== 0 && !(k === 0 && items[s].fill)) s++;
         const stop = b.i, tail = k === at.length - 1;
         let w = 0, st = 0, sh = 0, spaces = 0, stretch = 0, up = 0, down = 0, e = 0;
+        const fills = [];
         for (let i = s; i < stop; i++) {
           const it = items[i];
           if (it.t < 2) w += it.w;
           if (it.t === 1) { st += it.st; sh += it.sh; if (!it.mu && !it.zh) spaces++; }
           if (it.exp) e += it.w;
+          if (it.fill) fills.push(it.el);
           if (it.math) { up = Math.max(up, it.up); down = Math.max(down, it.down); }
         }
         const brk = items[stop], hy = !tail && brk.t === 2 && brk.hy;
         if (hy) w += brk.w;
-        const room = (k === 0 ? first : wide) - w;
+        let room = widths(k) - w;
+        if (fills.length && room > 0) room -= share(fills, room, fil ? 2 : tail ? 1 : 0);
         if (room < 0 && spaces) slack = Math.max(slack, -room / spaces);
         // Wider after a full stop: the browser gives all spaces the same.
         // microtype: what is missing or too much is first shared by the letters,
@@ -9471,7 +9607,7 @@ hx.typeset = (() => {
           puts.push({ at: brk.at, el: () => { const f = document.createDocumentFragment(); if (loose) { const m = make('pg-sf'); m.style.marginLeft = -loose.toFixed(2) + 'px'; f.append(m); } if (hy) f.append(make('pg-hy')); const br = make('pg-br', 'br'); br.stretch = stretch; f.append(br); return f; } });
         } else if (!fil) {
           // The last line keeps its spaces: a filler takes up the rest.
-          run.used = (k === 0 ? wide - first : 0) + w;
+          run.used = wide - widths(k) + w;
           run.depth = depth;
           const rest = room - 0.01;
           puts.push({ after: last, el: () => { const m = make('pg-fill'); m.style.width = Math.max(0, rest).toFixed(2) + 'px'; return m; } });
@@ -9539,6 +9675,7 @@ hx.typeset = (() => {
     el.querySelectorAll('.pg-br, .pg-hy, .pg-sf, .pg-up, .pg-fill').forEach(m => m.remove());
     el.querySelectorAll('.pg-x').forEach(x => x.replaceWith(...x.childNodes));
     el.normalize();
+    el.querySelectorAll('.latex-fill').forEach(f => { f.style.width = ''; });
     el.classList.remove('pg-tex', 'pg-ragged');
     el.style.wordSpacing = '';
   }
@@ -9546,7 +9683,7 @@ hx.typeset = (() => {
   // Widths measured before a font was there are wrong.
   const forget = () => fonts.clear();
 
-  return { lines, clear, hyphens, forget };
+  return { lines, fills, clear, hyphens, forget };
 })();
 
 // ── src/pages.js ──
@@ -9576,7 +9713,8 @@ hx.typeset = (() => {
 //   hx.paging.late(box)               true if fonts have come since its pages were set
 //   hx.paging.prepare(box, setup)     wraps freshly rendered HTML (before HaTeX.enhance)
 //   hx.paging.patch(box, html, setup, keep) the same paper with changes: keeps what is equal
-//   hx.paging.paginate(box, ms)       deals it out over sheets; with ms, stops after that time
+//   hx.paging.paginate(box, ms, pause) deals it out over sheets; with ms, stops after that time:
+//                                     at the end of a page, or with `pause` in the middle of one
 //   hx.paging.unfinished(box)         true if it stopped: the next paginate goes on from there
 //   hx.paging.touched(box, el)        el changed its size: the next paginate starts from there
 //   hx.paging.onchange = (box) => {}  asked when a height changed
@@ -9619,7 +9757,8 @@ hx.paging = (() => {
     const page = setup, mark = markOf(box.innerHTML), { blocks, cols, sigs } = blocksOf(box);
     const old = states.get(box);
     if (old) old.watch.disconnect();
-    const host = make('a4-host'), stack = make(`a4-stack latex-page ${page.classes.filter(c => c !== 'two').join(' ')}`), flow = make('a4-flow');
+    const host = make('a4-host'), stack = make(`a4-stack latex-page ${page.classes.filter(c => c !== 'two').join(' ')}`), flow = make('a4-flow'), bench = make('a4-bench'), store = make('a4-flow');
+    store.hidden = true;
     for (const [k, v] of Object.entries(page.vars)) stack.style.setProperty(k, v);
     const px2 = (v) => v.toFixed(2) + 'px';
     for (const [k, v] of Object.entries({ w: page.width, h: page.height, top: page.top, left: page.left, low: page.height - page.top - page.textHeight, tw: page.textWidth, cw: page.columnWidth, sep: page.columnSep, foot: page.height - page.top - page.textHeight - page.foot })) stack.style.setProperty('--a4-' + k, px2(v));
@@ -9658,12 +9797,13 @@ hx.paging = (() => {
     const whole = !!flow.querySelector(WHOLE);
     flow.hidden = !whole;
     box.toggleAttribute('data-hatex-pages', !whole);
-    stack.append(flow);
+    bench.append(flow);
+    stack.append(bench, store);
     host.append(stack);
     box.replaceChildren(host);
     box.classList.add('a4');
     const two = cols && !(blocks[0] && turnOf(blocks[0]) === 1);
-    const state = { whole, mark, cols, sigs, host, stack, flow, two, page, notes, low, blocks, tails: [], glued: [], sheets: [], saves: [], fed: new Map(), fitted: new WeakSet(), heights: new Map() };
+    const state = { whole, mark, cols, sigs, host, stack, flow, bench, store, run: null, two, page, notes, low, blocks, tails: [], glued: [], sheets: [], saves: [], fed: new Map(), fitted: new WeakSet(), heights: new Map() };
     // A note is set as wide as the column its reference stands in.
     let wide = !two;
     const where = new Map();
@@ -9685,6 +9825,7 @@ hx.paging = (() => {
   function patch(box, html, setup, keep) {
     const st = states.get(box);
     if (!st || st.whole || !st.sheets.length || JSON.stringify(setup) !== JSON.stringify(st.page)) return false;
+    halt(st);
     const mark = markOf(html), fresh = make('');
     fresh.innerHTML = mark && st.mark ? html.split(mark + '-').join(st.mark + '-') : html;
     const next = blocksOf(fresh), all = (b, sel) => (b.nodeType === 1 ? [...(b.matches(sel) ? [b] : []), ...b.querySelectorAll(sel)] : []);
@@ -9786,6 +9927,7 @@ hx.paging = (() => {
     all.forEach(e => (e.closest('.latex-bib') ? bib : text).push(e));
     hx.typeset.lines(text, page.tex, between);
     if (bib.length) hx.typeset.lines(bib, { ...page.tex, tolerance: 9999, emergency: 3 * page.tex.size, french: true });
+    hx.typeset.fills(blocks);
   }
 
   // The number of columns that start here (\onecolumn, \twocolumn), or 0.
@@ -9873,24 +10015,59 @@ hx.paging = (() => {
   function touched(box, el) {
     const st = states.get(box);
     if (!st) return false;
-    if (st.unfinished && st.flow.contains(el) && ![...st.fed.keys()].some(b => b.contains(el))) return false;
+    if ((st.unfinished && st.flow.contains(el) || st.run && (st.flow.contains(el) || st.store.contains(el))) && ![...st.fed.keys()].some(b => b.contains(el))) return false;
     const at = (n) => { for (let e = n; e && e !== st.stack; e = e.parentNode) if (st.fed.has(e)) return st.fed.get(e); return 0; };
     const from = el.matches('.a4-col, .a4-top') ? Math.min(...[...el.children].filter(c => st.fed.has(c)).map(at), st.sheets.indexOf(el.closest('.a4-sheet'))) : at(el);
     st.from = Math.min(st.from === undefined ? Infinity : st.from, Math.max(0, from));
     return true;
   }
 
-  function paginate(box, ms) {
-    const began = performance.now(), st = states.get(box);
+  // Pages are made by a generator (`making`), which may rest between two
+  // lots of blocks: a page full of formulas has tens of thousands of elements,
+  // and laying them out at once would hold up the reader. What has been laid
+  // out stays in the flow, out of sight, until it goes on.
+  function paginate(box, ms, pause) {
+    const st = states.get(box);
     if (!st || !st.host.isConnected || !box.clientWidth) return false;
-    const { stack, flow, page } = st;
+    const { stack } = st, until = ms ? performance.now() + ms : Infinity;
     st.host.style.height = rect(st.host).height + 'px'; // the scroll position stays valid meanwhile
     stack.style.transform = 'none';
+    st.bench.classList.add('ready');
     // New ones have come. With others still on their way, all are used at once.
     const faces = loaded(), anew = st.faces !== undefined && st.faces !== faces && document.fonts.status !== 'loading';
+    if (anew || st.from !== undefined) halt(st);
     if (anew || st.faces === undefined) st.faces = faces;
     if (faces !== measured) hx.typeset.forget();
     measured = faces;
+    const run = st.run || { make: making(st, anew) };
+    st.run = null;
+    run.until = until;
+    st.clock = run;
+    let step;
+    do step = run.make.next(); while (!step.done && !(pause && performance.now() > until));
+    if (!step.done) { st.run = run; run.rest(); }
+    box.setAttribute('data-hatex-pages', ''); // HaTeX.layout leaves them alone
+    fit(box);
+    if (step.done) st.heights.forEach((h, el) => st.watch.observe(el));
+    return true;
+  }
+  // Something else happens before a page is done: it is taken apart again,
+  // and set from its start later.
+  function halt(st) {
+    if (!st.run) return;
+    const at = st.sheets.length - 1, saved = st.saves[at];
+    st.run = null;
+    undo(st, at);
+    st.saves[at] = saved;
+    [...saved.rest, ...saved.waiting, ...saved.waitingWide].forEach(clean);
+    st.flow.replaceChildren(...saved.waiting, ...saved.waitingWide, ...saved.rest);
+    st.flow.hidden = true;
+    st.store.replaceChildren();
+    st.unfinished = true;
+    st.from = Math.min(st.from === undefined ? Infinity : st.from, at);
+  }
+  function* making(st, anew) {
+    const { stack, flow, page } = st;
 
     // Only from the page on that something changed on, if that is known.
     const first = anew || !st.from || !st.saves[st.from] ? 0 : st.from, saved = first ? st.saves[first] : null;
@@ -9899,7 +10076,7 @@ hx.paging = (() => {
     st.unfinished = false;
     if (saved) { undo(st, first); if (!on) [...saved.rest, ...saved.waiting, ...saved.waitingWide].forEach(clean); } else join(st);
     if (anew) resetLines(st);
-    stack.append(flow);
+    stack.append(st.bench, st.store);
     flow.hidden = false;
 
     // ── What the page builder knows between two pages ──
@@ -9908,6 +10085,7 @@ hx.paging = (() => {
     // follows it, and measuring a long paper anew for every column is slow.
     const rest = saved ? [...saved.rest] : [...flow.children];
     const waiting = saved ? [...saved.waiting] : [], waitingWide = saved ? [...saved.waitingWide] : []; // floats on their way to a column, to a page top
+    st.store.replaceChildren(...rest); // in the document, for the figures that come
     flow.replaceChildren();
     const noteOf = saved ? new Map(saved.noteOf) : new Map(); // the notes still to come, by the id of their reference
     let carried = saved ? [...saved.carried] : [];            // those that found no room in their column
@@ -9935,7 +10113,7 @@ hx.paging = (() => {
       sheet.innerHTML = '<div class="a4-head"></div><div class="a4-body"><div class="a4-top"></div><div class="a4-cols"></div></div><div class="a4-num"></div>';
       sheet.number = ++number;
       sheet.digits = digits;
-      stack.insertBefore(sheet, flow);
+      stack.insertBefore(sheet, st.bench);
       st.sheets.push(sheet);
       full = room = sheet.querySelector('.a4-body').clientHeight;
     };
@@ -9943,31 +10121,38 @@ hx.paging = (() => {
     const renumber = (node) => { sheet.number = number = +node.dataset.page; if (node.dataset.style) digits = node.dataset.style; sheet.digits = digits; node.remove(); };
 
     // Lays out the next blocks, up to where the number of columns changes.
-    const feed = () => {
-      const more = [];
-      let bottom = flow.lastElementChild ? rect(flow.lastElementChild).bottom : rect(flow).top;
+    // A few at a time, by the number of their elements.
+    const LOT = 1500, weigh = (b) => b.getElementsByTagName('*').length;
+    function* feed() {
       const goal = rect(flow).top + 1.3 * (full || page.height);
-      while (rest.length && (!more.length || bottom < goal)) {
+      let took = false;
+      while (rest.length && (!took || rect(flow.lastElementChild).bottom < goal)) {
+        took = true;
         let n = rest.slice(0, 6).findIndex(turnOf);
         if (n === 0) { if (!flow.firstElementChild) flow.append(rest.shift()); break; }
         if (n < 0) n = 6;
         // A very long block comes in parts, as if it were cut there already.
-        for (let k = 0; k < Math.min(n, rest.length); k++) {
-          const tail = hx.cuts.chop(rest[k], 8);
+        for (let k = 0, sum = 0; k < Math.min(n, rest.length); k++) {
+          const tail = hx.cuts.chop(rest[k], 8, LOT);
           if (tail) { st.tails.push({ head: rest[k], tail }); rest.splice(k + 1, 0, tail); n = k + 1; }
+          if ((sum += weigh(rest[k])) > LOT) n = k + 1;
         }
-        const part = rest.splice(0, n);
-        flow.append(...part);
-        more.push(...part);
-        bottom = rect(part[part.length - 1]).bottom;
+        const more = rest.splice(0, n);
+        flow.append(...more);
+        const at = Math.max(0, st.sheets.length - 1);
+        more.forEach(b => { if (!st.fed.has(b)) st.fed.set(b, at); });
+        yield* setLot(more);
+        yield;
       }
-      const at = Math.max(0, st.sheets.length - 1);
-      more.forEach(b => { if (!st.fed.has(b)) st.fed.set(b, at); });
+    }
+    // Everything in new blocks that depends on the width: tables, formulas, lines.
+    function* setLot(more) {
       hangHeadings(more);
       fitTables(more);
       const maths = more.flatMap(b => [...(b.matches('.katex-display') ? [b] : []), ...b.querySelectorAll('.katex-display')]).filter(d => !d.matches('.pg-still'));
       const fresh = maths.filter(d => !st.fitted.has(d));
       if (!st.whole && fresh.length) hx.fitDisplays(fresh);
+      if (fresh.some(d => d.style.zoom && weigh(d) > 2 * LOT)) yield; // it is laid out once more now
       // Measured once, before the lines are set: what comes after must not make
       // the browser look into the formulas again.
       let rows = [];
@@ -9975,7 +10160,7 @@ hx.paging = (() => {
       more.forEach(b => { const was = b.previousElementSibling, title = b.matches('.hatex-titleblock') ? b : was && was.matches('.with-abstract') ? was : null; if (title) underTitle(title, page); });
       const parts = rows.flatMap(([d, how]) => hx.cuts.divide(d, how));
       [...fresh, ...parts].forEach(d => st.fitted.add(d));
-    };
+    }
 
     // The notes, measured in a column of their own.
     const NOTES = measureNotes(st);
@@ -10056,13 +10241,13 @@ hx.paging = (() => {
       return true;
     };
     // The title of the paper, and one that starts a page further on.
-    const placeTitles = () => {
+    const placeTitles = function* () {
       const head = (el) => (turnOf(el) ? false : el.matches('.latex-break') ? el.dataset.break === 'number' || (!clear && !waiting.length) : st.sheets.length === 1 ? isSpan(el) || !heightOn(el) : isSpan(el) && !isFloat(el) && !clear);
       while (flow.firstElementChild && head(flow.firstElementChild) && !waitingWide.length) {
         const el = flow.firstElementChild;
-        if (el.matches('.latex-break')) { if (el.dataset.break === 'number') renumber(el); else el.remove(); if (rest.length) feed(); continue; }
+        if (el.matches('.latex-break')) { if (el.dataset.break === 'number') renumber(el); else el.remove(); if (rest.length) yield* feed(); continue; }
         if (!across(el)) break;
-        if (!flow.firstElementChild && rest.length) feed();
+        if (!flow.firstElementChild && rest.length) yield* feed();
       }
     };
 
@@ -10231,11 +10416,11 @@ hx.paging = (() => {
 
     // Takes blocks from the flow until the column is full. What is left over
     // stays in the flow.
-    const takeText = (c) => {
+    const takeText = function* (c) {
       let node = flow.firstElementChild;
       if (node) setLimit(c);
       while (node) {
-        if (!node.nextElementSibling && rest.length) feed();
+        if (!node.nextElementSibling && rest.length) yield* feed();
         const next = node.nextElementSibling;
         if (node.matches('.latex-break')) {
           if (atBreak(c, node)) break;
@@ -10300,22 +10485,31 @@ hx.paging = (() => {
       for (const [el, prop, by] of set) el.style.setProperty(prop, by.toFixed(2) + 'px', 'important');
     };
     // Fills one column. Returns false when the rest of the page stays empty.
-    const fill = (col, floatsOnly) => {
-      feed();
+    const fill = function* (col, floatsOnly) {
+      yield* feed();
       const c = openColumn(col);
       if (waiting.length) placeWaiting(c, floatsOnly || !textLeft());
       c.used = col.offsetHeight;
       if (floatsOnly || c.only) c.more = textLeft();
-      else takeText(c);
+      else yield* takeText(c);
       closeColumn(c);
       return c.open;
     };
 
     // ── Page after page ──
-    let last = -1;
+    let last = -1, settled = first;
+    // At rest in the middle of a page: those before it are done.
+    st.clock.rest = () => {
+      st.store.append(...[...waiting, ...waitingWide, ...rest].filter(b => !b.isConnected));
+      sheet.classList.add('a4-part');
+      if (st.sheets.length - 1 <= settled) return;
+      print(st);
+      settleSheets(st, settled, full, st.sheets.length - 1);
+      settled = st.sheets.length - 1;
+    };
     while (textLeft() || waiting.length || waitingWide.length || carried.length) {
       save();
-      if (ms && st.sheets.length > first && performance.now() - began > ms) { st.unfinished = true; break; }
+      if (st.sheets.length > first && performance.now() > st.clock.until) { st.unfinished = true; break; }
       const left = carried.length * 1e-3 + rest.length + flow.childElementCount + waiting.length + waitingWide.length + st.tails.length * 1e4;
       newSheet();
       if (left === last || st.sheets.length > 1500) { // cannot happen; but never loop, and never lose anything
@@ -10323,7 +10517,7 @@ hx.paging = (() => {
         break;
       }
       last = left;
-      feed();
+      yield* feed();
       const front = () => flow.firstElementChild, waits = waiting.length + waitingWide.length > 0;
       const floats = waits && (clear || !!(front() && turnOf(front())));
       clear = floats;
@@ -10332,29 +10526,29 @@ hx.paging = (() => {
         const el = front(), turns = turnOf(el);
         if (el.dataset.break === 'number') renumber(el); else el.remove();
         if (turns) { two = turns === 2; for (const e of [sheet, flow]) e.classList.toggle('two', two); }
-        if (rest.length) feed();
+        if (rest.length) yield* feed();
       }
       if (!textLeft() && !waits && !carried.length && st.sheets.length > 1) { st.sheets.pop().remove(); break; }
       placeWide(floats || !textLeft());
-      if (two) placeTitles();
+      if (two) yield* placeTitles();
       sheet.querySelectorAll('.a4-top [id*="-fnref"]').forEach(e => { const n = noteOf.get(e.id); if (n) { carried.push(n); noteOf.delete(e.id); } });
       if (room < 60) continue;
       const cols = sheet.querySelector('.a4-cols');
       for (let k = 0, open = true; k < (two ? 2 : 1); k++) {
         const col = make('a4-col');
         cols.append(col);
-        if (open) open = fill(col, floats);
+        if (open) open = yield* fill(col, floats);
       }
     }
     if (!st.sheets.length) newSheet();
     flow.hidden = true;
     if (st.unfinished) { flow.append(...waiting, ...waitingWide, ...rest); st.from = st.sheets.length; }
+    st.sheets.forEach(s => s.classList.remove('a4-part'));
+    st.store.replaceChildren();
+    // The ACM reference says how many pages there are.
+    if (!st.unfinished) st.sheets[0].querySelectorAll('[data-pages]').forEach(e => { e.textContent = `${st.sheets.length}\u00a0page${st.sheets.length === 1 ? '' : 's'}`; });
     print(st);
-    settleSheets(st, first, full);
-    box.setAttribute('data-hatex-pages', ''); // HaTeX.layout leaves them alone
-    fit(box);
-    st.heights.forEach((h, el) => st.watch.observe(el));
-    return true;
+    settleSheets(st, settled, full);
   }
 
   // Once measured, a formula keeps its size and the browser leaves out what is
@@ -10420,9 +10614,9 @@ hx.paging = (() => {
     return st.noteSpace;
   }
   // Remembers how tall everything is, to notice when something changes.
-  function settleSheets(st, from, full) {
+  function settleSheets(st, from, full, to) {
     const size = (s) => [...s.querySelectorAll('.a4-top, .a4-col')].map(el => [el, el.offsetHeight]);
-    st.sheets.slice(from).map(s => [s, size(s)]).forEach(([s, all]) => {
+    st.sheets.slice(from, to).map(s => [s, size(s)]).forEach(([s, all]) => {
       let top = 0, most = 0;
       for (const [el, h] of all) {
         st.heights.set(el, h);
@@ -10478,7 +10672,8 @@ hx.paging = (() => {
     st.host.style.height = st.stack.offsetHeight * scale + 'px';
   }
 
-  const sheets = (box) => (states.get(box) || { sheets: [] }).sheets;
+  // Without the one that is being made.
+  const sheets = (box) => { const st = states.get(box); return !st ? [] : st.run ? st.sheets.slice(0, -1) : st.sheets; };
   // The sheet that crosses the middle of what scrolls the box.
   function page(box, scroller = box) {
     const all = sheets(box), mid = (scroller === document.scrollingElement ? 0 : rect(scroller).top) + scroller.clientHeight / 2;
@@ -10494,7 +10689,7 @@ hx.paging = (() => {
     box.removeAttribute('data-hatex-pages');
   }
 
-  const unfinished = (box) => !!(states.get(box) || {}).unfinished;
+  const unfinished = (box) => { const st = states.get(box); return !!st && (st.unfinished || !!st.run); };
   const api = { fonts, faces, late, prepare, patch, paginate, unfinished, touched, fit, sheets, page, leave, onchange: null };
   return api;
 })();
@@ -10581,11 +10776,12 @@ hx.paging = (() => {
       clearTimeout(next);
       if (closed || !standing) return;
       const began = performance.now(), here = from || place(), host = box.querySelector('.a4-host');
+      const on = !until && !dirty && engine.unfinished(box); // in the background: it may rest anywhere
       const enough = until || (here ? () => here.some(p => onSheet(p.el)) : () => true);
       if (host && !holding) holding = host.getBoundingClientRect().height; // or the scroll position would be cut off
       dirty = false;
       do {
-        if (!engine.paginate(box, until === whole ? 0 : o.step || (here ? STEP / 4 : STEP))) { dirty = true; return; } // it can't be seen now
+        if (!engine.paginate(box, until === whole ? 0 : o.step || (here || on ? STEP / 4 : STEP), on)) { dirty = true; return; } // it can't be seen now
       } while (engine.unfinished(box) && !enough());
       const more = engine.unfinished(box);
       if (host) host.style.minHeight = more && here ? holding + 'px' : '';
@@ -11325,6 +11521,7 @@ hx.paging = (() => {
       columnize(root);
       fitDisplays(root);
       fitBoxesNow(root);
+      hx.typeset.fills([root]);
       root.querySelectorAll('.hatex-deck').forEach(fitDeck);
     });
   }
@@ -12235,7 +12432,7 @@ hx.paging = (() => {
 
   hx.fitDisplays = fitDisplays;
   const HaTeX = {
-    version: '3.8.0',
+    version: '3.9.0',
     Error: hx.Error,
     toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, pages, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,

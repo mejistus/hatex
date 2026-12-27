@@ -24,7 +24,8 @@
 //   hx.paging.late(box)               true if fonts have come since its pages were set
 //   hx.paging.prepare(box, setup)     wraps freshly rendered HTML (before HaTeX.enhance)
 //   hx.paging.patch(box, html, setup, keep) the same paper with changes: keeps what is equal
-//   hx.paging.paginate(box, ms)       deals it out over sheets; with ms, stops after that time
+//   hx.paging.paginate(box, ms, pause) deals it out over sheets; with ms, stops after that time:
+//                                     at the end of a page, or with `pause` in the middle of one
 //   hx.paging.unfinished(box)         true if it stopped: the next paginate goes on from there
 //   hx.paging.touched(box, el)        el changed its size: the next paginate starts from there
 //   hx.paging.onchange = (box) => {}  asked when a height changed
@@ -67,7 +68,8 @@ hx.paging = (() => {
     const page = setup, mark = markOf(box.innerHTML), { blocks, cols, sigs } = blocksOf(box);
     const old = states.get(box);
     if (old) old.watch.disconnect();
-    const host = make('a4-host'), stack = make(`a4-stack latex-page ${page.classes.filter(c => c !== 'two').join(' ')}`), flow = make('a4-flow');
+    const host = make('a4-host'), stack = make(`a4-stack latex-page ${page.classes.filter(c => c !== 'two').join(' ')}`), flow = make('a4-flow'), bench = make('a4-bench'), store = make('a4-flow');
+    store.hidden = true;
     for (const [k, v] of Object.entries(page.vars)) stack.style.setProperty(k, v);
     const px2 = (v) => v.toFixed(2) + 'px';
     for (const [k, v] of Object.entries({ w: page.width, h: page.height, top: page.top, left: page.left, low: page.height - page.top - page.textHeight, tw: page.textWidth, cw: page.columnWidth, sep: page.columnSep, foot: page.height - page.top - page.textHeight - page.foot })) stack.style.setProperty('--a4-' + k, px2(v));
@@ -106,12 +108,13 @@ hx.paging = (() => {
     const whole = !!flow.querySelector(WHOLE);
     flow.hidden = !whole;
     box.toggleAttribute('data-hatex-pages', !whole);
-    stack.append(flow);
+    bench.append(flow);
+    stack.append(bench, store);
     host.append(stack);
     box.replaceChildren(host);
     box.classList.add('a4');
     const two = cols && !(blocks[0] && turnOf(blocks[0]) === 1);
-    const state = { whole, mark, cols, sigs, host, stack, flow, two, page, notes, low, blocks, tails: [], glued: [], sheets: [], saves: [], fed: new Map(), fitted: new WeakSet(), heights: new Map() };
+    const state = { whole, mark, cols, sigs, host, stack, flow, bench, store, run: null, two, page, notes, low, blocks, tails: [], glued: [], sheets: [], saves: [], fed: new Map(), fitted: new WeakSet(), heights: new Map() };
     // A note is set as wide as the column its reference stands in.
     let wide = !two;
     const where = new Map();
@@ -133,6 +136,7 @@ hx.paging = (() => {
   function patch(box, html, setup, keep) {
     const st = states.get(box);
     if (!st || st.whole || !st.sheets.length || JSON.stringify(setup) !== JSON.stringify(st.page)) return false;
+    halt(st);
     const mark = markOf(html), fresh = make('');
     fresh.innerHTML = mark && st.mark ? html.split(mark + '-').join(st.mark + '-') : html;
     const next = blocksOf(fresh), all = (b, sel) => (b.nodeType === 1 ? [...(b.matches(sel) ? [b] : []), ...b.querySelectorAll(sel)] : []);
@@ -234,6 +238,7 @@ hx.paging = (() => {
     all.forEach(e => (e.closest('.latex-bib') ? bib : text).push(e));
     hx.typeset.lines(text, page.tex, between);
     if (bib.length) hx.typeset.lines(bib, { ...page.tex, tolerance: 9999, emergency: 3 * page.tex.size, french: true });
+    hx.typeset.fills(blocks);
   }
 
   // The number of columns that start here (\onecolumn, \twocolumn), or 0.
@@ -321,24 +326,59 @@ hx.paging = (() => {
   function touched(box, el) {
     const st = states.get(box);
     if (!st) return false;
-    if (st.unfinished && st.flow.contains(el) && ![...st.fed.keys()].some(b => b.contains(el))) return false;
+    if ((st.unfinished && st.flow.contains(el) || st.run && (st.flow.contains(el) || st.store.contains(el))) && ![...st.fed.keys()].some(b => b.contains(el))) return false;
     const at = (n) => { for (let e = n; e && e !== st.stack; e = e.parentNode) if (st.fed.has(e)) return st.fed.get(e); return 0; };
     const from = el.matches('.a4-col, .a4-top') ? Math.min(...[...el.children].filter(c => st.fed.has(c)).map(at), st.sheets.indexOf(el.closest('.a4-sheet'))) : at(el);
     st.from = Math.min(st.from === undefined ? Infinity : st.from, Math.max(0, from));
     return true;
   }
 
-  function paginate(box, ms) {
-    const began = performance.now(), st = states.get(box);
+  // Pages are made by a generator (`making`), which may rest between two
+  // lots of blocks: a page full of formulas has tens of thousands of elements,
+  // and laying them out at once would hold up the reader. What has been laid
+  // out stays in the flow, out of sight, until it goes on.
+  function paginate(box, ms, pause) {
+    const st = states.get(box);
     if (!st || !st.host.isConnected || !box.clientWidth) return false;
-    const { stack, flow, page } = st;
+    const { stack } = st, until = ms ? performance.now() + ms : Infinity;
     st.host.style.height = rect(st.host).height + 'px'; // the scroll position stays valid meanwhile
     stack.style.transform = 'none';
+    st.bench.classList.add('ready');
     // New ones have come. With others still on their way, all are used at once.
     const faces = loaded(), anew = st.faces !== undefined && st.faces !== faces && document.fonts.status !== 'loading';
+    if (anew || st.from !== undefined) halt(st);
     if (anew || st.faces === undefined) st.faces = faces;
     if (faces !== measured) hx.typeset.forget();
     measured = faces;
+    const run = st.run || { make: making(st, anew) };
+    st.run = null;
+    run.until = until;
+    st.clock = run;
+    let step;
+    do step = run.make.next(); while (!step.done && !(pause && performance.now() > until));
+    if (!step.done) { st.run = run; run.rest(); }
+    box.setAttribute('data-hatex-pages', ''); // HaTeX.layout leaves them alone
+    fit(box);
+    if (step.done) st.heights.forEach((h, el) => st.watch.observe(el));
+    return true;
+  }
+  // Something else happens before a page is done: it is taken apart again,
+  // and set from its start later.
+  function halt(st) {
+    if (!st.run) return;
+    const at = st.sheets.length - 1, saved = st.saves[at];
+    st.run = null;
+    undo(st, at);
+    st.saves[at] = saved;
+    [...saved.rest, ...saved.waiting, ...saved.waitingWide].forEach(clean);
+    st.flow.replaceChildren(...saved.waiting, ...saved.waitingWide, ...saved.rest);
+    st.flow.hidden = true;
+    st.store.replaceChildren();
+    st.unfinished = true;
+    st.from = Math.min(st.from === undefined ? Infinity : st.from, at);
+  }
+  function* making(st, anew) {
+    const { stack, flow, page } = st;
 
     // Only from the page on that something changed on, if that is known.
     const first = anew || !st.from || !st.saves[st.from] ? 0 : st.from, saved = first ? st.saves[first] : null;
@@ -347,7 +387,7 @@ hx.paging = (() => {
     st.unfinished = false;
     if (saved) { undo(st, first); if (!on) [...saved.rest, ...saved.waiting, ...saved.waitingWide].forEach(clean); } else join(st);
     if (anew) resetLines(st);
-    stack.append(flow);
+    stack.append(st.bench, st.store);
     flow.hidden = false;
 
     // ── What the page builder knows between two pages ──
@@ -356,6 +396,7 @@ hx.paging = (() => {
     // follows it, and measuring a long paper anew for every column is slow.
     const rest = saved ? [...saved.rest] : [...flow.children];
     const waiting = saved ? [...saved.waiting] : [], waitingWide = saved ? [...saved.waitingWide] : []; // floats on their way to a column, to a page top
+    st.store.replaceChildren(...rest); // in the document, for the figures that come
     flow.replaceChildren();
     const noteOf = saved ? new Map(saved.noteOf) : new Map(); // the notes still to come, by the id of their reference
     let carried = saved ? [...saved.carried] : [];            // those that found no room in their column
@@ -383,7 +424,7 @@ hx.paging = (() => {
       sheet.innerHTML = '<div class="a4-head"></div><div class="a4-body"><div class="a4-top"></div><div class="a4-cols"></div></div><div class="a4-num"></div>';
       sheet.number = ++number;
       sheet.digits = digits;
-      stack.insertBefore(sheet, flow);
+      stack.insertBefore(sheet, st.bench);
       st.sheets.push(sheet);
       full = room = sheet.querySelector('.a4-body').clientHeight;
     };
@@ -391,31 +432,38 @@ hx.paging = (() => {
     const renumber = (node) => { sheet.number = number = +node.dataset.page; if (node.dataset.style) digits = node.dataset.style; sheet.digits = digits; node.remove(); };
 
     // Lays out the next blocks, up to where the number of columns changes.
-    const feed = () => {
-      const more = [];
-      let bottom = flow.lastElementChild ? rect(flow.lastElementChild).bottom : rect(flow).top;
+    // A few at a time, by the number of their elements.
+    const LOT = 1500, weigh = (b) => b.getElementsByTagName('*').length;
+    function* feed() {
       const goal = rect(flow).top + 1.3 * (full || page.height);
-      while (rest.length && (!more.length || bottom < goal)) {
+      let took = false;
+      while (rest.length && (!took || rect(flow.lastElementChild).bottom < goal)) {
+        took = true;
         let n = rest.slice(0, 6).findIndex(turnOf);
         if (n === 0) { if (!flow.firstElementChild) flow.append(rest.shift()); break; }
         if (n < 0) n = 6;
         // A very long block comes in parts, as if it were cut there already.
-        for (let k = 0; k < Math.min(n, rest.length); k++) {
-          const tail = hx.cuts.chop(rest[k], 8);
+        for (let k = 0, sum = 0; k < Math.min(n, rest.length); k++) {
+          const tail = hx.cuts.chop(rest[k], 8, LOT);
           if (tail) { st.tails.push({ head: rest[k], tail }); rest.splice(k + 1, 0, tail); n = k + 1; }
+          if ((sum += weigh(rest[k])) > LOT) n = k + 1;
         }
-        const part = rest.splice(0, n);
-        flow.append(...part);
-        more.push(...part);
-        bottom = rect(part[part.length - 1]).bottom;
+        const more = rest.splice(0, n);
+        flow.append(...more);
+        const at = Math.max(0, st.sheets.length - 1);
+        more.forEach(b => { if (!st.fed.has(b)) st.fed.set(b, at); });
+        yield* setLot(more);
+        yield;
       }
-      const at = Math.max(0, st.sheets.length - 1);
-      more.forEach(b => { if (!st.fed.has(b)) st.fed.set(b, at); });
+    }
+    // Everything in new blocks that depends on the width: tables, formulas, lines.
+    function* setLot(more) {
       hangHeadings(more);
       fitTables(more);
       const maths = more.flatMap(b => [...(b.matches('.katex-display') ? [b] : []), ...b.querySelectorAll('.katex-display')]).filter(d => !d.matches('.pg-still'));
       const fresh = maths.filter(d => !st.fitted.has(d));
       if (!st.whole && fresh.length) hx.fitDisplays(fresh);
+      if (fresh.some(d => d.style.zoom && weigh(d) > 2 * LOT)) yield; // it is laid out once more now
       // Measured once, before the lines are set: what comes after must not make
       // the browser look into the formulas again.
       let rows = [];
@@ -423,7 +471,7 @@ hx.paging = (() => {
       more.forEach(b => { const was = b.previousElementSibling, title = b.matches('.hatex-titleblock') ? b : was && was.matches('.with-abstract') ? was : null; if (title) underTitle(title, page); });
       const parts = rows.flatMap(([d, how]) => hx.cuts.divide(d, how));
       [...fresh, ...parts].forEach(d => st.fitted.add(d));
-    };
+    }
 
     // The notes, measured in a column of their own.
     const NOTES = measureNotes(st);
@@ -504,13 +552,13 @@ hx.paging = (() => {
       return true;
     };
     // The title of the paper, and one that starts a page further on.
-    const placeTitles = () => {
+    const placeTitles = function* () {
       const head = (el) => (turnOf(el) ? false : el.matches('.latex-break') ? el.dataset.break === 'number' || (!clear && !waiting.length) : st.sheets.length === 1 ? isSpan(el) || !heightOn(el) : isSpan(el) && !isFloat(el) && !clear);
       while (flow.firstElementChild && head(flow.firstElementChild) && !waitingWide.length) {
         const el = flow.firstElementChild;
-        if (el.matches('.latex-break')) { if (el.dataset.break === 'number') renumber(el); else el.remove(); if (rest.length) feed(); continue; }
+        if (el.matches('.latex-break')) { if (el.dataset.break === 'number') renumber(el); else el.remove(); if (rest.length) yield* feed(); continue; }
         if (!across(el)) break;
-        if (!flow.firstElementChild && rest.length) feed();
+        if (!flow.firstElementChild && rest.length) yield* feed();
       }
     };
 
@@ -679,11 +727,11 @@ hx.paging = (() => {
 
     // Takes blocks from the flow until the column is full. What is left over
     // stays in the flow.
-    const takeText = (c) => {
+    const takeText = function* (c) {
       let node = flow.firstElementChild;
       if (node) setLimit(c);
       while (node) {
-        if (!node.nextElementSibling && rest.length) feed();
+        if (!node.nextElementSibling && rest.length) yield* feed();
         const next = node.nextElementSibling;
         if (node.matches('.latex-break')) {
           if (atBreak(c, node)) break;
@@ -748,22 +796,31 @@ hx.paging = (() => {
       for (const [el, prop, by] of set) el.style.setProperty(prop, by.toFixed(2) + 'px', 'important');
     };
     // Fills one column. Returns false when the rest of the page stays empty.
-    const fill = (col, floatsOnly) => {
-      feed();
+    const fill = function* (col, floatsOnly) {
+      yield* feed();
       const c = openColumn(col);
       if (waiting.length) placeWaiting(c, floatsOnly || !textLeft());
       c.used = col.offsetHeight;
       if (floatsOnly || c.only) c.more = textLeft();
-      else takeText(c);
+      else yield* takeText(c);
       closeColumn(c);
       return c.open;
     };
 
     // ── Page after page ──
-    let last = -1;
+    let last = -1, settled = first;
+    // At rest in the middle of a page: those before it are done.
+    st.clock.rest = () => {
+      st.store.append(...[...waiting, ...waitingWide, ...rest].filter(b => !b.isConnected));
+      sheet.classList.add('a4-part');
+      if (st.sheets.length - 1 <= settled) return;
+      print(st);
+      settleSheets(st, settled, full, st.sheets.length - 1);
+      settled = st.sheets.length - 1;
+    };
     while (textLeft() || waiting.length || waitingWide.length || carried.length) {
       save();
-      if (ms && st.sheets.length > first && performance.now() - began > ms) { st.unfinished = true; break; }
+      if (st.sheets.length > first && performance.now() > st.clock.until) { st.unfinished = true; break; }
       const left = carried.length * 1e-3 + rest.length + flow.childElementCount + waiting.length + waitingWide.length + st.tails.length * 1e4;
       newSheet();
       if (left === last || st.sheets.length > 1500) { // cannot happen; but never loop, and never lose anything
@@ -771,7 +828,7 @@ hx.paging = (() => {
         break;
       }
       last = left;
-      feed();
+      yield* feed();
       const front = () => flow.firstElementChild, waits = waiting.length + waitingWide.length > 0;
       const floats = waits && (clear || !!(front() && turnOf(front())));
       clear = floats;
@@ -780,29 +837,29 @@ hx.paging = (() => {
         const el = front(), turns = turnOf(el);
         if (el.dataset.break === 'number') renumber(el); else el.remove();
         if (turns) { two = turns === 2; for (const e of [sheet, flow]) e.classList.toggle('two', two); }
-        if (rest.length) feed();
+        if (rest.length) yield* feed();
       }
       if (!textLeft() && !waits && !carried.length && st.sheets.length > 1) { st.sheets.pop().remove(); break; }
       placeWide(floats || !textLeft());
-      if (two) placeTitles();
+      if (two) yield* placeTitles();
       sheet.querySelectorAll('.a4-top [id*="-fnref"]').forEach(e => { const n = noteOf.get(e.id); if (n) { carried.push(n); noteOf.delete(e.id); } });
       if (room < 60) continue;
       const cols = sheet.querySelector('.a4-cols');
       for (let k = 0, open = true; k < (two ? 2 : 1); k++) {
         const col = make('a4-col');
         cols.append(col);
-        if (open) open = fill(col, floats);
+        if (open) open = yield* fill(col, floats);
       }
     }
     if (!st.sheets.length) newSheet();
     flow.hidden = true;
     if (st.unfinished) { flow.append(...waiting, ...waitingWide, ...rest); st.from = st.sheets.length; }
+    st.sheets.forEach(s => s.classList.remove('a4-part'));
+    st.store.replaceChildren();
+    // The ACM reference says how many pages there are.
+    if (!st.unfinished) st.sheets[0].querySelectorAll('[data-pages]').forEach(e => { e.textContent = `${st.sheets.length}\u00a0page${st.sheets.length === 1 ? '' : 's'}`; });
     print(st);
-    settleSheets(st, first, full);
-    box.setAttribute('data-hatex-pages', ''); // HaTeX.layout leaves them alone
-    fit(box);
-    st.heights.forEach((h, el) => st.watch.observe(el));
-    return true;
+    settleSheets(st, settled, full);
   }
 
   // Once measured, a formula keeps its size and the browser leaves out what is
@@ -868,9 +925,9 @@ hx.paging = (() => {
     return st.noteSpace;
   }
   // Remembers how tall everything is, to notice when something changes.
-  function settleSheets(st, from, full) {
+  function settleSheets(st, from, full, to) {
     const size = (s) => [...s.querySelectorAll('.a4-top, .a4-col')].map(el => [el, el.offsetHeight]);
-    st.sheets.slice(from).map(s => [s, size(s)]).forEach(([s, all]) => {
+    st.sheets.slice(from, to).map(s => [s, size(s)]).forEach(([s, all]) => {
       let top = 0, most = 0;
       for (const [el, h] of all) {
         st.heights.set(el, h);
@@ -926,7 +983,8 @@ hx.paging = (() => {
     st.host.style.height = st.stack.offsetHeight * scale + 'px';
   }
 
-  const sheets = (box) => (states.get(box) || { sheets: [] }).sheets;
+  // Without the one that is being made.
+  const sheets = (box) => { const st = states.get(box); return !st ? [] : st.run ? st.sheets.slice(0, -1) : st.sheets; };
   // The sheet that crosses the middle of what scrolls the box.
   function page(box, scroller = box) {
     const all = sheets(box), mid = (scroller === document.scrollingElement ? 0 : rect(scroller).top) + scroller.clientHeight / 2;
@@ -942,7 +1000,7 @@ hx.paging = (() => {
     box.removeAttribute('data-hatex-pages');
   }
 
-  const unfinished = (box) => !!(states.get(box) || {}).unfinished;
+  const unfinished = (box) => { const st = states.get(box); return !!st && (st.unfinished || !!st.run); };
   const api = { fonts, faces, late, prepare, patch, paginate, unfinished, touched, fit, sheets, page, leave, onchange: null };
   return api;
 })();

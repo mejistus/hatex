@@ -79,11 +79,12 @@
       clearTimeout(next);
       if (closed || !standing) return;
       const began = performance.now(), here = from || place(), host = box.querySelector('.a4-host');
+      const on = !until && !dirty && engine.unfinished(box); // in the background: it may rest anywhere
       const enough = until || (here ? () => here.some(p => onSheet(p.el)) : () => true);
       if (host && !holding) holding = host.getBoundingClientRect().height; // or the scroll position would be cut off
       dirty = false;
       do {
-        if (!engine.paginate(box, until === whole ? 0 : o.step || (here ? STEP / 4 : STEP))) { dirty = true; return; } // it can't be seen now
+        if (!engine.paginate(box, until === whole ? 0 : o.step || (here || on ? STEP / 4 : STEP), on)) { dirty = true; return; } // it can't be seen now
       } while (engine.unfinished(box) && !enough());
       const more = engine.unfinished(box);
       if (host) host.style.minHeight = more && here ? holding + 'px' : '';

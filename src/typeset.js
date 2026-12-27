@@ -114,8 +114,10 @@ hx.typeset = (() => {
   //   glue: w, st, sh; may break before it
   //   pen: cost, w (a hyphen's), hy; may break here
   // `at` says where in the page a break is put: { node, from } or { before }.
+  const URL_BREAK = /[.@\\/!_|;>\]),?&'+=#:]/;
   const CJK = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/;
   const NOSTART = /[、。，．：；！？）」』】》〉”’…—]/, NOEND = /[（「『【《〈“‘]/;
+  const leads = (it) => !!it.fill && /\b(?:rule|dots)\b/.test(it.el.className); // it prints something
   function itemsOf(nodes, tex) {
     const items = [];
     let factor = 1000, word = null, text = false, skipSpace = true;
@@ -140,6 +142,18 @@ hx.typeset = (() => {
         if (end > done) items.push({ t: 0, w: width(f, s.slice(0, end)) - (done ? width(f, s.slice(0, done)) : 0), text: s.slice(done, end), f, exp: !f.mono });
         done = end;
       };
+      // url.sty: a break after these, never a hyphen.
+      if (node.parentNode.closest('.latex-url')) {
+        for (let i = 0; i < s.length - 1; i++) {
+          if (!URL_BREAK.test(s[i]) || URL_BREAK.test(s[i + 1])) continue;
+          box(i + 1);
+          items.push({ t: 2, cost: s[i] === ':' ? 100 : 200, w: 0, at: { node, from: from + i + 1 } });
+        }
+        box(s.length);
+        factor = 1000;
+        text = true;
+        return;
+      }
       const re = /[-\u2010–—]+|[\u200b\u00ad]|[A-Za-z]+|[^-\u2010–—\u200b\u00adA-Za-z]+/g;
       for (let m; (m = re.exec(s));) {
         const c = m[0], end = m.index + c.length;
@@ -187,6 +201,11 @@ hx.typeset = (() => {
       if (node.nodeType !== 1 || node.nodeName === 'SCRIPT' || node.nodeName === 'STYLE') return;
       const cs = getComputedStyle(node);
       if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed' || cs.float !== 'none') return;
+      if (node.classList.contains('latex-fill')) { // \\hfill, \\hrulefill, \\dotfill
+        items.push({ t: 1, w: 0, st: 0, sh: 0, base: 0, fill: node.classList.contains('fil') ? 1 : 2, el: node, at: { before: node } });
+        factor = 1000;
+        return;
+      }
       if (node.classList.contains('katex')) {
         const parts = node.querySelectorAll('.katex-html > .base');
         const size = parseFloat(cs.fontSize);
@@ -227,7 +246,7 @@ hx.typeset = (() => {
     };
     const base = fontOf(getComputedStyle(nodes[0].parentNode));
     nodes.forEach(n => walk(n, base));
-    while (items.length && items[items.length - 1].t === 1) items.pop(); // \unskip
+    while (items.length && items[items.length - 1].t === 1 && !leads(items[items.length - 1])) items.pop(); // \unskip
     return { items, text, base };
   }
   // Puts the syllables in: a marker and the box behind it become several.
@@ -271,16 +290,17 @@ hx.typeset = (() => {
     const r = t / s;
     return r > 10.6 ? 10000 : Math.min(10000, Math.floor(100 * r * r * r + 0.5));
   };
-  // Tries one set of breaks. first, rest: how wide the lines are.
-  function pass(items, first, rest, tex, threshold, final, emergency, fil) {
+  // Tries one set of breaks. wide(k): how wide line k is.
+  function pass(items, wide, tex, threshold, final, emergency, fil) {
     const n = items.length, micro = tex.micro ? 0.02 : 0;
-    const W = new Float64Array(n + 1), S = new Float64Array(n + 1), K = new Float64Array(n + 1), X = new Float64Array(n + 1);
+    const W = new Float64Array(n + 1), S = new Float64Array(n + 1), K = new Float64Array(n + 1), X = new Float64Array(n + 1), F = new Uint16Array(n + 1);
     for (let i = 0; i < n; i++) {
       const it = items[i];
       W[i + 1] = W[i] + (it.t < 2 ? it.w : 0);
       S[i + 1] = S[i] + (it.t === 1 ? it.st : 0);
       K[i + 1] = K[i] + (it.t === 1 ? it.sh : 0);
       X[i + 1] = X[i] + (it.exp ? it.w : 0);
+      F[i + 1] = F[i] + (it.fill ? 1 : 0);
     }
     const left = (i) => {
       if (!micro) return 0;
@@ -308,14 +328,13 @@ hx.typeset = (() => {
       const it = items[i], end = i === n;
       let cost;
       if (end) cost = -10000;
-      else if (it.t === 1) { const p = items[i - 1]; if (it.fixed || !p || (p.t !== 0 && !p.hy && !p.ex && !(it.zh && p.t === 1))) continue; cost = 0; } else if (it.t === 2) { if (it.cost >= 10000) continue; cost = it.cost; } else continue;
+      else if (it.t === 1) { const p = items[i - 1]; if (it.fixed || !p || (p.t !== 0 && !(it.fill && p.t === 1) && !p.hy && !p.ex && !(it.zh && p.t === 1))) continue; cost = 0; } else if (it.t === 2) { if (it.cost >= 10000) continue; cost = it.cost; } else continue;
       const hy = !end && it.t === 2 && (it.hy || it.ex), more = !end && it.t === 2 ? it.w : 0, r = right(i, !end && it.hy);
       const found = [null, null, null, null];
       const keep = [];
       let low = Infinity;
       for (const a of active) {
-        const wide = a.line === 0 ? first : rest;
-        let short = wide - (W[i] - W[a.s] + more) + a.l + r, st = S[i] - S[a.s] + emergency, sh = K[i] - K[a.s];
+        let short = wide(a.line) - (W[i] - W[a.s] + more) + a.l + r, st = S[i] - S[a.s] + emergency, sh = K[i] - K[a.s];
         if (i < a.s) { keep.push(a); continue; }
         const text = X[i] - X[a.s];
         if (micro && short) {
@@ -325,9 +344,10 @@ hx.typeset = (() => {
         }
         let b, fit;
         if (short >= 0) {
-          b = end || fil ? 0 : badness(short, st);
+          const full = end || fil || F[i] > F[a.s]; // something fills the line
+          b = full ? 0 : badness(short, st);
           fit = b > 99 ? 3 : b > 12 ? 2 : 1; // very loose, loose, decent
-          if (end || fil) fit = 1;
+          if (full) fit = 1;
         } else {
           b = -short > sh + 1e-6 ? 10001 : badness(-short, sh);
           fit = b > 12 ? 0 : 1; // tight
@@ -366,12 +386,12 @@ hx.typeset = (() => {
     }
     return best;
   }
-  function breaks(items, first, rest, tex, fil) {
+  function breaks(items, wide, tex, fil) {
     const plain = items.filter(i => i.t !== 3);
-    let end = tex.pretolerance >= 0 ? pass(plain, first, rest, tex, tex.pretolerance, false, 0, fil) : null, list = plain;
+    let end = tex.pretolerance >= 0 ? pass(plain, wide, tex, tex.pretolerance, false, 0, fil) : null, list = plain;
     if (!end) {
       list = hyphenate(items, tex);
-      end = pass(list, first, rest, tex, tex.tolerance, !(tex.emergency > 0), 0, fil) || pass(list, first, rest, tex, tex.tolerance, true, tex.emergency || 0, fil);
+      end = pass(list, wide, tex, tex.tolerance, !(tex.emergency > 0), 0, fil) || pass(list, wide, tex, tex.tolerance, true, tex.emergency || 0, fil);
     }
     if (!end) return null;
     const at = [];
@@ -387,7 +407,7 @@ hx.typeset = (() => {
     let run = [];
     const end = (last) => { runs.push({ nodes: run, stop: last }); run = []; };
     for (const n of el.childNodes) {
-      if (n.nodeType === 8) continue;
+      if (n.nodeType === 8 || n.nodeType === 1 && n.classList.contains('latex-drop')) continue;
       if (n.nodeType === 1 && (n.nodeName === 'BR' || n.classList.contains('katex-display') || n.classList.contains('latex-vskip') || /^(?:block|flex|table|grid|list-item)$/.test(getComputedStyle(n).display))) { end(n); continue; }
       run.push(n);
     }
@@ -409,15 +429,17 @@ hx.typeset = (() => {
     // A heading that runs in with the text takes from its first line.
     if (prev && prev.matches('h4, h5, .latex-abstract-title')) { const ps = getComputedStyle(prev); if (ps.float === 'left') indent += prev.getBoundingClientRect().width + parseFloat(ps.marginRight); }
     const own = fontOf(cs), line = parseFloat(cs.lineHeight) || own.size * 1.2;
+    // A large first letter: the lines beside it are shorter.
+    const letter = el.querySelector(':scope > .latex-drop'), beside = letter ? letter.getBoundingClientRect().width + parseFloat(getComputedStyle(letter).marginRight) : 0, deep = letter ? +letter.style.getPropertyValue('--n') : 0;
     runsOf(el).forEach((run, k) => {
       const shown = run.stop && run.stop.nodeType === 1 && run.stop.classList.contains('katex-display') ? run.stop : null;
       if (shown) displays.push({ el: shown, wide, run: null });
       if (!run.nodes.length) return;
       const { items, text } = itemsOf(run.nodes, tex);
-      if (!items.length || !text) return;
-      const first = wide - (k === 0 ? indent : 0), got = breaks(items, first, wide, tex, fil);
+      if (!items.length || !text && !items.some(i => i.fill)) return;
+      const widths = (n) => wide - (k ? 0 : (n ? 0 : indent) + (n < deep ? beside : 0)), got = breaks(items, widths, tex, fil);
       if (!got) return;
-      out.push({ ...got, first, wide, fil, last: run.nodes[run.nodes.length - 1] });
+      out.push({ ...got, widths, wide, fil, last: run.nodes[run.nodes.length - 1] });
       if (shown) displays[displays.length - 1].run = out[out.length - 1];
     });
     // Formulas on lines of their own, where TeX puts them: its \\abovedisplayskip
@@ -437,6 +459,45 @@ hx.typeset = (() => {
     }
     return { el, out, own, line, fil, displays };
   }
+  // Deals `room` out among the fills of a line; what is as strong as \\hfil
+  // gets nothing beside an \\hfill, or else shares with `more` others (the end
+  // of a paragraph, the margins of centred text). Returns what they took.
+  function share(fills, room, more) {
+    const strong = fills.filter(f => !f.classList.contains('fil')), who = strong.length ? strong : fills, each = room / (who.length + (strong.length ? 0 : more));
+    who.forEach(f => { f.style.width = Math.max(0, each - 0.02).toFixed(2) + 'px'; });
+    return each * who.length;
+  }
+  // The same for text that the browser broke into lines: in tables, listings.
+  function fills(elements) {
+    const all = elements.flatMap(e => [...e.querySelectorAll('.latex-fill')]).filter(f => !f.closest('.pg-tex'));
+    if (!all.length) return;
+    const homes = new Map(), range = document.createRange(), puts = [];
+    for (const f of all) {
+      let h = f.parentNode;
+      f.style.width = '0px';
+      while (getComputedStyle(h).display === 'inline' && h.parentElement) h = h.parentNode;
+      if (homes.has(h)) homes.get(h).push(f); else homes.set(h, [f]);
+    }
+    for (const [h, own] of homes) {
+      const cs = getComputedStyle(h), z = h.currentCSSZoom || 1, box = h.getBoundingClientRect(), of = (a, b) => ((parseFloat(cs[a]) || 0) + (parseFloat(cs[b]) || 0)) * z;
+      if (/flex|grid/.test(cs.display) || !box.width) continue;
+      const left = box.left + of('paddingLeft', 'borderLeftWidth'), right = box.right - of('paddingRight', 'borderRightWidth'), centred = /center|right|end/.test(cs.textAlign);
+      range.selectNodeContents(h);
+      const rects = [...range.getClientRects()].filter(r => r.width > 0), lines = new Map();
+      for (const f of own) {
+        const y = f.getBoundingClientRect().bottom, key = Math.round(y);
+        const line = [...lines.values()].find(l => Math.abs(l.y - y) < 3) || { y, list: [] };
+        line.list.push(f);
+        lines.set(key, line);
+      }
+      for (const { y, list } of lines.values()) {
+        const on = rects.filter(r => r.top <= y + 1 && r.bottom >= y - 1);
+        const from = on.length ? Math.min(...on.map(r => r.left)) : left, to = on.length ? Math.max(...on.map(r => r.right)) : left;
+        puts.push([list, (right - to + (centred ? from - left : 0)) / z - 0.5, centred ? 2 : 1]);
+      }
+    }
+    puts.forEach(([list, room, more]) => { if (room > 0) share(list, room, more); });
+  }
   // The glue of each line, and the marks that carry it.
   function apply({ el, out, own, line, fil, displays }, tex) {
     if (!out.length && !displays.length) return;
@@ -447,23 +508,26 @@ hx.typeset = (() => {
     const puts = [];
     let slack = own.space[2];
     for (const run of out) {
-      const { items, at, first, wide, last } = run;
+      const { items, at, widths, wide, last } = run;
       let from = 0, depth = 0;
       at.forEach((b, k) => {
         let s = from;
-        while (s < items.length && items[s].t !== 0) s++;
+        while (s < items.length && items[s].t !== 0 && !(k === 0 && items[s].fill)) s++;
         const stop = b.i, tail = k === at.length - 1;
         let w = 0, st = 0, sh = 0, spaces = 0, stretch = 0, up = 0, down = 0, e = 0;
+        const fills = [];
         for (let i = s; i < stop; i++) {
           const it = items[i];
           if (it.t < 2) w += it.w;
           if (it.t === 1) { st += it.st; sh += it.sh; if (!it.mu && !it.zh) spaces++; }
           if (it.exp) e += it.w;
+          if (it.fill) fills.push(it.el);
           if (it.math) { up = Math.max(up, it.up); down = Math.max(down, it.down); }
         }
         const brk = items[stop], hy = !tail && brk.t === 2 && brk.hy;
         if (hy) w += brk.w;
-        const room = (k === 0 ? first : wide) - w;
+        let room = widths(k) - w;
+        if (fills.length && room > 0) room -= share(fills, room, fil ? 2 : tail ? 1 : 0);
         if (room < 0 && spaces) slack = Math.max(slack, -room / spaces);
         // Wider after a full stop: the browser gives all spaces the same.
         // microtype: what is missing or too much is first shared by the letters,
@@ -487,7 +551,7 @@ hx.typeset = (() => {
           puts.push({ at: brk.at, el: () => { const f = document.createDocumentFragment(); if (loose) { const m = make('pg-sf'); m.style.marginLeft = -loose.toFixed(2) + 'px'; f.append(m); } if (hy) f.append(make('pg-hy')); const br = make('pg-br', 'br'); br.stretch = stretch; f.append(br); return f; } });
         } else if (!fil) {
           // The last line keeps its spaces: a filler takes up the rest.
-          run.used = (k === 0 ? wide - first : 0) + w;
+          run.used = wide - widths(k) + w;
           run.depth = depth;
           const rest = room - 0.01;
           puts.push({ after: last, el: () => { const m = make('pg-fill'); m.style.width = Math.max(0, rest).toFixed(2) + 'px'; return m; } });
@@ -555,6 +619,7 @@ hx.typeset = (() => {
     el.querySelectorAll('.pg-br, .pg-hy, .pg-sf, .pg-up, .pg-fill').forEach(m => m.remove());
     el.querySelectorAll('.pg-x').forEach(x => x.replaceWith(...x.childNodes));
     el.normalize();
+    el.querySelectorAll('.latex-fill').forEach(f => { f.style.width = ''; });
     el.classList.remove('pg-tex', 'pg-ragged');
     el.style.wordSpacing = '';
   }
@@ -562,5 +627,5 @@ hx.typeset = (() => {
   // Widths measured before a font was there are wrong.
   const forget = () => fonts.clear();
 
-  return { lines, clear, hyphens, forget };
+  return { lines, fills, clear, hyphens, forget };
 })();

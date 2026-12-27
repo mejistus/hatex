@@ -138,6 +138,7 @@
       columnize(root);
       fitDisplays(root);
       fitBoxesNow(root);
+      hx.typeset.fills([root]);
       root.querySelectorAll('.hatex-deck').forEach(fitDeck);
     });
   }

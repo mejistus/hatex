@@ -56,6 +56,8 @@ The renderer ignores it, since it's a comment. Your own code can read it (the [p
 | `\\`, `\newline`, `\linebreak` | A line break (`<br>`). An optional `\\[2mm]` is dropped. |
 | `~` | A non-breaking space |
 | `\hrule`, `\rule{w}{h}` | A horizontal rule (`<hr>`) |
+| `\hfill`, `\hspace{\fill}`, `\hrulefill`, `\dotfill` | What is left of the line: white, a rule or dots (`<span class="latex-fill">`). On pages it fills the line as in LaTeX; in a plain web page it has a small fixed width until `HaTeX.layout` has run. |
+| `\IEEEPARstart{T}{his}`, `\lettrine[lines=3]{T}{his}` | A large first letter with the lines beside it |
 | `\noindent`, `\indent`, `\centering`, `\raggedright`, … | Nothing: web paragraphs aren't indented |
 
 A paragraph made only of block elements (a table, a picture, a figure) is emitted without a `<p>` around it. Layout glue between blocks (`\hfill`, `\quad`, `\hspace{…}`, `~`, `\\`) is dropped, so two `minipage`s separated by `\hfill` simply sit side by side.

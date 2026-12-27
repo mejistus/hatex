@@ -86,6 +86,8 @@ await paper.render('#paper');
 
 An [item](items.md) (`paper.pack()`) loads faster, since the figures are fetched one by one. A folder works too: `HaTeX.create('folder/').render('#paper', 'main.tex')`.
 
+With `acmart`, the ACM Reference Format is printed under the abstract, the concepts and the keywords, unless the paper says `nonacm` or `\settopmatter{printacmref=false}`. The number of pages in it is filled in once the pages are made; a plain web page leaves it out.
+
 HaTeX 3 was checked against 75 papers from arXiv, three from most of the venues above and from TMLR, JMLR, COLM, CoRL, AISTATS, UAI, ACM MM, MICCAI, ICASSP, Interspeech, ICRA, KDD and the Web Conference: every formula, reference and figure in them renders.
 
 ---

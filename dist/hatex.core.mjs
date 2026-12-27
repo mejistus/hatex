@@ -1,4 +1,4 @@
-/*! hatex v3.8.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.9.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 const HaTeX = (function (window) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -3001,7 +3001,7 @@ const hx = {};
     textregistered: '®', texttrademark: '™', S: '§', P: '¶', dag: '†', ddag: '‡',
     pounds: '£', euro: '€', texteuro: '€', textdegree: '°', textperiodcentered: '·',
     quad: '&emsp;', enskip: '&ensp;', thinspace: '&thinsp;', negthinspace: '', qquad: '&emsp;&emsp;', enspace: '&ensp;', thinspace: '&thinsp;',
-    newblock: ' ', newline: '<br>', par: ' ', hfill: ' ', hfil: ' ', indent: '',
+    newblock: ' ', newline: '<br>', par: ' ', hfill: ' <span class="latex-fill"></span>', hfil: ' <span class="latex-fill fil"></span>', indent: '',
     noindent: '', centering: '', raggedright: '', raggedleft: '', 
     maketitle: '', newpage: '', clearpage: '', cleardoublepage: '',
     bigskip: '', medskip: '', smallskip: '', protect: '', relax: '', null: '',
@@ -3011,7 +3011,7 @@ const hx = {};
     textalpha: 'α', textbeta: 'β', textmu: 'µ', texttimes: '×', textpm: '±', textonehalf: '½', textordfeminine: 'ª', i: 'ı', j: 'ȷ', DH: 'Ð', dh: 'ð', TH: 'Þ', th: 'þ',
     XSolidBrush: '✗', Checkmark: '✓', CheckmarkBold: '✔', Letter: '✉', faGithub: '', faEnvelope: '✉', Envelope: '✉', bigstar: '★',
     begingroup: '', endgroup: '', bgroup: '', egroup: '', selectfont: '', boldmath: '', unboldmath: '', global: '', ignorespaces: '', unskip: '',
-    hss: '', vfil: '', vfill: '', strut: '', break: ' ', allowbreak: '', sloppy: '', fussy: '', flushbottom: '', raggedbottom: '', xspace: '', hrulefill: '',
+    hss: '', vfil: '', vfill: '', strut: '', break: ' ', allowbreak: '', sloppy: '', fussy: '', flushbottom: '', raggedbottom: '', xspace: '', hrulefill: '<span class="latex-fill rule"></span>',
     onecolumn: '', balance: '', IEEEpeerreviewmaketitle: '', IEEEdisplaynontitleabstractindextext: '', IEEEoverridecommandlockouts: '', makeatletter: '', makeatother: '',
     singlespacing: '', doublespacing: '', onehalfspacing: '', justifying: '', landscape: '', footnoterule: '', FloatBarrier: '', listoffigures: '', listoftables: '',
     guillemotleft: '«', guillemotright: '»', guillemetleft: '«', guillemetright: '»', guilsinglleft: '‹', guilsinglright: '›', og: '«&nbsp;', fg: '&nbsp;»', flqq: '«', frqq: '»', flq: '‹', frq: '›',
@@ -3020,7 +3020,7 @@ const hx = {};
     textbrokenbar: '¦', textsection: '§', textparagraph: '¶', textlnot: '¬', textdiv: '÷', textohm: 'Ω', textmho: '℧', textopenbullet: '◦', textcircledP: '℗', textservicemark: '℠', textreferencemark: '※', textinterrobang: '‽', textmusicalnote: '♪', textblank: '␢',
     textlangle: '⟨', textrangle: '⟩', textlbrackdbl: '⟦', textrbrackdbl: '⟧', textordmasculine: 'º', textmacron: '¯', textacutedbl: '˝', textasciiacute: '´', textasciigrave: '`', textasciidieresis: '¨', textasciimacron: '¯', textasciibreve: '˘', textasciicaron: 'ˇ',
     textgamma: 'γ', textdelta: 'δ', textepsilon: 'ε', textlambda: 'λ', textpi: 'π', textsigma: 'σ', textomega: 'ω', textOmega: 'Ω', textDelta: 'Δ', textinfty: '∞', textapprox: '≈', textleq: '≤', textgeq: '≥', textneq: '≠', textcommaabove: '',
-    guillemets: '', lbrack: '[', rbrack: ']', lq: '‘', rq: '’', ng: 'ŋ', NG: 'Ŋ', dj: 'đ', DJ: 'Đ', IJ: 'Ĳ', ij: 'ĳ', SS: 'ẞ', nobreakspace: '&nbsp;', textvisiblespace: '␣', dotfill: '', arraybackslash: '', tabularnewline: '<br>',
+    guillemets: '', lbrack: '[', rbrack: ']', lq: '‘', rq: '’', ng: 'ŋ', NG: 'Ŋ', dj: 'đ', DJ: 'Đ', IJ: 'Ĳ', ij: 'ĳ', SS: 'ẞ', nobreakspace: '&nbsp;', hxpages: '<span class="latex-pages">, <span data-pages>10&nbsp;pages</span></span>', textvisiblespace: '␣', dotfill: '<span class="latex-fill dots"></span>', arraybackslash: '', tabularnewline: '<br>',
     blacksquare: '■', square: '□', Box: '□', blacktriangleright: '▸', triangleright: '▷', diamond: '⋄', ast: '∗', star: '⋆', circ: '∘', bullet: '•', cdot: '·', times: '×', pm: '±', rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', to: '→', fi: '', else: '', and: ' ', notag: '', nonumber: '', hline: '', midrule: '', toprule: '', bottomrule: '', columnbreak: '', newpage: '',
     markdownRendererWarning: '', slash: '/', leavevmode: '', qed: '<span class="latex-qed">∎</span>', unskip: '', pubidadjcol: '', BIBentryALTinterwordspacing: '', BIBentrySTDinterwordspacing: '', begingroup: '', endgroup: '', rlap: '', sep: ', ',
     appendix: '', frontmatter: '', mainmatter: '', backmatter: '', item: '',
@@ -4355,7 +4355,8 @@ const hx = {};
     let out = '', para = '', joined = '', later = '';
     const flush = () => { paragraph(); out += later; later = ''; };
     const paragraph = () => {
-      const text = para.trim(), cls = joined ? ` class="latex-${joined}"` : '';
+      const text = para.trim();
+      let cls = joined ? ` class="latex-${joined}"` : '';
       para = '';
       if (!text) return;
       // A paragraph made only of block-level slots is emitted bare.
@@ -4367,7 +4368,8 @@ const hx = {};
       if (onlySlots) { joined = joined || 'noindent'; out += glueless.replace(MARK_RE, (x, n) => lineAnchor(n)).trim(); return; }
       const first = /^\s*\u0005(\d+)\u0005/.exec(text);
       const html = renderInline(ctx, first ? text.slice(first[0].length) : text).trim();
-      if (html.replace(/<(?!img|hr|br|\u0001)[^>]*>/g, '').trim()) {
+      if (html.startsWith('<span class="latex-drop')) cls = ' class="latex-noindent"';
+      if (html.replace(/<(?!img|hr|br|\u0001|span class="latex-fill (?:rule|dots))[^>]*>/g, '').trim()) {
         out += `<p${first ? ` data-line="${first[1]}"` : ''}${cls}>` + html + '</p>';
         joined = '';
       } else if (/ id="[^"]*-fnref/.test(html)) out += html; // \footnotetext by itself
@@ -5907,7 +5909,12 @@ const hx = {};
       case 'IEEEPARstart': case 'lettrine': {
         const o = readOptional(s, end);
         const a = readGroup(s, o ? o.end : end), b = a && readGroup(s, a.end); if (!b) break;
-        return { html: renderInline(ctx, a.content + b.content), end: b.end };
+        // A large letter, two lines deep. IEEE's hangs 1.1 lines down and is
+        // bold with capitals behind it; compsoc and lettrine have small caps.
+        const ieee = name === 'IEEEPARstart', soc = !ieee || /\\documentclass\s*\[[^\]]*compsoc/.test(hx.printing || '');
+        const n = ieee ? 2 : Math.max(1, Math.min(9, +(/lines\s*=\s*(\d+)/.exec(o ? o.content : '') || [0, 2])[1]));
+        const word = b.content.trim() ? `<span ${soc ? 'class="latex-sc"' : 'style="text-transform:uppercase"'}>${renderInline(ctx, b.content)}</span>` : '';
+        return { html: `<span class="latex-drop${soc ? '' : ' bold'}${ieee ? '' : ' lettrine'}" style="--n:${n};--d:${ieee ? 1.1 : n - 1}"><span>${renderInline(ctx, a.content)}</span></span>${word}`, end: b.end };
       }
       case 'texorpdfstring': {
         const a = readGroup(s, end), b = a && readGroup(s, a.end); if (!b) break;
@@ -6065,6 +6072,7 @@ const hx = {};
       try { return { html: renderInline(ctx, body), end }; } finally { ctx.nested--; }
     }
 
+    if (/^hspace\*?$/.test(name)) { const a = readGroup(s, end); if (a && /^\s*\\(?:fill|stretch)(?![a-zA-Z])/.test(a.content)) return { html: ' '+SYMBOLS.hfill.trim(), end: a.end }; }
     if (DROP_ARGS[name] != null) {
       const o = readOptional(s, end); if (o) end = o.end;
       for (let k = 0; k < DROP_ARGS[name]; k++) {
@@ -6157,6 +6165,10 @@ const hx = {};
 (function () {
   'use strict';
 
+  const MONTHS = ' January February March April May June July August September October November December'.split(' ');
+  const JOURNALS = { TOG: 'ACM Trans. Graph.', TOIS: 'ACM Trans. Inf. Syst.', TKDD: 'ACM Trans. Knowl. Discov. Data.', TIST: 'ACM Trans. Intell. Syst. Technol.', TOMM: 'ACM Trans. Multimedia Comput. Commun. Appl.', TOCHI: 'ACM Trans. Comput.-Hum. Interact.', CSUR: 'ACM Comput. Surv.', JACM: 'J. ACM', TODS: 'ACM Trans. Datab. Syst.', TOSEM: 'ACM Trans. Softw. Eng. Methodol.', TOPLAS: 'ACM Trans. Program. Lang. Syst.', TOCS: 'ACM Trans. Comput. Syst.', TALLIP: 'ACM Trans. Asian Low-Resour. Lang. Inf. Process.', TWEB: 'ACM Trans. Web', TORS: 'ACM Trans. Recomm. Syst.', TELO: 'ACM Trans. Evol. Learn. Optim.', PACMHCI: 'Proc. ACM Hum.-Comput. Interact.', IMWUT: 'Proc. ACM Interact. Mob. Wearable Ubiquitous Technol.', PACMMOD: 'Proc. ACM Manag. Data', PACMPL: 'Proc. ACM Program. Lang.', PACMSE: 'Proc. ACM Softw. Eng.' };
+  // A title or a name without its notes.
+  const bare = (t) => t.replace(/\\(?:footnote|thanks|titlenote|authornote|authornotemark|footnotemark|orcidlink|textsuperscript|vspace|includegraphics)(?![a-zA-Z])\*?\s*(?:\[[^\]]*\])?\s*(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})?/g, '').replace(/\\\\\s*(?:\[[^\]]*\])?/g, ' ').replace(/\s+/g, ' ').trim();
   const mark = (kind, arg, text) => `\\subsubsection*{@@HX${kind}${arg ? ' ' + arg : ''}@@${text || ''}}`;
   const lines = (s) => (s.match(/\n/g) || []).length;
 
@@ -6366,6 +6378,13 @@ const hx = {};
 
     if (info.beamer) prepareBeamer(src, m, info, edit, each);
 
+    // An edit inside of another one is void: what it would change is gone.
+    edits.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    let from = -1, to = -1;
+    for (let i = 0; i < edits.length; i++) {
+      const [a, b] = edits[i];
+      if (a < to && b <= to && (a > from || a < b)) edits.splice(i--, 1); else if (b > to) [from, to] = [a, b];
+    }
     edits.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
     for (const [s, e, r] of edits) src = src.slice(0, s) + r + src.slice(e);
     // Appended, not prepended, so every line keeps its number.
@@ -6384,7 +6403,7 @@ const hx = {};
       return group(m, src, short ? short.end : x.index + x[0].length);
     };
     // authblk: \author[1]{…} … \affil[1]{…}; Springer: \inst and \institute.
-    const affil = [];
+    const affil = [], marks = []; // marks: acmart's notes to the title and the authors
     each(/\\(aistatstitle|aistatsauthor|aistatsaddress|runningtitle|runningauthor|cortext|titlenote|authornote|authornotemark|subtitle)(?![a-zA-Z])/g, (x) => {
       const o = bracket(m, src, x.index + x[0].length, '[', ']');
       const g = group(m, src, o ? o.end : x.index + x[0].length);
@@ -6393,6 +6412,7 @@ const hx = {};
         else if (x[1] === 'aistatsauthor') p.author = p.author || g.text;
         else if (!affil.length) affil.push(...g.text.split(/\\And(?![a-zA-Z])/).map(t => t.replace(/\\hspace\*?\s*\{[^}]*\}/g, '').trim()).filter(Boolean));
       }
+      if (/note/.test(x[1])) marks.push({ at: x.index, kind: x[1], text: g ? g.text : '', n: o ? +o.text || 1 : 1 });
       edit(x.index, g ? g.end : o ? o.end : x.index + x[0].length, '');
     });
     each(/\\affil(?![a-zA-Z])/g, (x) => {
@@ -6444,6 +6464,16 @@ const hx = {};
       }
       edit(x.index, g.end, '');
     });
+    if (acm) {
+      const plainly = (t) => t.replace(/\\(?:titlenote|authornote|authornotemark)(?![a-zA-Z])\s*(?:\[[^\]]*\])?\s*(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})?/g, '').trim();
+      if (p.title) p.title = plainly(p.title);
+      authors.forEach(a => { a.name = plainly(a.name); });
+      for (const { at, kind, text, n } of marks) {
+        const owner = authors.filter(a => a.at < at).pop();
+        if (kind === 'titlenote') { if (p.title) p.title += `\\thanks{${text}}`; } else if (owner) owner.name += kind === 'authornote' ? `\\thanks{${text}}` : `\\textsuperscript{${SYM[(n - 1) % SYM.length]}}`;
+      }
+      if (authors.length === 1) p.author = authors[0].name;
+    }
     if (authors.length > 1 || authors.some(a => a.lines.length)) p.authors = authors;
     each(/\\begin\{CCSXML\}[\s\S]*?\\end\{CCSXML\}/g, (x) => edit(x.index, x.index + x[0].length, ''));
     // acmart prints the concepts under a heading: 500 bold, 300 italic.
@@ -6471,6 +6501,44 @@ const hx = {};
       if (acm) { edit(x.index, g.end, `\\section*{Keywords}\\noindent ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`); return; }
       edit(x.index, g.end, `\\par\\noindent\\textbf{Keywords:} ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`);
     });
+    if (acm) reference();
+    // ACM Reference Format, under what stands before the text (\\@mkbibcitation).
+    function reference() {
+      const all = [...m.matchAll(/\\(?:documentclass|settopmatter)(?![a-zA-Z])[^{}]*(?:\{[^{}]*\})?/g)].map(x => x[0]).join(' ');
+      const said = [...all.matchAll(/printacmref\s*(?:=\s*(\w+))?/g)].pop(), nonacm = /[[,]\s*nonacm\s*(?:=\s*true\s*)?[,\]]/.test(all);
+      if (!/\{acmart\}/.test(all) || (said ? said[1] === 'false' : nonacm)) return;
+      const get = (name) => {
+        let last = null;
+        each(new RegExp(`\\\\${name}(?![a-zA-Z])`, 'g'), (x) => {
+          const o = bracket(m, src, x.index + x[0].length, '[', ']'), got = [o ? o.text : ''];
+          for (let i = o ? o.end : x.index + x[0].length, g; got.length < 5 && /^\s*\{/.test(m.slice(i, i + 40)) && (g = group(m, src, i)); i = g.end) got.push(g.text.trim());
+          last = got;
+        });
+        return last || [''];
+      };
+      const one = (name, or) => { const g = get(name); return g.length > 1 ? g[1] : or; };
+      const conf = get('acmConference'), year = one('acmYear', String(new Date().getFullYear()));
+      const [C, short, date, venue] = conf.length > 3 ? [conf[1], conf[0] || conf[1], conf[2], conf[3]] : ['ACM Conference', "Conference'17", 'July 2017', 'Washington, DC, USA'];
+      const options = (/\\documentclass\s*\[([^\]]*)\]/.exec(m) || [0, ''])[1].split(',').map(o => o.trim());
+      const journal = !options.some(o => /^(?:sig|acmengage)/.test(o)) && !(options.includes('manuscript') && conf.length > 3);
+      const doi = one('acmDOI', '10.1145/nnnnnnn.nnnnnnn').replace(/^https?:\/\/(?:dx\.)?doi\.org\//, '').trim(), article = one('acmArticle', ''), pages = '\\hxpages ';
+      const names = (authors.length ? authors.map(a => a.name) : [p.author || '']).map(n => bare(n)).filter(Boolean), sub = one('subtitle', '');
+      const list = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+      const title = bare(p.title || '') + (sub ? ': ' + bare(sub) : '');
+      const where = nonacm ? '' : journal
+        ? `\\textit{${JOURNALS[one('acmJournal', '').toUpperCase()] || one('acmJournal', '')}} ${one('acmVolume', '1')}, ${one('acmNumber', '1')}${article ? `, Article~${article}` : ''} (${MONTHS[+one('acmMonth', '1')] || 'January'} ${year})${pages}.`
+        : `In \\textit{${one('acmBooktitle', `Proceedings of ${C}${short === C ? '' : ` (${short})`}, ${date}, ${venue}`)}}${/\.\s*$/.test(one('acmBooktitle', '')) ? '' : '.'} ACM, New York, NY, USA${article ? `, Article~${article}` : ''}${pages}.`;
+      const text = `\\par\\vspace{9pt}\\noindent{\\small\\textbf{ACM Reference Format:}}\\par\\noindent{\\small ${list}. ${year}. ${title}. ${where}${doi ? ` \\url{https://doi.org/${doi}}` : ''}}\\par `.replace(/\s*\n\s*/g, ' ');
+      // After the last of the abstract, the concepts and the keywords.
+      let at = -1;
+      each(/\\end\s*\{abstract\}|\\ccsdesc(?![a-zA-Z])|\\keywords(?![a-zA-Z])/g, (x) => {
+        const o = /ccsdesc/.test(x[0]) ? bracket(m, src, x.index + x[0].length, '[', ']') : null, g = /end/.test(x[0]) ? null : group(m, src, o ? o.end : x.index + x[0].length);
+        at = Math.max(at, g ? g.end : x.index + x[0].length);
+      });
+      if (at < 0) { const x = /\\maketitle(?![a-zA-Z])/.exec(m); if (!x) return; at = x.index + x[0].length; }
+      const e = edits.find(e => e[1] === at && e[2].trim());
+      if (e) e[2] = e[2].replace(/\n*$/, nl => text + nl); else edits.push([at, at, text]);
+    }
     // ICML
     const icml = { authors: [], affils: [], symbols: {}, corr: [] };
     each(/\\icmltitle(?![a-zA-Z])/g, (x) => {
@@ -6593,6 +6661,9 @@ const hx = {};
       }
       return out + t.slice(i);
     };
+    const sized = /^\s*\\(small|normalsize|large|Large|LARGE|huge|Huge)(?![a-zA-Z])/.exec(p.title || '');
+    if (sized) p.title = p.title.slice(sized[0].length);
+    const headline = thanks(p.title || ''); // its marks come first
     let authors = '', affils = '';
     if (p.icml) {
       const order = [];
@@ -6641,10 +6712,8 @@ const hx = {};
     if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
     if (p.boxed) notes.length = 0;
     // \title{\LARGE \bf …}: a size of its own.
-    const sized = /^\s*\\(small|normalsize|large|Large|LARGE|huge|Huge)(?![a-zA-Z])/.exec(p.title || '');
-    if (sized) p.title = p.title.slice(sized[0].length);
     const own = sized ? ` style="--hx-title:${{ small: 0.9, normalsize: 1, large: 1.2, Large: 1.4, LARGE: 1.7, huge: 2, Huge: 2.4 }[sized[1]]}"` : '';
-    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
+    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(headline.replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
     // Without a \date LaTeX's own classes print today's, on a printed page only.
     const today = !p.icml && (p.date == null ? !hx.venueOf(hx.printing) : /^\\today\s*$/.test(p.date.trim()));
     const date = today ? `<div class="hatex-date hatex-today">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>` : p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
@@ -7481,7 +7550,7 @@ const hx = {};
 (function () {
   'use strict';
   const HaTeX = {
-    version: '3.8.0',
+    version: '3.9.0',
     Error: hx.Error,
     toHTML: hx.toHTML,
     pageSetup: hx.pageSetup,

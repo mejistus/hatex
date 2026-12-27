@@ -196,11 +196,14 @@ hx.cuts = (() => {
   }
   // The same before anything is laid out: a proof with a hundred formulas is
   // divided after the first few of them. null if it is not that long.
-  function chop(el, most) {
+  // With `weight`: or after so many elements.
+  function chop(el, most, weight) {
     if (!el.matches('p, .latex-theorem, div:not([class])')) return null;
     const maths = el.querySelectorAll('.katex-display');
-    if (maths.length < 2 * most) return null;
-    const at = maths[most - 1];
+    let k = 0, sum = 0;
+    while (k < maths.length && k < most && sum < weight) sum += maths[k++].getElementsByTagName('*').length;
+    if (k === maths.length || (sum < weight && maths.length < 2 * most)) return null;
+    const at = maths[k - 1];
     for (let e = at.parentNode; e !== el; e = e.parentNode) if (!e.matches('p, div:not([class]), .latex-theorem')) return null;
     const range = document.createRange();
     range.setStartAfter(at);

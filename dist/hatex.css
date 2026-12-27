@@ -1,4 +1,4 @@
-/*! hatex v3.8.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.9.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -395,6 +395,18 @@
   font-style: italic;
 }
 .hatex .latex-thm-note { font-weight: normal; }
+.hatex .latex-fill { display: inline-block; width: 0; min-width: 1em; }
+.hatex .latex-fill.rule { height: max(0.4pt, 0.5px); min-width: 4em; background: currentColor; }
+.hatex .latex-fill.dots { height: 0.12em; min-width: 4em; background: radial-gradient(circle at center, currentColor 0.05em, transparent 0.07em) center bottom / 0.44em 0.12em repeat-x; }
+.hatex .latex-alg-line > span:has(.latex-fill) { flex: 1; min-width: 0; }
+.hatex .latex-pages { display: none; }
+/* \IEEEPARstart, \lettrine: --n lines deep, its foot --d lines down. */
+.hatex .latex-drop { float: left; box-sizing: border-box; height: calc((var(--n) - 0.1) * 1lh); padding-top: calc(var(--d) * 1lh); margin-right: 0.15em; text-indent: 0; }
+.hatex .latex-drop > span { display: inline-block; margin-top: -1em; font-size: calc(1em + var(--d) * 1.479lh); line-height: 0; text-transform: uppercase; }
+.hatex .latex-drop.bold > span { font-weight: 700; }
+.hatex .latex-drop.lettrine { margin-right: 0.5em; }
+.hatex p:has(> .latex-drop.lettrine) { text-indent: -0.5em; } /* \nindent: only the lines after the first */
+.hatex .latex-drop.lettrine > span { font-size: calc(0.75em + var(--d) * 1.464lh); text-transform: none; }
 .hatex .latex-qed {
   float: right;
   margin-left: 1rem;
@@ -1168,6 +1180,8 @@
 .hatex .latex-page .pg-x { font-feature-settings: "liga" 1; }
 .hatex .latex-page .pg-tex .katex-display { white-space: normal; text-align-last: auto; word-spacing: 0; }
 .hatex .latex-page .pg-tex .katex-display .base { margin-block: 0; }
+.hatex .latex-page .latex-fill { min-width: 0; }
+.hatex .latex-page .latex-pages { display: inline; }
 .hatex .latex-page .pg-hy::after { content: "-"; }
 .hatex .latex-page :is(.pg-fill, .pg-up) { display: inline-block; height: 0; }
 .hatex .latex-page .pg-up { width: 0; }
@@ -1317,6 +1331,8 @@
 .hatex .latex-page table { font: var(--pg-table-font); }
 .hatex .latex-page .latex-table-wrap { margin: 0.6em 0; overflow: visible; }
 .hatex .latex-page .latex-center { margin-block: var(--pg-center); }
+.hatex .latex-page .latex-center p { text-indent: 0; }
+.hatex .latex-page p.latex-noindent:has(> .latex-drop.lettrine) { text-indent: -0.5em; }
 .hatex .latex-page :is(.latex-float, .latex-minipage) > .latex-center:first-child { margin-top: 0; }
 .hatex .latex-page .latex-minipage > .latex-center:last-child { margin-bottom: 0; }
 .hatex .latex-page :is(.latex-float, .latex-center) .latex-table-wrap { margin: calc(-1 * var(--pg-row-low)) 0 var(--pg-row-low); }
@@ -1371,6 +1387,8 @@
 /* TeX's first baseline is a type size below the top; a line box is higher. */
 :is(.hatex, #hatex-pages).a4 .a4-body { width: var(--a4-tw); height: calc(var(--a4-h) - var(--a4-top) - var(--a4-low) + var(--pg-line) - var(--pg-size)); }
 :is(.hatex, #hatex-pages).a4 .a4-flow { width: var(--a4-tw); }
+:is(.hatex, #hatex-pages).a4 .a4-bench.ready { height: 0; overflow: hidden; }
+:is(.hatex, #hatex-pages).a4 .a4-sheet.a4-part { opacity: 0; }
 :is(.hatex, #hatex-pages).a4 :is(.a4-top, .a4-col, .a4-flow) { display: flow-root; min-width: 0; }
 :is(.hatex, #hatex-pages).a4 :is(.a4-flow, .latex-footnotes)[hidden] { display: none; }
 :is(.hatex, #hatex-pages).a4 .a4-cols { display: flex; align-items: flex-start; gap: var(--a4-sep); }
