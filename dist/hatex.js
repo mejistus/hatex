@@ -1,4 +1,4 @@
-/*! hatex v3.7.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.8.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -2210,10 +2210,10 @@ const hx = {};
     cap: [9, 11, 18], bib: [9, 11, 12], note: [8, 9.5], subcap: [8, 9.5], tables: 17, compact: true,
   };
   const IEEE = {
-    page: LETTER, text: [516, 672], at: [49.1, 47.1], sep: 12, columns: 2, font: 'times', size: [10, 12], indent: 10, foot: 0,
-    title: [24, 28, ''], author: [11, 13.4, ''], head: [24.4, 31.5, 39], abs: [9, 10, 'birn', 0, 9, 10, 0, 'b'],
+    page: LETTER, text: [516, 672], at: [49.1, 50.4], topskip: 12, sep: 12, columns: 2, font: 'times', size: [10, 12], indent: 10, foot: 0,
+    title: [24, 28, ''], author: [11, 13.4, ''], head: [21.1, 31.5, 39], abs: [9, 10, 'birn', 0, 9, 10, 0, 'b'],
     h1: [10, 12, 'cm', 18.7, 15.1], h2: [10, 12, 'i', 18.7, 15.1], h3: [10, 12, 'irn', 12, 0], par: ['in', 12], list: [14, 12, 20],
-    cap: [8, 9, 18], bib: [8, 9, 9], note: [8, 9], floats: [18.6, 10.2, 18.6], tables: 14.2, tableSize: [8, 9], first: 10,
+    cap: [8, 9, 18], bib: [8, 9, 9], note: [8, 9], floats: [18.6, 10.2, 12], tables: 14.2, tableSize: [8, 9], first: 10,
   };
   const NEURIPS = {
     page: LETTER, text: [397.5, 650.4], at: [108.4, 72.3], font: 'times', size: [10, 10.95], indent: 0, skip: 5.5, foot: 30,
@@ -2230,7 +2230,7 @@ const hx = {};
     page: LETTER, text: [347.1, 549.1], at: [135.3, 116.3], font: 'cm', size: [10, 12], indent: 15, foot: 0,
     title: [14.4, 17, 'b'], author: [10, 12, ''], affil: [9, 11, ''], head: [10, 38, 41], abs: [9, 11, 'br', 0, 9, 11, 28.5, ''],
     h1: [12, 14, 'b', 32, 24], h2: [10, 12, 'b', 30, 20], h3: [10, 12, 'br', 30, 0], par: ['i', 24], list: [20, 12, 17], dash: true,
-    cap: [9, 11, 21, '', 'b'], bib: [9, 11, 11], note: [9, 11], floats: [22.8, 12, 20], tables: 16, tableSize: [9, 11], numbers: '.',
+    cap: [9, 11, 21, '', 'b'], bib: [9, 11, 11], note: [9, 11], floats: [22.1, 12, 22.8], tables: 16, tableSize: [9, 11], numbers: '.',
   };
   const ACL = {
     page: A4, text: [455.2, 704.6], at: [71.1, 71.1], sep: 17.1, columns: 2, font: 'times', size: [10.95, 13.6], indent: 11, foot: 30,
@@ -2247,36 +2247,43 @@ const hx = {};
   const VENUES = {
     cvpr: CVPR,
     neurips: NEURIPS,
-    corl: { ...NEURIPS, size: [10, 12], head: [24.6, 34, 47], rules: null, abs: [10, 12, 'br', 0, 10, 10.95, 36, ''], h1: [12, 14, 'b', 28.8, 24.2], h2: [10, 12, 'b', 24.5, 21.1], h3: [10, 12, 'b', 23.2, 19.7], par: ['b', 24.2], list: [21.5, 16, 36], cap: [9, 10, 17.9] },
+    corl: { ...NEURIPS, size: [10, 12], head: [24.6, 34, 47], rules: null, abs: [10, 12, 'br', 0, 10, 10.95, 36, ''], h1: [12, 14, 'b', 28.8, 24.2], h2: [10, 12, 'b', 24.5, 21.1], h3: [10, 12, 'b', 23.2, 19.7], par: ['b', 24.2], list: [21.5, 16, 36], cap: [9, 11, 17.9] },
     iclr: ICLR,
     colm: { ...ICLR, font: 'palatino', title: [14.4, 16, 'bl'], head: [10.3, 34.7, 40], abs: [12, 14, 'bm', 25, 10, 11, 36, ''], h1: [12, 14, 'b', 29.4, 24], h2: [10, 11, 'b', 25.4, 20.8], h3: [10, 11, 'bi', 24, 19.3], par: ['b', 24], list: [21, 15, 36] },
     tmlr: { ...ICLR, font: 'cm', sans: 'cmss', text: [469.8, 650.4], at: [72.3, 82.2], size: [10, 12], title: [17.28, 22, 'bls'], author: [10, 12, 'Bl'], head: [12, 39.7, 40], abs: [12, 14, 'bms', 31, 10, 12, 36, ''], h1: [12, 14, 'bs', 28.6, 24.5], h2: [10, 12, 'bs', 25.7, 21.4], h3: [10, 12, 'bs', 24.5, 20.2], par: ['b', 24.5], list: [26, 20, 36], cap: [10, 12, 22], bib: [10, 12, 20], note: [8, 9.5], tables: 17 },
-    icml: { ...AISTATS, font: 'times', text: [487.8, 650.4], at: [55.6, 67.3], foot: 25, rules: [1, 1, 26, 19], head: [37, 50, 13], abs: [12, 14, 'bm', 19, 10, 12, 20, ''], h1: [12, 14, 'b', 28.7, 19.4], h2: [10, 12, 'b', 25.2, 18.7], h3: [10, 12, 'c', 23.8, 18.7], par: ['b', 24.7], cap: [9, 10, 21, '', 'i'] },
+    icml: { ...AISTATS, font: 'times', text: [487.8, 650.4], at: [55.6, 67.3], foot: 25, rules: [1, 1, 26, 19], head: [37, 50, 13], abs: [12, 14, 'bm', 19, 10, 12, 20, ''], h1: [12, 14, 'b', 28.7, 19.4], h2: [10, 12, 'b', 25.2, 18.7], h3: [10, 12, 'c', 23.8, 18.7], par: ['b', 24.7], cap: [9, 11, 21, '', 'i'] },
     aistats: AISTATS,
     uai: { ...AISTATS, font: 'times', at: [54.8, 63.2], head: [39, 56, 40], abs: [12, 14, 'bm', 36, 10, 12, 18, ''], h1: [12, 14, 'bu', 30, 24.5], h2: [10, 12, 'bu', 26.5, 22], h3: [10, 12, 'b', 24, 23.9], par: ['b', 23.9], list: [21.9, 15.9, 20], cap: [10, 12, 18.4] },
     acl: ACL,
     aaai: { ...ACL, page: LETTER, text: [505.9, 650.4], at: [54.2, 54.2], sep: 27.1, size: [10, 11], indent: 10, foot: 0, box: 172, head: [55.1, 33.3, 40], affil: [10, 12, ''], abs: [10, 11, 'bm', 17.5, 9, 10, 10, ''], h1: [12, 14, 'bm', 23, 14], h2: [10.95, 12, 'b', 21, 14], h3: [10, 11, 'br', 17, 0], par: ['b', 17], list: [15, 13.5, 13], cap: [10, 11, 21], bib: [9, 10, 12.5], tables: 16 },
     ijcai: { ...ACL, page: LETTER, text: [505.9, 650.4], at: [54.2, 54.2], sep: 18.1, size: [10, 11], indent: 10, foot: 0, box: 172, head: [46.1, 46.1, 40], abs: [12, 14, 'bm', 20, 10, 11, 20, ''], h1: [12, 14, 'b', 24, 15], h2: [10.95, 12, 'b', 20, 14], h3: [10, 11, 'b', 17, 12], par: ['b', 15], list: [15, 15, 20], cap: [10, 11, 21], bib: [9, 10, 12], floats: [16, 12, 12], tables: 16 },
     ieee: IEEE,
-    ieeejournal: { ...IEEE, text: [516, 696], at: [49.1, 52.7], head: [24.4, 23.4, 47], h1: [10, 12, 'cm', 25.5, 15.1], h2: [10, 12, 'i', 27.7, 15.1] },
-    ieeecs: { ...IEEE, font: 'palatino', sans: 'helvetica', text: [517.9, 706.6], at: [48.2, 40.4], size: [9.54, 11.58], indent: 14.3, first: 0, title: [24.1, 28.1, 's'], author: [11, 13.5, 's'], head: [34, 28.9, 92], abs: [8, 9, 'brs', 0, 8, 9, 0, 's'], h1: [11, 13.5, 'bcs', 29.2, 14.7], h2: [9.54, 11.58, 'bs', 27.2, 14.7], h3: [9.54, 11.58, 'is', 22.8, 13.8], par: ['n', 11.6], list: [17.6, 11.6, 19.1], cap: [8, 9, 20.3, 's', 's'], bib: [8, 9, 9] },
+    ieeejournal: { ...IEEE, text: [516, 696], at: [49.1, 56], head: [21.1, 23.4, 47], h1: [10, 12, 'cm', 25.5, 15.1], h2: [10, 12, 'i', 27.7, 15.1] },
+    ieeecs: { ...IEEE, font: 'palatino', sans: 'helvetica', text: [517.9, 706.6], at: [48.2, 44.1], topskip: 11.58, size: [9.54, 11.58], indent: 14.3, first: 0, title: [24.1, 28.1, 's'], author: [11, 13.5, 's'], head: [30.3, 28.9, 92], abs: [8, 9, 'brs', 0, 8, 9, 0, 's'], h1: [11, 13.5, 'bcs', 29.2, 14.7], h2: [9.54, 11.58, 'bs', 27.2, 14.7], h3: [9.54, 11.58, 'is', 22.8, 13.8], par: ['n', 11.6], list: [17.6, 11.6, 19.1], cap: [8, 9, 20.3, 's', 's'], bib: [8, 9, 9] },
     ieeeconf: { ...IEEE, text: [505.9, 684], at: [54.2, 50.3], sep: 14.5, title: [16, 20, ''], head: [35, 31.5, 40], floats: [20.4, 12, 12] },
     llncs: LLNCS,
     acm: {
       page: LETTER, text: [506.3, 626], at: [54, 84], sep: 24, columns: 2, font: 'libertine', sans: 'biolinum', size: [9, 11], indent: 10, foot: 0,
       title: [17.28, 20, 'bs'], author: [12, 14, ''], affil: [10, 12, ''], head: [12, 23.8, 20], abs: [10.95, 13, 'b', 13.8, 9, 11, 0, ''],
       h1: [10.95, 13, 'b', 21.2, 13.8], h2: [10.95, 13, 'b', 21.2, 13.8], h3: [9, 11, 'ir', 16.4, 0], par: ['in', 16.4], list: [12.9, 11, 28.7],
-      cap: [9, 11, 19.7, 'b', 'b'], bib: [7, 8, 8], note: [7, 8], floats: [15, 12, 12], tables: 15.5,
+      topskip: 10, cap: [9, 11, 19.7, 'b', 'b'], bib: [7, 8, 8], note: [7, 8], floats: [15, 12, 12], tables: 15.5,
     },
     jmlr: { page: LETTER, text: [433.6, 614.3], at: [90.3, 91.2], font: 'cm', size: [10.95, 13.6], indent: 17, foot: 30, title: [14.4, 18, 'b'], author: [10.95, 13.6, 'Bl'], head: [22, 32.8, 38], abs: [12, 14, 'bm', 16, 10, 12, 20, ''], h1: [12, 14, 'b', 31.3, 20.8], h2: [10.95, 13.6, 'b', 28.1, 19.4], h3: [10.95, 13.6, 'c', 26.6, 19.4], par: ['b', 20.7], list: [22.6, 22.6, 27.4], cap: [10.95, 13.6, 23.6], bib: [10.95, 13.6, 22.6], note: [9, 11], tables: 19.1 },
-    interspeech: { page: A4, text: [483.7, 668.6], at: [57.8, 74.3], sep: 28.5, columns: 2, font: 'times', size: [9, 11], indent: 15, foot: 0, title: [14.4, 18, 'b'], author: [12, 14, 'i'], affil: [10, 12, ''], head: [45.7, 26, 34], abs: [12, 14, 'bm', 18, 9, 11, 0, ''], h1: [12, 14, 'bm', 23.7, 15.7], h2: [9, 11, 'b', 20.9, 15.7], h3: [9, 11, 'i', 20.9, 15.7], par: ['i', 23.6], list: [12.4, 12.4, 9], cap: [9, 11, 17.3, 'i', ''], bib: [8, 9.5, 11], note: [8, 9.5], tables: 15.5 },
-    icassp: { page: LETTER, text: [505.9, 650.4], at: [54.2, 72.3], sep: 17.3, columns: 2, font: 'times', size: [9, 10.8], indent: 15, foot: 0, title: [14.4, 18, 'bmu'], author: [12, 14, 'im'], affil: [12, 14, ''], head: [40, 28, 40], abs: [9, 11, 'bmu', 16, 9, 10.8, 0, ''], h1: [9, 11, 'bmu', 27, 17], h2: [9, 11, 'b', 24, 15], h3: [9, 11, 'i', 22, 14], par: ['b', 22], list: [18, 18, 20], cap: [9, 10.8, 19, '', 'b'], bib: [9, 10.8, 14], note: [8, 9.5], tables: 15 },
+    interspeech: { page: A4, text: [483.7, 668.6], at: [57.8, 74.3], sep: 28.5, columns: 2, font: 'times', size: [9, 11], indent: 15, foot: 0, title: [14.4, 18, 'b'], author: [12, 14, 'i'], affil: [10, 12, ''], head: [45.7, 26, 34], abs: [12, 14, 'bm', 18, 9, 11, 0, ''], h1: [12, 14, 'bm', 23.7, 15.7], h2: [9, 11, 'b', 20.9, 15.7], h3: [9, 11, 'i', 20.9, 15.7], par: ['i', 23.6], list: [12.4, 12.4, 9], topskip: 10, cap: [9, 10.4, 18, 'i', ''], bib: [8, 9.5, 11], note: [8, 9.5], tables: 15.5 },
+    icassp: { page: LETTER, text: [505.9, 650.4], at: [54.2, 72.3], sep: 17.3, columns: 2, font: 'times', size: [9, 10.8], indent: 15, foot: 0, title: [14.4, 18, 'bmu'], author: [12, 14, 'im'], affil: [12, 14, ''], head: [40, 28, 40], abs: [9, 11, 'bmu', 16, 9, 10.8, 0, ''], h1: [9, 11, 'bmu', 27, 17], h2: [9, 11, 'b', 24, 15], h3: [9, 11, 'i', 22, 14], par: ['b', 22], list: [18, 18, 20], topskip: 10, cap: [9, 10.8, 19, '', 'b'], bib: [9, 10.8, 14], note: [8, 9.5], tables: 15 },
   };
 
   // From the last line of the abstract to the first heading.
   const AFTER = { cvpr: 36, neurips: 33.5, iclr: 34, icml: 37.7, acl: 24, aaai: 28, ieee: 18.7, ieeejournal: 31.1, ieeecs: 34.8, ieeeconf: 18.7, ijcai: 29, llncs: 34, acm: 20.7, jmlr: 31.3, tmlr: 37.6, colm: 34.4, corl: 28.5, aistats: 37.6, uai: 37.6, interspeech: 34.2, icassp: 30 };
   // From a caption above a table to the table's first row.
-  const ABOVE = { cvpr: 25.3, neurips: 19.4, iclr: 12.4, icml: 13.1, acl: 27.1, aaai: 12.4, ieee: 20.6, ieeejournal: 20.6, ieeecs: 23.3, ieeeconf: 22.1, ijcai: 12.4, llncs: 22.3, acm: 26.3, jmlr: 14.5, tmlr: 13, colm: 12.5, corl: 19.4, aistats: 13, uai: 25.6, interspeech: 24, icassp: 14 };
+  const ABOVE = { cvpr: 22.6, neurips: 18.7, iclr: 11.7, icml: 12.3, acl: 24.4, aaai: 11.7, ieee: 19.4, ieeejournal: 19.4, ieeecs: 23.6, ieeeconf: 20.9, ijcai: 11.7, llncs: 19.8, acm: 23.8, jmlr: 11.9, tmlr: 12.1, colm: 12.5, corl: 18.6, aistats: 12.1, uai: 22.8, interspeech: 21.2, icassp: 14 };
+
+  // Classes that put \\abovecaptionskip above the caption of a table as well.
+  const FIRST = /^(?:aaai|aistats|iclr|colm|icml|ijcai|jmlr|tmlr)$/;
+  // The caption package starts and ends each caption with a strut.
+  const STRUTS = /^(?:cvpr|acl|acm|uai|interspeech)$/;
+  // The white above and below the center environment.
+  const CENTER = { aaai: 5, ijcai: 5, acl: 5, acm: 2, aistats: 11, icml: 11, iclr: 11, colm: 11, tmlr: 11, corl: 10, neurips: 10, cvpr: 10, llncs: 10, ieee: 6, ieeejournal: 6, ieeeconf: 6, ieeecs: 5.8, interspeech: 9, icassp: 9, jmlr: 12.4, uai: 16 };
 
   // What TeX's paragraph builder goes by: tolerance, \\emergencystretch in ems,
   // \\hyphenpenalty, \\lineskip, widow and club penalty, and the white around a
@@ -2446,6 +2453,7 @@ const hx = {};
     // \captionsetup and the options of the caption package.
     const capKeys = [...styles.filter(s => s.name === 'caption').map(s => s.options), ...[...pre.matchAll(/\\captionsetup\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)].map(m => m[1])].map(keysOf);
     let [cs, cl, cd, cstyle = '', cname = ''] = at.cap;
+    if (has(/^eccv$/)) cd -= 3.5;
     for (const k of capKeys) {
       const sizes = { scriptsize: 0.7, footnotesize: 0.8, small: 0.9, normalsize: 1, large: 1.2 }, f = String(k.font || '');
       for (const s in sizes) if (new RegExp(`\\b${s}\\b`).test(f)) { cs = at.size[0] * sizes[s]; cl = cs * 1.2; }
@@ -2467,9 +2475,15 @@ const hx = {};
     const family = fontAt(at.font, size);
     const font = (s, l, style = '') => `${/i/.test(style) ? 'italic' : 'normal'} ${/c/.test(style) ? 'small-caps' : 'normal'} ${/b/.test(style) ? 700 : 400} ${px(s)}/${+(l / s).toFixed(4)} ${fontAt(/s/.test(style) ? at.sans || 'cmss' : at.font, s)}`;
     const align = (style, other = 'left') => (/m/.test(style) ? 'center' : /l/.test(style) ? 'left' : other);
-    const rows = at.tableSize || plain, tableGap = venue ? ABOVE[venue] : at.cap[1] + 1 + (has(/^(?:sub)?caption$/) ? 10 : 0);
+    const rows = at.tableSize || plain, tableGap = venue ? ABOVE[venue] + (has(/^eccv$/) ? 3.3 : 0) : at.cap[1] + 0.1 + (has(/^(?:sub)?caption$/) ? 10 : 0);
     const rules = at.rules || [0, 0, 0, 0], below = at.title[1] / 2 - 0.335 * at.title[0];
     const disp = (SETTING[venue] || {}).display || [size, size, 0, size < 10.5 ? 6 : 6.5];
+    // Where the baseline is in a line of CSS, over its middle; what is left
+    // under a last line; and from a float to the first baseline (\topskip).
+    const mid = at.font === 'cm' && size < 10.5 ? 0.375 : at.font === 'palatino' && !at.sans ? 0.2 : 0.335;
+    const under = (f) => f[1] / 2 - mid * f[0], over = (f) => f[1] / 2 + mid * f[0];
+    const floats = at.floats || [20, 12, size > 11.5 ? 14 : 12], floatText = floats[0] + (at.topskip || Math.round(size)) - over(body);
+    const pack = has(/^(?:sub)?caption$/), eccv = has(/^eccv$/), strut = pack || eccv || STRUTS.test(venue), first = /^ieee/.test(venue) ? 3.3 : !pack && (!venue || FIRST.test(venue)) ? cd - cl : 0;
     const vars = {
       'font': font(size, line), 'family': family, 'sans': fontAt(at.sans || 'cmss', size), 'mono': fontAt(at.mono || (at.font === 'times' && has(/^(?:times|courier|aaai\d*|ijcai\d*|icml\d*|cvpr|iccv|wacv|acl)$/) ? 'courier' : 'cmtt'), size), 'size': px(size), 'line': px(line),
       'indent': px(at.indent), 'first': px(at.first || 0), 'skip': px(at.skip || 0),
@@ -2488,9 +2502,10 @@ const hx = {};
       'list-gap': px(Math.max(0, gap(at.list[0], plain, plain))), 'item-gap': px(Math.max(0, gap(at.list[1], plain, plain))), 'list-inset': px(at.list[2]), 'bullet': at.dash ? '"–"' : at.font === 'times' ? '"•"' : '"\u2219"',
       // \u2219 in KaTeX_Main is the bullet of Computer Modern, which most fonts leave as it is.
       'bullet-font': at.font === 'times' || at.dash ? '"Times New Roman", "Nimbus Roman", serif' : 'KaTeX_Main, serif',
-      'cap-font': font(cs, cl, cstyle), 'cap-label': font(cs, cl, cname), 'cap-gap': px(Math.max(0, cd - cl / 2 - 0.335 * cs)), 'cap-below': px(Math.max(0, tableGap - cl / 2 + 0.335 * cs - 3.6 - rows[1] / 2 - 0.335 * rows[0])), 'subcap-font': font(...(at.subcap || [cs, cl])),
+      'cap-font': font(cs, cl, cstyle), 'cap-label': font(cs, cl, cname), 'cap-gap': px(cd - over([cs, cl])), 'cap-low': px((strut ? 0.3 * cl : 0.2 * cs) - under([cs, cl])), 'cap-first': px(first + (strut ? 0.7 * cl : 0.69 * cs) - over([cs, cl])), 'cap-below': px(tableGap - under([cs, cl]) - 0.75 - 0.7 * rows[1]), 'row-low': px(mid * rows[0] - 0.2 * rows[1]), 'row': +(rows[1] / rows[0]).toFixed(4),
+      'center': px(venue ? CENTER[venue] : size > 11.5 ? 13.5 : size > 10.5 ? 12.4 : 10), 'subcap-font': font(...(at.subcap || [cs, cl])),
       'bib-font': font(at.bib[0], at.bib[1]), 'bib-gap': px(Math.max(0, at.bib[2] - at.bib[1])),
-      'note-font': font(...at.note), 'note-rule': NOTE_RULE[venue] === undefined ? '40%' : px(NOTE_RULE[venue]), 'float-text': px((at.floats || [20])[0]), 'float-gap': px((at.floats || [0, 12])[1]), 'float-in': px((at.floats || [0, 0, 12])[2]),
+      'note-font': font(...at.note), 'note-rule': NOTE_RULE[venue] === undefined ? '40%' : px(NOTE_RULE[venue]), 'float-text': px(floatText), 'float-low': px(floats[0]), 'float-gap': px(floats[1]), 'float-in': px(floats[2]),
       'table-font': at.tableSize ? font(...at.tableSize) : 'inherit', 'eq-gap': px(disp[0]), 'eq-below': px(disp[1]), 'eq-short': px(disp[2]), 'eq-short-below': px(disp[3]),
       'rule-top': px(rules[0]), 'rule-low': px(rules[1]), 'rule-up': px(Math.max(0, rules[2] - at.title[1] / 2 - 0.335 * at.title[0])), 'rule-down': px(Math.max(0, rules[3] - below)),
     };
@@ -2544,8 +2559,9 @@ const hx = {};
       left: at.at[0] * PT, top: at.at[1] * PT, textWidth: at.text[0] * PT, textHeight: at.text[1] * PT,
       columnSep: at.sep * PT, columnWidth: (at.columns === 2 ? (at.text[0] - at.sep) / 2 : at.text[0]) * PT,
       foot: at.foot * PT, numbered: at.foot > 0 && !/\\pagestyle\s*\{empty\}/.test(pre),
-      floatText: (at.floats || [20])[0] * PT, floatGap: (at.floats || [0, 12])[1] * PT,
+      floatText: floatText * PT, floatLow: floats[0] * PT, floatGap: floats[1] * PT,
       topFraction: frac[0], floats: frac,
+      title: /^ieee/.test(venue) && at.columns === 2 ? { line: line * PT, norm: (/journal|cs/.test(venue) ? 2.5 : 1) * line * PT, least: (/journal|cs/.test(venue) ? 2 : 0.75) * line * PT, topskip: at.topskip * PT, skip: 5.4 * PT, first: (at.topskip - over(venue === 'ieeecs' ? at.h1 : at.abs)) * PT } : null,
       classes, vars: Object.fromEntries(Object.entries(vars).map(([k, v]) => ['--pg-' + k, v])),
     };
   }
@@ -2974,7 +2990,7 @@ const hx = {};
     smash: ['', ''], makecell: ['<span class="latex-stack">', '</span>'], shortstack: ['<span class="latex-stack">', '</span>'],
     thead: ['<span class="latex-stack">', '</span>'], Centerstack: ['<span class="latex-stack">', '</span>'],
     textls: ['', ''], uppercase: ['', ''], MakeUppercase: ['<span style="text-transform:uppercase">', '</span>'], MakeLowercase: ['<span style="text-transform:lowercase">', '</span>'],
-    IEEEmembership: ['', ''], inst: ['<sup>', '</sup>'], textnumero: ['', ''], uwave: ['<u>', '</u>'], dashuline: ['<u>', '</u>'],
+    IEEEmembership: ['<em>', '</em>'], inst: ['<sup>', '</sup>'], textnumero: ['', ''], uwave: ['<u>', '</u>'], dashuline: ['<u>', '</u>'],
     IEEEtitleabstractindextext: ['', ''], IEEEraisesectionheading: ['', ''], textquote: ['“', '”'], enquote: ['“', '”'], 'enquote*': ['‘', '’'], say: ['“', '”'], textoverline: ['<span style="text-decoration:overline">', '</span>'],
   };
   const SYMBOLS = {
@@ -4598,7 +4614,8 @@ const hx = {};
     }
     if (env === 'appendices') return renderBlocks(ctx, '\\appendix ' + body);
     if (/^(?:acks?|acknowledg(?:e)?ments?)$/i.test(env)) return `<h2>${esc(ctx.zh ? '致谢' : 'Acknowledgments')}</h2>` + renderBlocks(ctx, body);
-    if (/^(?:IEEEkeywords|keywords?|CCSdesc)$/i.test(env)) return renderBlocks(ctx, `\\textbf{${ctx.zh ? '关键词：' : 'Keywords:'}} ` + body.trim().replace(/\s*\\(?:sep|and|quad|qquad)(?![a-zA-Z])\s*/g, ', '));
+    if (env === 'IEEEkeywords') return `<div class="latex-indexterms">${renderBlocks(ctx, `\\textbf{\\textit{Index Terms}}---${body.trim()}`)}</div>`;
+    if (/^(?:keywords?|CCSdesc)$/i.test(env)) return renderBlocks(ctx, `\\textbf{${ctx.zh ? '关键词：' : 'Keywords:'}} ` + body.trim().replace(/\s*\\(?:sep|and|quad|qquad)(?![a-zA-Z])\s*/g, ', '));
     if (env === 'tcolorbox' || env === 'mdframed' || env === 'framed' || env === 'shaded' || env === 'mybox') {
       const o = readOptional(body, 0);
       const opts = o ? stripMarks(o.content) : '';
@@ -5369,7 +5386,7 @@ const hx = {};
     });
 
     const rows = [], colors = ctx.rowColors;
-    let pending = [], ruleColor = null; // \arrayrulecolor{…}: from here on
+    let pending = [], ruleColor = null, booktabs = false; // \arrayrulecolor{…}: from here on
     rawRows.forEach(raw => {
       const lm = /\u0005(\d+)\u0005/.exec(raw);
       let rest = stripMarks(raw).replace(/^\s*(?:\\par(?![a-zA-Z])\s*)+/, '');
@@ -5383,6 +5400,7 @@ const hx = {};
         }
         if (/^(?:Xhline|hlineB|noalign|RowStyle)$/.test(m[1])) { while (m[1] === 'RowStyle' && readOptional(rest, j)) j = readOptional(rest, j).end; const g = readGroup(rest, j); if (g) j = g.end; }
         if (/^(?:hdashline|cdashline|toprule|midrule|bottomrule|cmidrule|arrayrulecolor)$/.test(m[1])) { const o = readOptional(rest, j); if (o) j = o.end; }
+        if (/^(?:toprule|midrule|bottomrule|cmidrule)$/.test(m[1])) booktabs = true; // white at the rules
         let trim = '';
         if (kind === 'cmidrule') {
           const t = /^\s*\(([^)]*)\)/.exec(rest.slice(j));
@@ -5564,7 +5582,7 @@ const hx = {};
     const bodyRows = trHtml.slice(headerCount);
     if (bottom && bodyRows.length) bodyRows[bodyRows.length - 1] = bodyRows[bodyRows.length - 1].replace(/^<tr( class="([^"]*)")?/, (m, a, c) => `<tr class="${c ? c + ' ' : ''}${bottom}"`);
     const sized = cols.some(c => c.width) ? `<colgroup>${cols.map(c => `<col${c.width ? ` style="width:${c.width}"` : ''}>`).join('')}</colgroup>` : '';
-    const table = `<div class="latex-table-wrap"${own ? ` style="${own}"` : ''}><table class="latex-table">` + sized +
+    const table = `<div class="latex-table-wrap"${own ? ` style="${own}"` : ''}><table class="latex-table${booktabs ? ' booktabs' : ''}">` + sized +
       (head ? '<thead>' + head + '</thead>' : '') + '<tbody>' + bodyRows.join('') + '</tbody></table></div>';
     return captionHtml ? `<figure class="latex-float latex-table-float"${captionHtml[1] ? ` id="${esc(captionHtml[1])}"` : ''}>${captionHtml[0]}${table}</figure>` : table;
   }
@@ -6398,6 +6416,7 @@ const hx = {};
     });
     p.affil = affil;
     const authors = []; // every \author, for ACM's one-per-author style
+    const acm = p.acm = /\\documentclass[^\n{]*\{(?:acmart|sig-alternate)/.test(m);
     each(/\\(title|author|date|affiliations)(?![a-zA-Z])/g, (x) => {
       const g = arg(x); if (!g) return;
       const o = x[1] === 'author' && bracket(m, src, x.index + x[0].length, '[', ']');
@@ -6414,15 +6433,31 @@ const hx = {};
       const g = group(m, src, x.index + x[0].length); if (!g) return;
       const owner = authors.filter(a => a.at < x.index).pop();
       if (owner && x[1] !== 'orcid') {
-        const parts = [];
-        g.text.replace(/\\(institution|department|city|state|country)\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, (all, k, v) => { parts.push(v.trim()); return ''; });
-        owner.lines.push(x[1] === 'email' ? `\\texttt{${g.text.trim()}}` : parts.length ? parts.join(', ') : g.text.trim());
+        if (x[1] !== 'email') owner.placed = true;
+        // acmart: the institution and the department on lines of their own,
+        // then city, state and country together.
+        const text = g.text.replace(/(^|[^\\])%[^\n]*/g, '$1'), own = [], place = [];
+        text.replace(/\\(institution|department|city|state|country)\s*(?:\[[^\]]*\]\s*)?\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, (all, k, v) => { if (v.trim()) (/^[id]/.test(k) ? own : place).push(...(/^[id]/.test(k) ? v.split(/\\\\/) : [v]).map(t => t.trim()).filter(Boolean)); return ''; });
+        if (x[1] === 'email') owner.lines.push(acm ? text.trim().replace(/(^|[^\\])_/g, '$1\\_') : `\\texttt{${text.trim()}}`);
+        else if (own.length || place.length) owner.lines.push(...own, ...(place.length ? [place.join(', ')] : []));
+        else owner.lines.push(text.trim());
       }
       edit(x.index, g.end, '');
     });
     if (authors.length > 1 || authors.some(a => a.lines.length)) p.authors = authors;
     each(/\\begin\{CCSXML\}[\s\S]*?\\end\{CCSXML\}/g, (x) => edit(x.index, x.index + x[0].length, ''));
-    each(/\\(ccsdesc|acmBooktitle|acmConference|acmDOI|acmISBN|acmPrice|acmYear|copyrightyear|setcopyright|received|settopmatter|shortauthors)(?![a-zA-Z])\*?/g, (x) => {
+    // acmart prints the concepts under a heading: 500 bold, 300 italic.
+    const concepts = [];
+    each(/\\ccsdesc(?![a-zA-Z])/g, (x) => {
+      const o = bracket(m, src, x.index + x[0].length, '[', ']'), g = group(m, src, o ? o.end : x.index + x[0].length); if (!g) return;
+      const [area, ...rest] = g.text.replace(/\s*\n\s*/g, ' ').split('~'), weight = o ? +o.text : 100;
+      const set = (t) => (weight >= 500 ? `\\textbf{${t}}` : weight >= 300 ? `\\textit{${t}}` : t), last = concepts[concepts.length - 1];
+      const topic = rest.map(set).join(' $\\rightarrow$ ');
+      if (last && last.area === area) last.topics.push(topic); else concepts.push({ area, topics: [topic], at: x.index, name: set(area) });
+      if (concepts.length > 1 || concepts[0].topics.length > 1) edit(x.index, g.end, ''); else concepts.end = g.end;
+    });
+    if (concepts.length) edit(concepts[0].at, concepts.end, acm ? `\\section*{CCS Concepts}\\noindent ${concepts.map(c => `• ${c.name}${c.topics[0] ? ` $\\rightarrow$ ${c.topics.join('; ')}` : ''}`).join('; ')}.\\par` : '');
+    each(/\\(acmBooktitle|acmConference|acmDOI|acmISBN|acmPrice|acmYear|copyrightyear|setcopyright|received|settopmatter|shortauthors)(?![a-zA-Z])\*?/g, (x) => {
       let i = x.index + x[0].length;
       for (let n = 0; n < 4; n++) {
         const o = bracket(m, src, i, '[', ']'); if (o) { i = o.end; continue; }
@@ -6433,6 +6468,7 @@ const hx = {};
     });
     each(/\\keywords(?![a-zA-Z])/g, (x) => {
       const g = group(m, src, x.index + x[0].length); if (!g) return;
+      if (acm) { edit(x.index, g.end, `\\section*{Keywords}\\noindent ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`); return; }
       edit(x.index, g.end, `\\par\\noindent\\textbf{Keywords:} ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`);
     });
     // ICML
@@ -6469,6 +6505,15 @@ const hx = {};
     });
     each(/\\(begin|end)\{icmlauthorlist\}/g, (x) => edit(x.index, x.index + x[0].length, ''));
     if (icml.authors.length) p.icml = icml;
+    // IEEE's Computer Society: the abstract and the index terms belong to the
+    // title, as wide as the page, with a line and a diamond under them.
+    if (/\\documentclass[^\n{]*compsoc[^\n{]*\{IEEEtran/i.test(m)) each(/\\IEEEtitleabstractindextext(?=\s*\{)/g, (x) => {
+      const g = group(m, src, x.index + x[0].length); if (!g || p.at >= 0) return;
+      p.at = x.index;
+      p.abstract = true;
+      edit(x.index, src.indexOf('{', x.index) + 1, mark('SPAN'));
+      edit(g.end - 1, g.end, `${mark('DIAMOND')}${mark('SPANEND')}`);
+    });
     each(/\\maketitle(?![a-zA-Z])/g, (x) => {
       if (p.at < 0) {
         // ACM writes the abstract before \maketitle; the title still comes first.
@@ -6517,7 +6562,7 @@ const hx = {};
   const SYM = ['*', '†', '‡', '§', '¶', '‖'];
   function titleBlock(p, inline) {
     // JMLR's \name, \email and \addr, and IEEE's lists inside \thanks.
-    const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|IEEEcompsoc(?:itemizethanks|thanksitem))(?![a-zA-Z])/g, ' ').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
+    const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|hfil|break)(?![a-zA-Z])/g, ' ').replace(/\\IEEEcompsocitemizethanks(?![a-zA-Z])/g, '\\thanks').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
     // As \maketitle does: a control space at the end of a line is a space, and
     // \footnotemark[1] is the first of the symbols. In front of \thanks both
     // marks are set in one place.
@@ -6526,13 +6571,21 @@ const hx = {};
       .replace(/\\footnotemark\s*\[(\d+)\](?!\s*\\thanks(?![a-zA-Z]))/g, (m, n) => `\\textsuperscript{${markOf(+n)}}`)
       .replace(/\\footnotemark\s*\[\d+\]/g, '');
     p = Object.assign({}, p, { author: marks(plain(p.author)), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: marks(plain(a.name)) })) });
-    const notes = [];
+    const notes = [], ieeeLook = /^ieee/.test(hx.venueOf(hx.printing) || '') || /\\IEEEcompsoc/.test(p.author || '');
     // \thanks{…} becomes a symbol, and its text a note under the authors.
     const thanks = (t) => {
       let out = '', i = 0;
       for (let k; (k = t.indexOf('\\thanks', i)) >= 0;) {
         const g = braced(t, k + 7 + (/^\s*/.exec(t.slice(k + 7))[0].length));
         if (!g) break;
+        const items = g.text.split(/\\IEEEcompsocthanksitem(?![a-zA-Z])/);
+        if (ieeeLook) { // without marks; or a list
+          if (items[0].trim()) notes.push(inline(items[0].trim()));
+          items.slice(1).forEach(t => notes.push(`<span class="hatex-dot">•</span>${inline(t.trim())}`));
+          out += t.slice(i, k);
+          i = g.end;
+          continue;
+        }
         const sym = SYM[notes.length % SYM.length];
         notes.push(`<span class="hatex-sym">${sym}</span>${inline(g.text)}`);
         out += t.slice(i, k) + `\\textsuperscript{${sym}}`;
@@ -6561,7 +6614,12 @@ const hx = {};
       }
       if (p.icml.corr.length) notes.push('Correspondence to: ' + p.icml.corr.map(c => inline(c)).join(', ') + '.');
     } else if (p.authors) {
-      authors = '<div class="hatex-authors">' + p.authors.map(a =>
+      // acmart: authors that share an affiliation share a box; one, two or
+      // three boxes in a row, four in two rows.
+      const boxes = [];
+      p.authors.forEach(a => { const last = boxes[boxes.length - 1]; if (p.acm && last && !last.placed) { last.name += ' \\\\ ' + a.name; last.lines = [...last.lines, ...a.lines]; last.placed = a.placed; } else boxes.push(Object.assign({}, a)); });
+      const row = boxes.length === 4 ? 2 : Math.min(3, boxes.length);
+      authors = `<div class="hatex-authors${p.acm ? ` hatex-authors-grid" style="--hx-row:${row}` : ''}">` + boxes.map(a =>
         `<div class="hatex-author"><div class="hatex-author-name">${inline(thanks(a.name))}</div>` +
         (a.lines.length ? `<div class="hatex-author-affil">${a.lines.map(l => inline(l)).join('<br>')}</div>` : '') + '</div>').join('') + '</div>';
     } else if (p.author && /\\affiliations(?![a-zA-Z{])/.test(p.author)) {
@@ -6582,11 +6640,15 @@ const hx = {};
     }
     if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
     if (p.boxed) notes.length = 0;
-    const title = p.title ? `<div class="hatex-title" role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
+    // \title{\LARGE \bf …}: a size of its own.
+    const sized = /^\s*\\(small|normalsize|large|Large|LARGE|huge|Huge)(?![a-zA-Z])/.exec(p.title || '');
+    if (sized) p.title = p.title.slice(sized[0].length);
+    const own = sized ? ` style="--hx-title:${{ small: 0.9, normalsize: 1, large: 1.2, Large: 1.4, LARGE: 1.7, huge: 2, Huge: 2.4 }[sized[1]]}"` : '';
+    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
     // Without a \date LaTeX's own classes print today's, on a printed page only.
     const today = !p.icml && (p.date == null ? !hx.venueOf(hx.printing) : /^\\today\s*$/.test(p.date.trim()));
     const date = today ? `<div class="hatex-date hatex-today">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>` : p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
-    return `<div class="hatex-span hatex-titleblock">${title}${authors}` +
+    return `<div class="hatex-span hatex-titleblock${p.abstract ? ' with-abstract' : ''}">${title}${authors}` +
       (affils ? `<div class="hatex-affiliations">${affils}</div>` : '') + date +
       (notes.length ? `<div class="hatex-title-notes">${notes.map(n => `<div>${n}</div>`).join('')}</div>` : '') + '</div>';
   }
@@ -6730,6 +6792,7 @@ const hx = {};
         case 'COLBREAK': return '<div class="hatex-colbreak"></div>';
         case 'SPAN': return '<div class="hatex-span">';
         case 'SPANEND': return '</div>';
+        case 'DIAMOND': return '<div class="hatex-diamond"><span>◆</span></div>';
         case 'BLOCK': return `<div class="hatex-block ${arg}">` + (text.trim() ? `<div class="hatex-block-title">${text}</div>` : '') + '<div class="hatex-block-body">';
         case 'BLOCKEND': return '</div></div>';
         case 'COLUMNS': return `<div class="hatex-columns${arg ? ' ' + arg : ''}">`;
@@ -7653,27 +7716,45 @@ const hx = {};
     return nodeModule('node:path').resolve(base || '.', path);
   }
 
-  async function fromResponse(resp) {
+  // onsize({ w, h }): told as soon as enough of a picture is there to say how
+  // large it will be, while the rest is still on its way.
+  async function fromResponse(resp, onsize) {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    if (onsize && resp.body && typeof TransformStream === 'function') {
+      let head = new Uint8Array(0), size = null;
+      const watch = new TransformStream({
+        async transform(chunk, out) {
+          out.enqueue(chunk);
+          if (size || head.length > 262144) return;
+          const more = new Uint8Array(head.length + chunk.length);
+          more.set(head);
+          more.set(chunk, head.length);
+          head = more;
+          size = head[0] === 0x25 ? null : await imageSize(head, true).catch(() => null);
+          if (size) onsize(size);
+        },
+      });
+      resp = new Response(resp.body.pipeThrough(watch), { headers: resp.headers });
+    }
     return { bytes: new Uint8Array(await resp.arrayBuffer()), type: resp.headers.get('content-type') || '' };
   }
 
-  async function toFile(got) {
+  async function toFile(got, onsize) {
     if (typeof got === 'string') return { bytes: new TextEncoder().encode(got), type: '' };
-    if (typeof Response !== 'undefined' && got instanceof Response) return fromResponse(got);
+    if (typeof Response !== 'undefined' && got instanceof Response) return fromResponse(got, onsize);
     if (typeof Blob !== 'undefined' && got instanceof Blob) return { bytes: new Uint8Array(await got.arrayBuffer()), type: got.type };
     if (ArrayBuffer.isView(got)) return { bytes: new Uint8Array(got.buffer, got.byteOffset, got.byteLength), type: '' };
     return { bytes: new Uint8Array(got), type: '' };
   }
 
-  async function readFile(path, options) {
+  async function readFile(path, options, onsize) {
     const { base, read } = options || {};
     if (read) {
-      const got = await read(path);
-      if (got != null) return toFile(got);
+      const got = await read(path, onsize);
+      if (got != null) return toFile(got, onsize);
     }
     const at = resolvePath(path, base);
-    if (inBrowser || /^(?:https?|data|blob):/i.test(at)) return fromResponse(await fetch(at));
+    if (inBrowser || /^(?:https?|data|blob):/i.test(at)) return fromResponse(await fetch(at), onsize);
     const fs = nodeModule('node:fs/promises');
     const file = /^file:/i.test(at) ? new URL(at) : at;
     try {
@@ -7684,7 +7765,7 @@ const hx = {};
       return toFile(await fs.readFile(resolvePath(decodeURI(path), base)));
     }
   }
-  const readBytes = async (path, options) => (await readFile(path, options)).bytes;
+  const readBytes = async (path, options, onsize) => (await readFile(path, options, onsize)).bytes;
   const toBytes = async (got) => (await toFile(got)).bytes;
   const readText = async (path, options) => new TextDecoder().decode((await readFile(path, options)).bytes);
 
@@ -7726,7 +7807,7 @@ const hx = {};
   // page; in Node the usual command-line tools do, if they are installed.
   const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
   let pdfjs = null;
-  async function drawPdf(bytes, options) {
+  async function drawPdf(bytes, options, onpart) {
     if (!inBrowser) {
       const run = (cmd, args) => new Promise((resolve, reject) => {
         const child = nodeModule('node:child_process').execFile(cmd, args, { encoding: 'buffer', maxBuffer: 1 << 28 },
@@ -7745,33 +7826,155 @@ const hx = {};
       }
     }
     if (bytes[1] !== 0x50 || bytes[2] !== 0x44) throw new Error('browsers can\'t show EPS figures; convert it to PDF, SVG or PNG');
-    const base = (options && options.pdfjsBase) || PDFJS;
+    const base = new URL((options && options.pdfjsBase) || PDFJS, document.baseURI).href;
+    let got = await inWorker(bytes, base, onpart);
+    if (!got) got = await onPage(bytes, base);
+    naturalWidth.set(got.uri, got.width);
+    return got.uri;
+  }
+  const helpers = (base) => ({ isEvalSupported: false, cMapUrl: base.replace(/legacy\/build\/$/, 'cmaps/'), cMapPacked: true, standardFontDataUrl: base.replace(/legacy\/build\/$/, 'standard_fonts/') });
+  // 1600 pixels across, or all there are; never more than a canvas can hold.
+  const sizeOf = (page) => {
+    const { width, height } = page.getViewport({ scale: 1 }), scale = Math.min(4, Math.max(Math.min(1, 2000 / width), 1600 / width), Math.sqrt(16e6 / (width * height)));
+    return { width, viewport: page.getViewport({ scale }), small: page.getViewport({ scale: scale * Math.min(0.5, 480 / (width * scale)) }) };
+  };
+
+  // On the page itself, where there are no canvases for workers.
+  async function onPage(bytes, base) {
     pdfjs = pdfjs || import(/* @vite-ignore */ /* webpackIgnore: true */ base + 'pdf.min.mjs').then(lib => {
       lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
       return lib;
     });
     pdfjs.catch(() => { pdfjs = null; });
     // PDF.js takes the bytes over, so it gets a copy.
-    const task = (await pdfjs).getDocument({ data: bytes.slice(), isEvalSupported: false, cMapUrl: base.replace(/legacy\/build\/$/, 'cmaps/'), cMapPacked: true, standardFontDataUrl: base.replace(/legacy\/build\/$/, 'standard_fonts/') });
+    const task = (await pdfjs).getDocument({ data: bytes.slice(), ...helpers(base) });
     try {
-      const page = await (await task.promise).getPage(1);
-      const natural = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(4, Math.max(1, 1600 / natural.width)) });
+      const page = await (await task.promise).getPage(1), { width, viewport } = sizeOf(page);
       const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) });
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      const uri = canvas.toDataURL('image/png');
-      naturalWidth.set(uri, natural.width);
-      return uri;
+      return { uri: canvas.toDataURL('image/png'), width };
     } finally { task.destroy(); }
+  }
+
+  // In a worker, so that the page never waits for a figure: some have
+  // thousands of transparent layers and take a minute. One that takes long is
+  // shown small first; onpart(uri) gets that. null: the worker can't do it.
+  const PDF_SLOW = 2500, PDF_LIMIT = 180000;
+  function pdfWorker(base, config, sizeOf, slow) {
+    let mask = null; // how the next picture drawn is to become a mask
+    const draw = OffscreenCanvasRenderingContext2D.prototype.drawImage;
+    OffscreenCanvasRenderingContext2D.prototype.drawImage = function (...args) {
+      if (!mask) return draw.apply(this, args);
+      // What PDF.js does with an SVG filter, which a worker doesn't have.
+      const [image, x, y, w, h, ...to] = args, { map, light } = mask, copy = new OffscreenCanvas(w, h), pen = copy.getContext('2d', { willReadFrequently: true });
+      mask = null;
+      draw.call(pen, image, x, y, w, h, 0, 0, w, h);
+      const pixels = pen.getImageData(0, 0, w, h), d = pixels.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = light ? Math.round(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) : d[i + 3];
+        d[i + 3] = map ? map[v] : v;
+      }
+      pen.putImageData(pixels, 0, 0);
+      return draw.call(this, copy, 0, 0, w, h, ...to);
+    };
+    class Canvases {
+      create(w, h) { const canvas = new OffscreenCanvas(w, h); return { canvas, context: canvas.getContext('2d') }; }
+      reset(c, w, h) { c.canvas.width = w; c.canvas.height = h; }
+      destroy(c) { c.canvas.width = c.canvas.height = 0; c.canvas = c.context = null; }
+    }
+    class Filters {
+      addFilter(map) { if (map) throw new Error('needs the page'); return 'none'; }
+      addHCMFilter() { return 'none'; }
+      addHighlightHCMFilter() { return 'none'; }
+      addAlphaFilter(map) { mask = { map }; return 'none'; }
+      addLuminosityFilter(map) { mask = { map, light: true }; return 'none'; }
+      destroy() {}
+    }
+    const ownerDocument = { fonts: self.fonts, baseURI: base, createElement: () => new OffscreenCanvas(1, 1) };
+    const say = (message) => postMessage(Object.assign({ hatex: true }, message));
+    const ready = Promise.all([import(base + 'pdf.min.mjs'), import(base + 'pdf.worker.min.mjs')]);
+    const uriOf = async (canvas) => new FileReaderSync().readAsDataURL(await canvas.convertToBlob({ type: 'image/png' }));
+    addEventListener('message', async ({ data }) => {
+      if (!data || !data.pdf) return;
+      let lib, task;
+      try { [lib] = await ready; } catch (_) { say({ cannot: true }); return; }
+      try {
+        task = lib.getDocument(Object.assign({ data: data.pdf, ownerDocument, CanvasFactory: Canvases, FilterFactory: Filters, disableFontFace: true, useWorkerFetch: true, verbosity: 0 }, config));
+        const page = await (await task.promise).getPage(1), { width, viewport, small } = sizeOf(page), began = performance.now();
+        const paint = (viewport, pause) => {
+          const canvas = new OffscreenCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)), job = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+          if (pause) job.onContinue = pause;
+          return job.promise.then(() => canvas);
+        };
+        let shown = false;
+        const canvas = await paint(viewport, (go) => {
+          if (shown || performance.now() - began < slow) { go(); return; }
+          shown = true;
+          paint(small).then(uriOf).then(uri => { say({ part: uri, width }); go(); }, go);
+        });
+        say({ uri: await uriOf(canvas), width });
+      } catch (error) { say(/needs the page/.test(error.message) ? { cannot: true } : { error: error.message || String(error) }); }
+      if (task) task.destroy();
+    });
+  }
+  // A few workers, kept for a while; each draws one figure at a time.
+  const pool = { idle: [], count: 0, queue: [], broken: false };
+  const mostWorkers = () => Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1));
+  function inWorker(bytes, base, onpart) {
+    if (pool.broken || typeof OffscreenCanvas !== 'function' || typeof Worker !== 'function' || !OffscreenCanvas.prototype.convertToBlob) return Promise.resolve(null);
+    return new Promise((resolve, reject) => { pool.queue.push({ bytes, base, onpart, resolve, reject }); nextPdf(); });
+  }
+  function nextPdf() {
+    if (!pool.queue.length) return;
+    const { base } = pool.queue[0];
+    let at = pool.idle.findIndex(w => w.base === base);
+    if (at < 0) {
+      if (pool.count >= mostWorkers()) return;
+      const code = `const config = ${JSON.stringify(helpers(base))}, sizeOf = ${sizeOf};\n(${pdfWorker})(${JSON.stringify(base)}, config, sizeOf, ${PDF_SLOW});`;
+      const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      try { pool.idle.push(Object.assign(new Worker(url, { type: 'module' }), { base })); } catch (_) { pool.broken = true; pool.queue.splice(0).forEach(j => j.resolve(null)); return; }
+      pool.count++;
+      at = pool.idle.length - 1;
+    }
+    const worker = pool.idle.splice(at, 1)[0], job = pool.queue.shift();
+    clearTimeout(worker.rest);
+    const end = (drop) => {
+      clearTimeout(limit);
+      worker.onmessage = worker.onerror = null;
+      const stop = () => { worker.terminate(); pool.count--; };
+      if (drop) stop(); else {
+        pool.idle.push(worker);
+        worker.rest = setTimeout(() => { pool.idle.splice(pool.idle.indexOf(worker), 1); stop(); }, 10000);
+      }
+      nextPdf();
+    };
+    let part = null;
+    const limit = setTimeout(() => { end(true); if (part) job.resolve(part); else job.reject(new Error('drawing it takes too long')); }, PDF_LIMIT);
+    worker.onmessage = ({ data }) => {
+      if (!data || !data.hatex) return; // PDF.js talks to itself
+      if (data.part) {
+        part = { uri: data.part, width: data.width };
+        naturalWidth.set(part.uri, part.width);
+        if (job.onpart) job.onpart(part.uri);
+        return;
+      }
+      end(false);
+      if (data.uri) job.resolve(data); else if (data.cannot) job.resolve(null); else job.reject(new Error(data.error));
+    };
+    // It could not start: no workers from here, or an old browser.
+    worker.onerror = () => { pool.broken = true; end(true); job.resolve(null); pool.queue.splice(0).forEach(j => j.resolve(null)); };
+    const copy = job.bytes.slice();
+    worker.postMessage({ pdf: copy }, [copy.buffer]);
+    nextPdf();
   }
   const isPdfOrEps = (b) => /^(?:%PDF|%!PS|\xc5\xd0\xd3\xc6)/.test(String.fromCharCode(...b.subarray(0, 4)));
 
   const naturalWidth = new Map(); // drawn PDF → its width in points
 
-  async function imageUri(path, options) {
-    const file = await readFile(path, options);
+  async function imageUri(path, options, onpart) {
+    const file = (options && options.given) || await readFile(path, options);
     if (!file.bytes.length) throw new Error('the file is empty');
-    if (isPdfOrEps(file.bytes)) return drawPdf(file.bytes, options);
+    if (isPdfOrEps(file.bytes)) return drawPdf(file.bytes, options, onpart);
     return dataUri(file.bytes, imageType(path, file));
   }
 
@@ -7806,13 +8009,27 @@ const hx = {};
   }
 
   // For files that change while the page is open.
-  const forget = (read) => caches.delete(read);
+  const forget = (read) => { caches.delete(read); sizes.delete(read); };
+  // How large the files are, kept in the same way: path → { w, h }.
+  const sizes = new WeakMap();
+  const sizesFor = (options) => { const key = (options && options.read) || caches; if (!sizes.has(key)) sizes.set(key, new Map()); return sizes.get(key); };
   // Puts an image that was read before in at once; false when it wasn't.
   function fromCache(img, options) {
     let hit;
     try { hit = cacheFor(options).get(resolvePath(srcOf(img), options && options.base)); } catch (_) { /* not a path */ }
+    const size = sizesFor(options).get(srcOf(img));
+    if (hit && hit.uri && size) setSize(img, size);
     if (hit && hit.uri) setUri(img, hit.uri);
     return !!(hit && hit.uri);
+  }
+
+  // Whether an image on the page still shows what this one asks for: its file
+  // may have been written anew.
+  function isSame(img, asked, options) {
+    if (img.classList.contains('hatex-waiting')) return srcOf(img) === srcOf(asked);
+    let hit;
+    try { hit = cacheFor(options).get(resolvePath(srcOf(asked), options && options.base)); } catch (_) { /* not a path */ }
+    return !!hit && !!hit.uri && hit.uri === img.src;
   }
 
   // Nothing is left to load later, and a lazy image could print as a blank.
@@ -7820,13 +8037,21 @@ const hx = {};
   const srcOf = (img) => img.dataset.src || img.getAttribute('src') || '';
   function setUri(img, uri) {
     delete img.dataset.src;
-    img.removeAttribute('loading');
     // scale=0.3 of a page 468 points wide, as in most papers.
     if (img.dataset.scale && !img.hasAttribute('width') && naturalWidth.has(uri)) img.style.width = `${Math.min(100, Math.round(naturalWidth.get(uri) * img.dataset.scale / 4.68))}%`;
+    img.src = uri; // before the next line, or the browser goes for the path
+    img.removeAttribute('loading');
+  }
+
+  // A small version stands there while the figure is still being drawn.
+  function showPart(img, src, uri) {
+    if (srcOf(img) !== src) return;
+    img.dataset.src = src;
     img.src = uri;
   }
 
-  // options.only: just these images, for loading them as they come into view.
+  // options.only: just these images, for loading them as they come into view;
+  // options.given: their file, when it has been read already.
   async function embedInElement(root, options) {
     const cache = cacheFor(options);
     const jobs = new Map();
@@ -7839,9 +8064,9 @@ const hx = {};
       const hit = cache.get(key);
       if (hit && hit.uri) { setUri(img, hit.uri); return; }
       if (!hit) {
-        const entry = {};
+        const entry = { imgs: [] };
         cache.set(key, entry);
-        entry.ready = imageUri(src, options).then(uri => (entry.uri = uri), error => {
+        entry.ready = imageUri(src, options, uri => { entry.part = uri; entry.imgs.forEach(img => showPart(img, src, uri)); }).then(uri => (entry.uri = uri), error => {
           cache.delete(key); // it may exist next time
           report(options, src, error);
           return null;
@@ -7849,6 +8074,8 @@ const hx = {};
       }
       const job = jobs.get(key) || { src, ready: cache.get(key).ready, imgs: [] };
       job.imgs.push(img);
+      cache.get(key).imgs.push(img);
+      if (cache.get(key).part) showPart(img, src, cache.get(key).part);
       jobs.set(key, job);
     });
     await Promise.all([...jobs.values()].map(async ({ src, ready, imgs }) => {
@@ -7889,19 +8116,20 @@ const hx = {};
   // ── How large a picture is before it is drawn ──
   // In CSS pixels, as pdfLaTeX counts: a PDF by its CropBox, a bitmap by the
   // resolution it names, or 72 dots per inch. null when the file doesn't say.
-  async function imageSize(bytes) {
+  // `begun`: only its beginning is there.
+  async function imageSize(bytes, begun) {
     const at = (i) => (bytes[i] << 8) | bytes[i + 1], long = (i) => at(i) * 65536 + at(i + 2);
     const latin = (b) => { let t = ''; for (let i = 0; i < b.length; i += 0x8000) t += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return t; };
     const sized = (w, h, x, y) => (w > 0 && h > 0 ? { w: w * 96 / (x || 72), h: h * 96 / (y || x || 72) } : null);
     if (bytes[0] === 0x89 && bytes[1] === 0x50) {
-      let x = 0, y = 0;
+      let x = 0, y = 0, known = !begun;
       for (let i = 8; i + 12 < bytes.length;) {
         const type = latin(bytes.subarray(i + 4, i + 8));
         if (type === 'pHYs' && bytes[i + 16] === 1) { x = Math.round(long(i + 8) * 0.0254); y = Math.round(long(i + 12) * 0.0254); }
-        if (type === 'IDAT') break;
+        if (type === 'IDAT') { known = true; break; }
         i += 12 + long(i);
       }
-      return sized(long(16), long(20), x, y);
+      return known ? sized(long(16), long(20), x, y) : null;
     }
     if (bytes[0] === 0xff && bytes[1] === 0xd8) {
       let x = 0, y = 0;
@@ -7930,11 +8158,14 @@ const hx = {};
       for (const m of text.matchAll(/\/Type\s*\/ObjStm\b[^]{0,400}?stream\r?\n/g)) {
         const from = m.index + m[0].length, to = text.indexOf('endstream', from);
         if (to < 0) break;
-        const inner = new DecompressionStream('deflate'), out = new Response(inner.readable).arrayBuffer().catch(() => null), pen = inner.writable.getWriter();
+        const inner = new DecompressionStream('deflate'), out = inner.readable.getReader(), pen = inner.writable.getWriter();
         pen.write(bytes.slice(from, to)).catch(() => {});
         pen.close().catch(() => {});
-        // Bytes after the end of the data are an error to some browsers.
-        const plain = await out, size = plain && box(latin(new Uint8Array(plain)));
+        // Bytes after the end of the data are an error, but what came before
+        // them is good.
+        let plain = '';
+        try { for (let part; !(part = await out.read()).done;) plain += latin(part.value); } catch (_) { /* its end */ }
+        const size = plain && box(plain);
         if (size) return size;
       }
       return null;
@@ -7979,6 +8210,34 @@ const hx = {};
   // The same for pictures on a page: each gets its size as soon as it is known,
   // in the order of the text, and onsize(images) is told. A few at a time, so
   // that the first figures don't wait for the last ones.
+  // Its shape is that of the file, as in TeX: the pixels it is drawn with are
+  // whole numbers, and a line may break elsewhere for less than one.
+  const keepShape = (img, w, h) => { if (w > 0 && h > 0) img.style.aspectRatio = `${+(w / h).toFixed(5)}`; };
+  function setSize(img, size) {
+    const was = img.outerHTML, w = +size.w.toFixed(1), h = +size.h.toFixed(1);
+    img.setAttribute('width', w);
+    img.setAttribute('height', h);
+    keepShape(img, size.w, size.h);
+    if (img.dataset.scale && /%$/.test(img.style.width)) img.style.width = `${+(size.w * img.dataset.scale).toFixed(1)}px`;
+    else if (img.style.height && !img.style.width) img.style.width = 'auto';
+    if (img.classList.contains('hatex-waiting')) img.src = blankOf(w, h);
+    return img.outerHTML !== was;
+  }
+  // The pictures that are still to be read, each with an empty one of its size
+  // in its place, and class hatex-waiting.
+  function holdImages(root, options) {
+    const all = [...root.querySelectorAll('img.latex-img')];
+    all.forEach(i => keepShape(i, i.getAttribute('width'), i.getAttribute('height')));
+    const imgs = all.filter(i => srcOf(i) && !isData(srcOf(i)) && !fromCache(i, options));
+    imgs.forEach(img => {
+      img.dataset.src = srcOf(img);
+      const w = img.getAttribute('width') || 320, h = img.getAttribute('height') || 180;
+      keepShape(img, w, h);
+      img.src = blankOf(w, h);
+      img.classList.add('hatex-waiting');
+    });
+    return imgs;
+  }
   const blankOf = (w, h) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`;
   async function sizeInElement(root, options, onsize) {
     const jobs = new Map();
@@ -7990,14 +8249,7 @@ const hx = {};
         let size = null;
         try { size = await imageSize((await readFile(src, options)).bytes); } catch (_) { /* shown as missing later */ }
         if (!size) continue;
-        const w = +size.w.toFixed(1), h = +size.h.toFixed(1);
-        for (const img of imgs) {
-          img.setAttribute('width', w);
-          img.setAttribute('height', h);
-          if (img.dataset.scale && /%$/.test(img.style.width)) img.style.width = `${+(size.w * img.dataset.scale).toFixed(1)}px`;
-          else if (img.style.height && !img.style.width) img.style.width = 'auto';
-          if (img.classList.contains('hatex-waiting')) img.src = blankOf(w, h);
-        }
+        imgs.forEach(img => setSize(img, size));
         if (onsize) onsize(imgs);
       }
     };
@@ -8114,7 +8366,7 @@ ${body}
   // Every image path in an HTML string through `fn`.
   const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
 
-  hx.embed = { imageSize, blankOf, sizeInHtml, sizeInElement, forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
+  hx.embed = { imageSize, blankOf, sizeInHtml, sizeInElement, setSize, sizesFor, holdImages, isSame, readFile, forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
 })();
 
 // ── src/archive.js ──
@@ -8448,6 +8700,2097 @@ ${body}
   hx.archive = { open, pack, isText };
 })();
 
+// ── src/cuts.js ──
+// Where a block may be cut between two lines, and the white space that gives:
+// what TeX's page builder weighs. src/pages.js decides, this file measures
+// and cuts.
+//
+//   hx.cuts.findCut(el, limit, must)          the last line of el that ends above limit
+//   hx.cuts.near(el, limit, line, tex)        the lines near it, with TeX's penalties
+//   hx.cuts.split(el, limit, must, at)        cuts there; returns the second part
+//   hx.cuts.chop(el, most)                    divides a block with very many formulas
+//   hx.cuts.rowsIn(d), .divide(d, rows), .unrow(root)   \allowdisplaybreaks: one formula per row, and back
+//   hx.cuts.glueIn(blocks, page)              the space that stretches and shrinks
+//   hx.cuts.badness(t, s)                     TeX's badness of filling t with s
+hx.cuts = (() => {
+  'use strict';
+  const HEADING = 'h1, h2, h3, h4, h5, h6';
+  // A listing with a caption stands in the text, unless it asks to float.
+  const FLOAT = '.latex-float:not(.latex-listing:not([data-place]))';
+  // Never cut open.
+  const ATOMIC = `img, svg, .katex, .katex-display, .latex-tikz, ${FLOAT}, .latex-fit, .latex-minipage, .latex-subfloat, ` +
+    '.hatex-cols, .hatex-guji, .hatex-vertical, .hatex-titleblock, tr, hr, button, iframe, video, canvas';
+  const rect = (n) => n.getBoundingClientRect();
+  const blank = (n) => n.nodeType === 3 ? !n.data.trim() : n.nodeType !== 1;
+  const px = (v) => parseFloat(v) || 0;
+
+  // ── Cutting a block between two lines ──
+  // The things that stand on its lines, in order: words, formulas, pictures.
+  function unitsOf(el) {
+    const out = [];
+    const walk = (n) => {
+      if (n.nodeType === 3) {
+        const re = /[\u2e80-\u9fff\uf900-\uffef]|[^\s\u2e80-\u9fff\uf900-\uffef]+/g;
+        for (let m; (m = re.exec(n.data));) out.push({ node: n, from: m.index, to: m.index + m[0].length });
+      } else if (n.nodeType === 1 && !n.matches('.hatex-copy, script, style')) {
+        if (n.matches(ATOMIC)) out.push({ node: n });
+        else n.childNodes.forEach(walk);
+      }
+    };
+    el.childNodes.forEach(walk);
+    return out;
+  }
+  const probe = typeof document === 'undefined' ? null : document.createRange();
+  function place(u) {
+    let r;
+    if (u.node.nodeType === 3) {
+      probe.setStart(u.node, u.from);
+      probe.setEnd(u.node, u.to);
+      const all = probe.getClientRects();   // a hyphenated word is on two lines
+      r = all[all.length - 1];
+    } else r = rect(u.node);
+    return r || { top: 0, bottom: 0, height: 0 };
+  }
+  // ── White space that gives ──
+  // The places in these blocks where TeX's space can stretch or shrink:
+  // { el, side, st, sh }, with el's margin on that side.
+  function glueIn(blocks, page) {
+    const { heads, parskip, display } = page.tex, out = [];
+    const add = (el, side, g) => { if (g[0] || g[1]) out.push({ el, side, st: g[0], sh: g[1] }); };
+    const PT = 96 / 72.27, eq = [[2 * PT, 5 * PT], [3 * PT, 0], [2 * PT, 5 * PT], [3 * PT, 3 * PT]];
+    const inside = (el) => {
+      el.querySelectorAll('.katex-display').forEach(d => { const s = d.dataset.short !== undefined; if (!d.matches('.pg-next')) add(d, 'top', eq[s ? 1 : 0]); if (!d.matches('.pg-row') || !d.nextElementSibling?.matches('.pg-next')) add(d, 'bottom', eq[s ? 3 : 2]); });
+      const items = el.matches('ul, ol, dl') ? el.children : el.querySelectorAll('li + li, dd + dt');
+      for (const li of items) if (li.previousElementSibling && !li.classList.contains('hatex-split-after')) add(li, 'top', heads[8]);
+      if (parskip) el.querySelectorAll('.latex-theorem > p + p').forEach(p => add(p, 'top', [parskip, 0]));
+    };
+    blocks.forEach((b, i) => {
+      if (i > 0 && !b.classList.contains('hatex-split-after')) {
+        const h = { H1: 0, H2: 0, H3: 2, H4: 4, H5: 6 }[b.nodeName];
+        if (blocks[i - 1].matches(HEADING) && (h !== undefined || b.classList.contains('latex-runin'))) add(b, 'top', heads[{ H1: 1, H2: 1, H3: 3, H4: 5, H5: 5 }[blocks[i - 1].nodeName]] || [0, 0]);
+        else if (h !== undefined) add(b, 'top', heads[h]);
+        else if (b.classList.contains('latex-runin')) add(b, 'top', heads[6]);
+        else if (b.matches('ul, ol, dl')) add(b, 'top', heads[7]);
+        else if (b.matches('.latex-float, .hatex-span')) add(b, 'top', [2 * PT, 2 * PT]);
+        else if (b.matches('.latex-theorem')) add(b, 'top', heads[7]);
+        else if (b.nodeName === 'P') {
+          const p = blocks[i - 1], g = { H1: 1, H2: 1, H3: 3, H4: 5 }[p.nodeName];
+          add(b, 'top', g !== undefined ? heads[g] : p.matches('ul, ol, dl, .latex-theorem') ? heads[7] : [parskip, 0]);
+        }
+      }
+      if (b.matches('p, ul, ol, dl, .latex-theorem, blockquote, .latex-bib')) inside(b);
+      if (b.matches('.latex-bib')) b.querySelectorAll('li + li').forEach(li => { if (!out.some(o => o.el === li)) add(li, 'top', heads[8]); });
+    });
+    return out;
+  }
+  const badness = (t, s) => (t <= 0 ? 0 : s <= 0 ? 10000 : Math.min(10000, Math.floor(100 * (t / s) ** 3 + 0.5)));
+
+  // The lines of a block near `limit` where the page may end, as TeX sees
+  // them: [{ cut, y: the bottom of the line before it, cost }].
+  function near(el, limit, line, tex) {
+    const out = [];
+    let lim = limit;
+    for (let k = 0; k < 5; k++) {
+      const c = findCut(el, lim, true);
+      if (!c || c.node === el || !c.y) { if (c && c.y) lim = c.y; break; }
+      let cost = 0;
+      if (c.node.nodeType === 1 && c.node.matches('.pg-next')) cost = tex.rows;
+      else if (c.display) cost = 10000;
+      else if (c.lines) { if (c.first) cost += tex.club; if (c.last) cost += c.last === 'display' ? 50 : tex.widow; if (c.hyphen) cost += 100; }
+      out.push({ cut: c, y: c.y, cost });
+      lim = c.y - 2;
+      if (c.y < limit - 6 * line) break;
+    }
+    return out;
+  }
+
+  // Where to cut so that all before it ends above `limit`: { node, from }.
+  function findCut(el, limit, must) {
+    if (el.matches(ATOMIC) && must !== 'open') return { node: el };
+    if (must === 'open' && !el.matches('.hatex-span')) must = true;
+    const kids = [...el.childNodes].filter(n => !blank(n) && !(n.matches && n.matches('.hatex-copy, script, style, colgroup')));
+    const inline = kids.some(n => n.nodeType === 3 || (getComputedStyle(n).display.startsWith('inline') && rect(n).height));
+    if (!inline) {
+      const over = kids.findIndex(n => rect(n).height && rect(n).bottom > limit);
+      if (over < 0) return null;
+      // Only the white space below its last line is over: cut after it.
+      const cut = findCut(kids[over], limit, must) || (kids[over + 1] ? { node: kids[over + 1], y: rect(kids[over]).bottom } : null);
+      if (cut && cut.node === kids[over] && !cut.y && over > 0) { let p = over - 1; while (p > 0 && !rect(kids[p]).height) p--; cut.y = rect(kids[p]).height ? rect(kids[p]).bottom : 0; }
+      return cut;
+    }
+    const units = unitsOf(el);
+    let lo = 0, hi = units.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (place(units[mid]).bottom > limit) hi = mid; else lo = mid + 1;
+    }
+    if (lo === units.length) return null;
+    // Back to the first thing on that line.
+    const lineStart = (i) => {
+      const top = place(units[i]).top;
+      while (i > 0) {
+        const p = place(units[i - 1]);
+        if ((p.top + p.bottom) / 2 <= top) break;
+        i--;
+      }
+      return i;
+    };
+    let at = lineStart(lo);
+    if (!must) {
+      // At least two lines on either side.
+      const lineOf = (i) => { let k = i; const top = place(units[i]).bottom; while (k < units.length && place(units[k]).top < top) k++; return k; };
+      if (at > 0 && lineOf(at) >= units.length && !units[at].node.matches?.('.katex-display')) at = lineStart(at - 1);
+      if (at === 0 || lineStart(at - 1) === 0) return { node: el };
+    }
+    const u = units[at];
+    if (at === 0) return { node: el };
+    // For TeX's page builder: where the line before ends, and what it is.
+    const half = px(getComputedStyle(el).lineHeight) / 2, b = place(units[at - 1]), before = units[at - 1].node;
+    const shown = before.nodeType === 1 && before.matches('.katex-display');
+    let k = at;
+    const low = place(u).bottom;
+    while (k < units.length && place(units[k]).top < low - 2) k++;
+    const start = lineStart(at - 1), br = before.nodeType === 3 && (before.nextSibling || (before.parentNode.matches('.pg-x') && before.parentNode.nextSibling));
+    return { ...u, y: shown ? b.bottom : (b.top + b.bottom) / 2 + half, lines: !shown, first: start === 0 || !!units[start - 1].node.matches?.('.katex-display'), last: k >= units.length || (units[k].node.matches?.('.katex-display') ? 'display' : false), display: !!u.node.matches?.('.katex-display'), hyphen: !!(br && br.classList && br.classList.contains('pg-hy')) };
+  }
+  // Moves what comes after the cut into a copy of the block, and returns that.
+  // must: even if that leaves a single line; 'open': even a float.
+  function split(el, limit, must, at) {
+    const cs = getComputedStyle(el);
+    const cut = at || findCut(el, limit - px(cs.paddingBottom) - px(cs.borderBottomWidth), must);
+    if (!cut) return null;
+    const range = document.createRange();
+    let { node, from } = cut;
+    if (from && node.data.slice(0, from).trim()) range.setStart(node, from);
+    else {
+      // At the start of its parent the cut belongs before the parent; and a
+      // heading or an empty marker right before it goes along.
+      for (let guard = 0; guard < 200; guard++) {
+        if (node === el) return null;
+        let prev = node.previousSibling;
+        while (prev && blank(prev)) prev = prev.previousSibling;
+        if (!prev) { node = node.parentNode; continue; }
+        if (prev.nodeType === 1 && !prev.matches('br, .pg-hy, .pg-sf, .pg-up, .pg-fill') && (prev.matches(HEADING) || !rect(prev).height)) { node = prev; continue; }
+        break;
+      }
+      range.setStartBefore(node);
+    }
+    range.setEnd(el, el.childNodes.length);
+    // Rows held together by a cell that spans them stay on one page.
+    if (node.nodeName === 'TR') {
+      let row = node;
+      const held = (r) => { let n = 0; for (let p = r.previousElementSibling; p; p = p.previousElementSibling) { n++; if ([...p.cells].some(c => c.rowSpan > n)) return true; } return false; };
+      while (row && held(row)) row = row.previousElementSibling;
+      if (row && row !== node && row.previousElementSibling) { node = row; range.setStartBefore(row); }
+    }
+    if (node.nodeName === 'TR') {
+      // Both parts keep the columns of the whole table.
+      for (const tr of [node, node.closest('table').querySelector('tr')]) {
+        const widths = [...tr.cells].map(c => rect(c).width);
+        [...tr.cells].forEach((c, i) => { if (!c.style.width) { c.style.width = widths[i] + 'px'; c.setAttribute('data-a4-w', ''); } });
+      }
+    }
+    // A line that goes on in the next column is a full one.
+    const inText = from || (node.previousSibling && node.parentNode !== el.parentNode), last = range.startContainer.nodeType === 3 ? range.startContainer.parentNode.closest('p') : range.startContainer.nodeName === 'P' && inText ? range.startContainer : null;
+    if (last && el.contains(last) && !last.querySelector('.katex-display, br')) last.classList.add('pg-cut');
+    const tail = takeOff(el, range);
+    el.after(tail);
+    return tail;
+  }
+  // The same before anything is laid out: a proof with a hundred formulas is
+  // divided after the first few of them. null if it is not that long.
+  function chop(el, most) {
+    if (!el.matches('p, .latex-theorem, div:not([class])')) return null;
+    const maths = el.querySelectorAll('.katex-display');
+    if (maths.length < 2 * most) return null;
+    const at = maths[most - 1];
+    for (let e = at.parentNode; e !== el; e = e.parentNode) if (!e.matches('p, div:not([class]), .latex-theorem')) return null;
+    const range = document.createRange();
+    range.setStartAfter(at);
+    range.setEnd(el, el.childNodes.length);
+    return takeOff(el, range);
+  }
+  // \allowdisplaybreaks: a formula of several rows becomes a formula for every
+  // row, each where it stood. The first of them is the old one.
+  // KaTeX puts the rows of a column at `top: …em`, equal in all columns.
+  const listsOf = (d) => [...d.querySelectorAll('.katex-html > .base > .mtable > [class*="col-align"] > .vlist-t > .vlist-r:first-child > .vlist, .katex-html > .tag > .vlist-t > .vlist-r:first-child > .vlist')];
+  const level = (span) => parseFloat(span.style.top);
+  // rowsIn(d) measures, divide(d, rows) does it and gives the new ones.
+  function rowsIn(d) {
+    if (d.matches('.pg-row')) return null;
+    const lists = listsOf(d), inside = lists.filter(l => !l.closest('.tag')), levels = [];
+    for (const l of inside) for (const s of l.children) if (!levels.some(v => Math.abs(v - level(s)) < 0.01)) levels.push(level(s));
+    levels.sort((a, b) => a - b);
+    if (levels.length < 2 || levels.some(v => !(v < 1e9))) return null;
+    const z = px(d.style.zoom) || 1, box = rect(d), of = (s) => levels.reduce((k, v, i) => (Math.abs(v - level(s)) < Math.abs(levels[k] - level(s)) ? i : k), 0);
+    const ink = levels.map(() => [Infinity, -Infinity]), spans = lists.map(l => [...l.children].map(s => [of(s), s]));
+    lists.forEach((l, i) => { if (!l.closest('.tag')) for (const [k, s] of spans[i]) for (const e of s.querySelectorAll(':scope > :not(.pstrut), .vlist-t, .delimsizing')) { const r = rect(e); ink[k][0] = Math.min(ink[k][0], r.top); ink[k][1] = Math.max(ink[k][1], r.bottom); } });
+    if (ink.some(([a, b]) => !(b >= a))) return null;
+    const ends = [box.top, ...levels.slice(1).map((v, i) => (ink[i][1] + ink[i + 1][0]) / 2), box.bottom].map(y => (y - box.top) / z);
+    return ends.some((y, i) => i && y <= ends[i - 1]) ? null : { lists, levels, spans, ends, wide: box.width / z, widths: lists.map(l => rect(l.closest('.vlist-t')).width / z) };
+  }
+  function divide(d, { lists, levels, spans, ends, wide, widths }) {
+    lists.forEach((l, i) => { l.closest('.vlist-t').style.minWidth = widths[i].toFixed(3) + 'px'; });
+    for (const l of lists) l.replaceChildren();
+    const below = d.style.getPropertyValue('margin-bottom'), pieces = [d, ...levels.slice(1).map(() => d.cloneNode(true))];
+    pieces.forEach((piece, k) => {
+      listsOf(piece).forEach((l, i) => l.append(...spans[i].filter(([at]) => at === k).map(([, s]) => s)));
+      piece.classList.add('pg-row');
+      piece.style.height = (ends[k + 1] - ends[k]).toFixed(3) + 'px';
+      if (piece.style.containIntrinsicSize) piece.style.containIntrinsicSize = `${wide}px ${piece.style.height}`;
+      if (k) { piece.removeAttribute('id'); piece.classList.add('pg-next'); piece.style.setProperty('margin-top', '0px', 'important'); piece.querySelector('.katex').style.cssText += `;position:relative;top:${(-ends[k]).toFixed(3)}px`; }
+      piece.style.setProperty('margin-bottom', k < pieces.length - 1 ? '0px' : below, 'important');
+      if (k) pieces[k - 1].after(piece);
+    });
+    return pieces;
+  }
+  // And back.
+  function unrow(root) {
+    root.querySelectorAll('.pg-row:not(.pg-next)').forEach(d => {
+      const lists = listsOf(d);
+      let below = d.style.getPropertyValue('margin-bottom');
+      for (let n; (n = d.nextElementSibling) && n.matches('.pg-next');) {
+        listsOf(n).forEach((l, i) => lists[i].append(...l.children));
+        below = n.style.getPropertyValue('margin-bottom');
+        n.remove();
+      }
+      d.classList.remove('pg-row');
+      d.style.height = '';
+      d.style.setProperty('margin-bottom', below, 'important');
+    });
+  }
+  // Moves what is in the range, up to the end of el, into a second part of it.
+  function takeOff(el, range) {
+    let depth = 0;
+    for (let e = range.startContainer; e !== el; e = e.parentNode) if (e.nodeType === 1) { depth++; e.classList.add('hatex-split-before'); }
+    el.classList.add('hatex-split-before');
+    const items = (list) => [...list.children].filter(c => c.tagName === 'LI').length;
+    const tail = el.cloneNode(false);
+    tail.appendChild(range.extractContents());
+    for (let t = tail, h = el; t && depth >= 0; t = t.firstChild, h = h.lastChild, depth--) {
+      t.removeAttribute('id');
+      t.removeAttribute('data-line');
+      t.classList.remove('hatex-split-before', 'pg-cut');
+      t.classList.add('hatex-split-after');
+      if (t !== tail) t.setAttribute('data-a4-cont', '');
+      if (t.tagName === 'OL') t.setAttribute('start', (+h.getAttribute('start') || 1) + items(h) - (depth > 0 ? 1 : 0));
+    }
+    return tail;
+  }
+
+  return { HEADING, FLOAT, rect, blank, px, findCut, near, split, chop, rowsIn, divide, unrow, glueIn, badness };
+})();
+
+// ── src/typeset.js ──
+// Paragraphs broken into lines as TeX breaks them.
+//
+// TeX looks at a whole paragraph and picks the breaks that make all its lines
+// look best together (Knuth & Plass, "Breaking Paragraphs into Lines"; tex.web
+// §813–890); a browser fills one line after the other. With the fonts of the
+// PDF (hatex/core/dist/fonts) the lines come out the same as there. Hyphens are
+// Liang's, with the patterns of hyphen.tex. microtype's font expansion and
+// hanging punctuation count when a paper loads that package.
+//
+//   hx.typeset.lines(elements, tex)   breaks the text of each element; tex is
+//                                  pageSetup().tex: tolerance, penalties, …
+//   hx.typeset.clear(element)         takes the breaks out again
+hx.typeset = (() => {
+  'use strict';
+  const PT = 96 / 72.27;
+  const PATTERNS = '.ach4 .ad4der .af1t .al3t .am5at .an5c .ang4 .ani5m .ant4 .an3te .anti5s .ar5s .ar4tie .ar4ty .as3c .as1p .as1s .aster5 .atom5 .au1d .av4i .awn4 .ba4g .ba5na .bas4e .ber4 .be5ra .be3sm .be5sto .bri2 .but4ti .cam4pe .can5c .capa5b .car5ol .ca4t .ce4la .ch4 .chill5i .ci2 .cit5r .co3e .co4r .cor5ner .de4moi .de3o .de3ra .de3ri .des4c .dictio5 .do4t .du4c .dumb5 .earth5 .eas3i .eb4 .eer4 .eg2 .el5d .el3em .enam3 .en3g .en3s .eq5ui5t .er4ri .es3 .eu3 .eye5 .fes3 .for5mer .ga2 .ge2 .gen3t4 .ge5og .gi5a .gi4b .go4r .hand5i .han5k .he2 .hero5i .hes3 .het3 .hi3b .hi3er .hon5ey .hon3o .hov5 .id4l .idol3 .im3m .im5pin .in1 .in3ci .ine2 .in2k .in3s .ir5r .is4i .ju3r .la4cy .la4m .lat5er .lath5 .le2 .leg5e .len4 .lep5 .lev1 .li4g .lig5a .li2n .li3o .li4t .mag5a5 .mal5o .man5a .mar5ti .me2 .mer3c .me5ter .mis1 .mist5i .mon3e .mo3ro .mu5ta .muta5b .ni4c .od2 .odd5 .of5te .or5ato .or3c .or1d .or3t .os3 .os4tl .oth3 .out3 .ped5al .pe5te .pe5tit .pi4e .pio5n .pi2t .pre3m .ra4c .ran4t .ratio5na .ree2 .re5mit .res2 .re5stat .ri4g .rit5u .ro4q .ros5t .row5d .ru4d .sci3e .self5 .sell5 .se2n .se5rie .sh2 .si2 .sing4 .st4 .sta5bl .sy2 .ta4 .te4 .ten5an .th2 .ti2 .til4 .tim5o5 .ting4 .tin5k .ton4a .to4p .top5i .tou5s .trib5ut .un1a .un3ce .under5 .un1e .un5k .un5o .un3u .up3 .ure3 .us5a .ven4de .ve5ra .wil5i .ye4 4ab. a5bal a5ban abe2 ab5erd abi5a ab5it5ab ab5lat ab5o5liz 4abr ab5rog ab3ul a4car ac5ard ac5aro a5ceou ac1er a5chet 4a2ci a3cie ac1in a3cio ac5rob act5if ac3ul ac4um a2d ad4din ad5er. 2adi a3dia ad3ica adi4er a3dio a3dit a5diu ad4le ad3ow ad5ran ad4su 4adu a3duc ad5um ae4r aeri4e a2f aff4 a4gab aga4n ag5ell age4o 4ageu ag1i 4ag4l ag1n a2go 3agog ag3oni a5guer ag5ul a4gy a3ha a3he ah4l a3ho ai2 a5ia a3ic. ai5ly a4i4n ain5in ain5o ait5en a1j ak1en al5ab al3ad a4lar 4aldi 2ale al3end a4lenti a5le5o al1i al4ia. ali4e al5lev 4allic 4alm a5log. a4ly. 4alys 5a5lyst 5alyt 3alyz 4ama am5ab am3ag ama5ra am5asc a4matis a4m5ato am5era am3ic am5if am5ily am1in ami4no a2mo a5mon amor5i amp5en a2n an3age 3analy a3nar an3arc anar4i a3nati 4and ande4s an3dis an1dl an4dow a5nee a3nen an5est. a3neu 2ang ang5ie an1gl a4n1ic a3nies an3i3f an4ime a5nimi a5nine an3io a3nip an3ish an3it a3niu an4kli 5anniz ano4 an5ot anoth5 an2sa an4sco an4sn an2sp ans3po an4st an4sur antal4 an4tie 4anto an2tr an4tw an3ua an3ul a5nur 4ao apar4 ap5at ap5ero a3pher 4aphi a4pilla ap5illar ap3in ap3ita a3pitu a2pl apoc5 ap5ola apor5i apos3t aps5es a3pu aque5 2a2r ar3act a5rade ar5adis ar3al a5ramete aran4g ara3p ar4at a5ratio ar5ativ a5rau ar5av4 araw4 arbal4 ar4chan ar5dine ar4dr ar5eas a3ree ar3ent a5ress ar4fi ar4fl ar1i ar5ial ar3ian a3riet ar4im ar5inat ar3io ar2iz ar2mi ar5o5d a5roni a3roo ar2p ar3q arre4 ar4sa ar2sh 4as. as4ab as3ant ashi4 a5sia. a3sib a3sic 5a5si4t ask3i as4l a4soc as5ph as4sh as3ten as1tr asur5a a2ta at3abl at5ac at3alo at5ap ate5c at5ech at3ego at3en. at3era ater5n a5terna at3est at5ev 4ath ath5em a5then at4ho ath5om 4ati. a5tia at5i5b at1ic at3if ation5ar at3itu a4tog a2tom at5omiz a4top a4tos a1tr at5rop at4sk at4tag at5te at4th a2tu at5ua at5ue at3ul at3ura a2ty au4b augh3 au3gu au4l2 aun5d au3r au5sib aut5en au1th a2va av3ag a5van ave4no av3era av5ern av5ery av1i avi4er av3ig av5oc a1vor 3away aw3i aw4ly aws4 ax4ic ax4id ay5al aye4 ays4 azi4er azz5i 5ba. bad5ger ba4ge bal1a ban5dag ban4e ban3i barbi5 bari4a bas4si 1bat ba4z 2b1b b2be b3ber bbi4na 4b1d 4be. beak4 beat3 4be2d be3da be3de be3di be3gi be5gu 1bel be1li be3lo 4be5m be5nig be5nu 4bes4 be3sp be5str 3bet bet5iz be5tr be3tw be3w be5yo 2bf 4b3h bi2b bi4d 3bie bi5en bi4er 2b3if 1bil bi3liz bina5r4 bin4d bi5net bi3ogr bi5ou bi2t 3bi3tio bi3tr 3bit5ua b5itz b1j bk4 b2l2 blath5 b4le. blen4 5blesp b3lis b4lo blun4t 4b1m 4b3n bne5g 3bod bod3i bo4e bol3ic bom4bi bon4a bon5at 3boo 5bor. 4b1ora bor5d 5bore 5bori 5bos4 b5ota both5 bo4to bound3 4bp 4brit broth3 2b5s2 bsor4 2bt bt4l b4to b3tr buf4fer bu4ga bu3li bumi4 bu4n bunt4i bu3re bus5ie buss4e 5bust 4buta 3butio b5uto b1v 4b5w 5by. bys4 1ca cab3in ca1bl cach4 ca5den 4cag4 2c5ah ca3lat cal4la call5in 4calo can5d can4e can4ic can5is can3iz can4ty cany4 ca5per car5om cast5er cas5tig 4casy ca4th 4cativ cav5al c3c ccha5 cci4a ccompa5 ccon4 ccou3t 2ce. 4ced. 4ceden 3cei 5cel. 3cell 1cen 3cenc 2cen4e 4ceni 3cent 3cep ce5ram 4cesa 3cessi ces5si5b ces5t cet4 c5e4ta cew4 2ch 4ch. 4ch3ab 5chanic ch5a5nis che2 cheap3 4ched che5lo 3chemi ch5ene ch3er. ch3ers 4ch1in 5chine. ch5iness 5chini 5chio 3chit chi2z 3cho2 ch4ti 1ci 3cia ci2a5b cia5r ci5c 4cier 5cific. 4cii ci4la 3cili 2cim 2cin c4ina 3cinat cin3em c1ing c5ing. 5cino cion4 4cipe ci3ph 4cipic 4cista 4cisti 2c1it cit3iz 5ciz ck1 ck3i 1c4l4 4clar c5laratio 5clare cle4m 4clic clim4 cly4 c5n 1co co5ag coe2 2cog co4gr coi4 co3inc col5i 5colo col3or com5er con4a c4one con3g con5t co3pa cop3ic co4pl 4corb coro3n cos4e cov1 cove4 cow5a coz5e co5zi c1q cras5t 5crat. 5cratic cre3at 5cred 4c3reta cre4v cri2 cri5f c4rin cris4 5criti cro4pl crop5o cros4e cru4d 4c3s2 2c1t cta4b ct5ang c5tant c2te c3ter c4ticu ctim3i ctu4r c4tw cud5 c4uf c4ui cu5ity 5culi cul4tis 3cultu cu2ma c3ume cu4mi 3cun cu3pi cu5py cur5a4b cu5ria 1cus cuss4i 3c4ut cu4tie 4c5utiv 4cutr 1cy cze4 1d2a 5da. 2d3a4b dach4 4daf 2dag da2m2 dan3g dard5 dark5 4dary 3dat 4dativ 4dato 5dav4 dav5e 5day d1b d5c d1d4 2de. deaf5 deb5it de4bon decan4 de4cil de5com 2d1ed 4dee. de5if deli4e del5i5q de5lo d4em 5dem. 3demic dem5ic. de5mil de4mons demor5 1den de4nar de3no denti5f de3nu de1p de3pa depi4 de2pu d3eq d4erh 5derm dern5iz der5s des2 d2es. de1sc de2s5o des3ti de3str de4su de1t de2to de1v dev3il 4dey 4d1f d4ga d3ge4t dg1i d2gy d1h2 5di. 1d4i3a dia5b di4cam d4ice 3dict 3did 5di3en d1if di3ge di4lato d1in 1dina 3dine. 5dini di5niz 1dio dio5g di4pl dir2 di1re dirt5i dis1 5disi d4is3t d2iti 1di1v d1j d5k2 4d5la 3dle. 3dled 3dles. 4dless 2d3lo 4d5lu 2dly d1m 4d1n4 1do 3do. do5de 5doe 2d5of d4og do4la doli4 do5lor dom5iz do3nat doni4 doo3d dop4p d4or 3dos 4d5out do4v 3dox d1p 1dr drag5on 4drai dre4 drea5r 5dren dri4b dril4 dro4p 4drow 5drupli 4dry 2d1s2 ds4p d4sw d4sy d2th 1du d1u1a du2c d1uca duc5er 4duct. 4ducts du5el du4g d3ule dum4be du4n 4dup du4pe d1v d1w d2y 5dyn dy4se dys5p e1a4b e3act ead1 ead5ie ea4ge ea5ger ea4l eal5er eal3ou eam3er e5and ear3a ear4c ear5es ear4ic ear4il ear5k ear2t eart3e ea5sp e3ass east3 ea2t eat5en eath3i e5atif e4a3tu ea2v eav3en eav5i eav5o 2e1b e4bel. e4bels e4ben e4bit e3br e4cad ecan5c ecca5 e1ce ec5essa ec2i e4cib ec5ificat ec5ifie ec5ify ec3im eci4t e5cite e4clam e4clus e2col e4comm e4compe e4conc e2cor ec3ora eco5ro e1cr e4crem ec4tan ec4te e1cu e4cul ec3ula 2e2da 4ed3d e4d1er ede4s 4edi e3dia ed3ib ed3ica ed3im ed1it edi5z 4edo e4dol edon2 e4dri e4dul ed5ulo ee2c eed3i ee2f eel3i ee4ly ee2m ee4na ee4p1 ee2s4 eest4 ee4ty e5ex e1f e4f3ere 1eff e4fic 5efici efil4 e3fine ef5i5nite 3efit efor5es e4fuse. 4egal eger4 eg5ib eg4ic eg5ing e5git5 eg5n e4go. e4gos eg1ul e5gur 5egy e1h4 eher4 ei2 e5ic ei5d eig2 ei5gl e3imb e3inf e1ing e5inst eir4d eit3e ei3th e5ity e1j e4jud ej5udi eki4n ek4la e1la e4la. e4lac elan4d el5ativ e4law elaxa4 e3lea el5ebra 5elec e4led el3ega e5len e4l1er e1les el2f el2i e3libe e4l5ic. el3ica e3lier el5igib e5lim e4l3ing e3lio e2lis el5ish e3liv3 4ella el4lab ello4 e5loc el5og el3op. el2sh el4ta e5lud el5ug e4mac e4mag e5man em5ana em5b e1me e2mel e4met em3ica emi4e em5igra em1in2 em5ine em3i3ni e4mis em5ish e5miss em3iz 5emniz emo4g emoni5o em3pi e4mul em5ula emu3n e3my en5amo e4nant ench4er en3dic e5nea e5nee en3em en5ero en5esi en5est en3etr e3new en5ics e5nie e5nil e3nio en3ish en3it e5niu 5eniz 4enn 4eno eno4g e4nos en3ov en4sw ent5age 4enthes en3ua en5uf e3ny. 4en3z e5of eo2g e4oi4 e3ol eop3ar e1or eo3re eo5rol eos4 e4ot eo4to e5out e5ow e2pa e3pai ep5anc e5pel e3pent ep5etitio ephe4 e4pli e1po e4prec ep5reca e4pred ep3reh e3pro e4prob ep4sh ep5ti5b e4put ep5uta e1q equi3l e4q3ui3s er1a era4b 4erand er3ar 4erati. 2erb er4bl er3ch er4che 2ere. e3real ere5co ere3in er5el. er3emo er5ena er5ence 4erene er3ent ere4q er5ess er3est eret4 er1h er1i e1ria4 5erick e3rien eri4er er3ine e1rio 4erit er4iu eri4v e4riva er3m4 er4nis 4ernit 5erniz er3no 2ero er5ob e5roc ero4r er1ou er1s er3set ert3er 4ertl er3tw 4eru eru4t 5erwau e1s4a e4sage. e4sages es2c e2sca es5can e3scr es5cu e1s2e e2sec es5ecr es5enc e4sert. e4serts e4serva 4esh e3sha esh5en e1si e2sic e2sid es5iden es5igna e2s5im es4i4n esis4te esi4u e5skin es4mi e2sol es3olu e2son es5ona e1sp es3per es5pira es4pre 2ess es4si4b estan4 es3tig es5tim 4es2to e3ston 2estr e5stro estruc5 e2sur es5urr es4w eta4b eten4d e3teo ethod3 et1ic e5tide etin4 eti4no e5tir e5titio et5itiv 4etn et5ona e3tra e3tre et3ric et5rif et3rog et5ros et3ua et5ym et5z 4eu e5un e3up eu3ro eus4 eute4 euti5l eu5tr eva2p5 e2vas ev5ast e5vea ev3ell evel3o e5veng even4i ev1er e5verb e1vi ev3id evi4l e4vin evi4v e5voc e5vu e1wa e4wag e5wee e3wh ewil5 ew3ing e3wit 1exp 5eyc 5eye. eys4 1fa fa3bl fab3r fa4ce 4fag fain4 fall5e 4fa4ma fam5is 5far far5th fa3ta fa3the 4fato fault5 4f5b 4fd 4fe. feas4 feath3 fe4b 4feca 5fect 2fed fe3li fe4mo fen2d fend5e fer1 5ferr fev4 4f1f f4fes f4fie f5fin. f2f5is f4fly f2fy 4fh 1fi fi3a 2f3ic. 4f3ical f3ican 4ficate f3icen fi3cer fic4i 5ficia 5ficie 4fics fi3cu fi5del fight5 fil5i fill5in 4fily 2fin 5fina fin2d5 fi2ne f1in3g fin4n fis4ti f4l2 f5less flin4 flo3re f2ly5 4fm 4fn 1fo 5fon fon4de fon4t fo2r fo5rat for5ay fore5t for4i fort5a fos5 4f5p fra4t f5rea fres5c fri2 fril4 frol5 2f3s 2ft f4to f2ty 3fu fu5el 4fug fu4min fu5ne fu3ri fusi4 fus4s 4futa 1fy 1ga gaf4 5gal. 3gali ga3lo 2gam ga5met g5amo gan5is ga3niz gani5za 4gano gar5n4 gass4 gath3 4gativ 4gaz g3b gd4 2ge. 2ged geez4 gel4in ge5lis ge5liz 4gely 1gen ge4nat ge5niz 4geno 4geny 1geo ge3om g4ery 5gesi geth5 4geto ge4ty ge4v 4g1g2 g2ge g3ger gglu5 ggo4 gh3in gh5out gh4to 5gi. 1gi4a gia5r g1ic 5gicia g4ico gien5 5gies. gil4 g3imen 3g4in. gin5ge 5g4ins 5gio 3gir gir4l g3isl gi4u 5giv 3giz gl2 gla4 glad5i 5glas 1gle gli4b g3lig 3glo glo3r g1m g4my gn4a g4na. gnet4t g1ni g2nin g4nio g1no g4non 1go 3go. gob5 5goe 3g4o4g go3is gon2 4g3o3na gondo5 go3ni 5goo go5riz gor5ou 5gos. gov1 g3p 1gr 4grada g4rai gran2 5graph. g5rapher 5graphic 4graphy 4gray gre4n 4gress. 4grit g4ro gruf4 gs2 g5ste gth3 gu4a 3guard 2gue 5gui5t 3gun 3gus 4gu4t g3w 1gy 2g5y3n gy5ra h3ab4l hach4 hae4m hae4t h5agu ha3la hala3m ha4m han4ci han4cy 5hand. han4g hang5er hang5o h5a5niz han4k han4te hap3l hap5t ha3ran ha5ras har2d hard3e har4le harp5en har5ter has5s haun4 5haz haz3a h1b 1head 3hear he4can h5ecat h4ed he5do5 he3l4i hel4lis hel4ly h5elo hem4p he2n hena4 hen5at heo5r hep5 h4era hera3p her4ba here5a h3ern h5erou h3ery h1es he2s5p he4t het4ed heu4 h1f h1h hi5an hi4co high5 h4il2 himer4 h4ina hion4e hi4p hir4l hi3ro hir4p hir4r his3el his4s hith5er hi2v 4hk 4h1l4 hlan4 h2lo hlo3ri 4h1m hmet4 2h1n h5odiz h5ods ho4g hoge4 hol5ar 3hol4e ho4ma home3 hon4a ho5ny 3hood hoon4 hor5at ho5ris hort3e ho5ru hos4e ho5sen hos1p 1hous house3 hov5el 4h5p 4hr4 hree5 hro5niz hro3po 4h1s2 h4sh h4tar ht1en ht5es h4ty hu4g hu4min hun5ke hun4t hus3t4 hu4t h1w h4wart hy3pe hy3ph hy2s 2i1a i2al iam4 iam5ete i2an 4ianc ian3i 4ian4t ia5pe iass4 i4ativ ia4tric i4atu ibe4 ib3era ib5ert ib5ia ib3in ib5it. ib5ite i1bl ib3li i5bo i1br i2b5ri i5bun 4icam 5icap 4icar i4car. i4cara icas5 i4cay iccu4 4iceo 4ich 2ici i5cid ic5ina i2cip ic3ipa i4cly i2c5oc 4i1cr 5icra i4cry ic4te ictu2 ic4t3ua ic3ula ic4um ic5uo i3cur 2id i4dai id5anc id5d ide3al ide4s i2di id5ian idi4ar i5die id3io idi5ou id1it id5iu i3dle i4dom id3ow i4dr i2du id5uo 2ie4 ied4e 5ie5ga ield3 ien5a4 ien4e i5enn i3enti i1er. i3esc i1est i3et 4if. if5ero iff5en if4fr 4ific. i3fie i3fl 4ift 2ig iga5b ig3era ight3i 4igi i3gib ig3il ig3in ig3it i4g4l i2go ig3or ig5ot i5gre igu5i ig1ur i3h 4i5i4 i3j 4ik i1la il3a4b i4lade i2l5am ila5ra i3leg il1er ilev4 il5f il1i il3ia il2ib il3io il4ist 2ilit il2iz ill5ab 4iln il3oq il4ty il5ur il3v i4mag im3age ima5ry imenta5r 4imet im1i im5ida imi5le i5mini 4imit im4ni i3mon i2mu im3ula 2in. i4n3au 4inav incel4 in3cer 4ind in5dling 2ine i3nee iner4ar i5ness 4inga 4inge in5gen 4ingi in5gling 4ingo 4ingu 2ini i5ni. i4nia in3io in1is i5nite. 5initio in3ity 4ink 4inl 2inn 2i1no i4no4c ino4s i4not 2ins in3se insur5a 2int. 2in4th in1u i5nus 4iny 2io 4io. ioge4 io2gr i1ol io4m ion3at ion4ery ion3i io5ph ior3i i4os io5th i5oti io4to i4our 2ip ipe4 iphras4 ip3i ip4ic ip4re4 ip3ul i3qua iq5uef iq3uid iq3ui3t 4ir i1ra ira4b i4rac ird5e ire4de i4ref i4rel4 i4res ir5gi ir1i iri5de ir4is iri3tu 5i5r2iz ir4min iro4g 5iron. ir5ul 2is. is5ag is3ar isas5 2is1c is3ch 4ise is3er 3isf is5han is3hon ish5op is3ib isi4d i5sis is5itiv 4is4k islan4 4isms i2so iso5mer is1p is2pi is4py 4is1s is4sal issen4 is4ses is4ta. is1te is1ti ist4ly 4istral i2su is5us 4ita. ita4bi i4tag 4ita5m i3tan i3tat 2ite it3era i5teri it4es 2ith i1ti 4itia 4i2tic it3ica 5i5tick it3ig it5ill i2tim 2itio 4itis i4tism i2t5o5m 4iton i4tram it5ry 4itt it3uat i5tud it3ul 4itz. i1u 2iv iv3ell iv3en. i4v3er. i4vers. iv5il. iv5io iv1it i5vore iv3o3ro i4v3ot 4i5w ix4o 4iy 4izar izi4 5izont 5ja jac4q ja4p 1je jer5s 4jestie 4jesty jew3 jo4p 5judg 3ka. k3ab k5ag kais4 kal4 k1b k2ed 1kee ke4g ke5li k3en4d k1er kes4 k3est. ke4ty k3f kh4 k1i 5ki. 5k2ic k4ill kilo5 k4im k4in. kin4de k5iness kin4g ki4p kis4 k5ish kk4 k1l 4kley 4kly k1m k5nes 1k2no ko5r kosh4 k3ou kro5n 4k1s2 k4sc ks4l k4sy k5t k1w lab3ic l4abo laci4 l4ade la3dy lag4n lam3o 3land lan4dl lan5et lan4te lar4g lar3i las4e la5tan 4lateli 4lativ 4lav la4v4a 2l1b lbin4 4l1c2 lce4 l3ci 2ld l2de ld4ere ld4eri ldi4 ld5is l3dr l4dri le2a le4bi left5 5leg. 5legg le4mat lem5atic 4len. 3lenc 5lene. 1lent le3ph le4pr lera5b ler4e 3lerg 3l4eri l4ero les2 le5sco 5lesq 3less 5less. l3eva lev4er. lev4era lev4ers 3ley 4leye 2lf l5fr 4l1g4 l5ga lgar3 l4ges lgo3 2l3h li4ag li2am liar5iz li4as li4ato li5bi 5licio li4cor 4lics 4lict. l4icu l3icy l3ida lid5er 3lidi lif3er l4iff li4fl 5ligate 3ligh li4gra 3lik 4l4i4l lim4bl lim3i li4mo l4im4p l4ina 1l4ine lin3ea lin3i link5er li5og 4l4iq lis4p l1it l2it. 5litica l5i5tics liv3er l1iz 4lj lka3 l3kal lka4t l1l l4law l2le l5lea l3lec l3leg l3lel l3le4n l3le4t ll2i l2lin4 l5lina ll4o lloqui5 ll5out l5low 2lm l5met lm3ing l4mod lmon4 2l1n2 3lo. lob5al lo4ci 4lof 3logic l5ogo 3logu lom3er 5long lon4i l3o3niz lood5 5lope. lop3i l3opm lora4 lo4rato lo5rie lor5ou 5los. los5et 5losophiz 5losophy los4t lo4ta loun5d 2lout 4lov 2lp lpa5b l3pha l5phi lp5ing l3pit l4pl l5pr 4l1r 2l1s2 l4sc l2se l4sie 4lt lt5ag ltane5 l1te lten4 ltera4 lth3i l5ties. ltis4 l1tr ltu2 ltur3a lu5a lu3br luch4 lu3ci lu3en luf4 lu5id lu4ma 5lumi l5umn. 5lumnia lu3o luo3r 4lup luss4 lus3te 1lut l5ven l5vet4 2l1w 1ly 4lya 4lyb ly5me ly3no 2lys4 l5yse 1ma 2mab ma2ca ma5chine ma4cl mag5in 5magn 2mah maid5 4mald ma3lig ma5lin mal4li mal4ty 5mania man5is man3iz 4map ma5rine. ma5riz mar4ly mar3v ma5sce mas4e mas1t 5mate math3 ma3tis 4matiza 4m1b mba4t5 m5bil m4b3ing mbi4v 4m5c 4me. 2med 4med. 5media me3die m5e5dy me2g mel5on mel4t me2m mem1o3 1men men4a men5ac men4de 4mene men4i mens4 mensu5 3ment men4te me5on m5ersa 2mes 3mesti me4ta met3al me1te me5thi m4etr 5metric me5trie me3try me4v 4m1f 2mh 5mi. mi3a mid4a mid4g mig4 3milia m5i5lie m4ill min4a 3mind m5inee m4ingl min5gli m5ingly min4t m4inu miot4 m2is mis4er. mis5l mis4ti m5istry 4mith m2iz 4mk 4m1l m1m mma5ry 4m1n mn4a m4nin mn4o 1mo 4mocr 5mocratiz mo2d1 mo4go mois2 moi5se 4mok mo5lest mo3me mon5et mon5ge moni3a mon4ism mon4ist mo3niz monol4 mo3ny. mo2r 4mora. mos2 mo5sey mo3sp moth3 m5ouf 3mous mo2v 4m1p mpara5 mpa5rab mpar5i m3pet mphas4 m2pi mpi4a mp5ies m4p1in m5pir mp5is mpo3ri mpos5ite m4pous mpov5 mp4tr m2py 4m3r 4m1s2 m4sh m5si 4mt 1mu mula5r4 5mult multi3 3mum mun2 4mup mu4u 4mw 1na 2n1a2b n4abu 4nac. na4ca n5act nag5er. nak4 na4li na5lia 4nalt na5mit n2an nanci4 nan4it nank4 nar3c 4nare nar3i nar4l n5arm n4as nas4c nas5ti n2at na3tal nato5miz n2au nau3se 3naut nav4e 4n1b4 ncar5 n4ces. n3cha n5cheo n5chil n3chis nc1in nc4it ncour5a n1cr n1cu n4dai n5dan n1de nd5est. ndi4b n5d2if n1dit n3diz n5duc ndu4r nd2we 2ne. n3ear ne2b neb3u ne2c 5neck 2ned ne4gat neg5ativ 5nege ne4la nel5iz ne5mi ne4mo 1nen 4nene 3neo ne4po ne2q n1er nera5b n4erar n2ere n4er5i ner4r 1nes 2nes. 4nesp 2nest 4nesw 3netic ne4v n5eve ne4w n3f n4gab n3gel nge4n4e n5gere n3geri ng5ha n3gib ng1in n5git n4gla ngov4 ng5sh n1gu n4gum n2gy 4n1h4 nha4 nhab3 nhe4 3n4ia ni3an ni4ap ni3ba ni4bl ni4d ni5di ni4er ni2fi ni5ficat n5igr nik4 n1im ni3miz n1in 5nine. nin4g ni4o 5nis. nis4ta n2it n4ith 3nitio n3itor ni3tr n1j 4nk2 n5kero n3ket nk3in n1kl 4n1l n5m nme4 nmet4 4n1n2 nne4 nni3al nni4v nob4l no3ble n5ocl 4n3o2d 3noe 4nog noge4 nois5i no5l4i 5nologis 3nomic n5o5miz no4mo no3my no4n non4ag non5i n5oniz 4nop 5nop5o5li nor5ab no4rary 4nosc nos4e nos5t no5ta 1nou 3noun nov3el3 nowl3 n1p4 npi4 npre4c n1q n1r nru4 2n1s2 ns5ab nsati4 ns4c n2se n4s3es nsid1 nsig4 n2sl ns3m n4soc ns4pe n5spi nsta5bl n1t nta4b nter3s nt2i n5tib nti4er nti2f n3tine n4t3ing nti4p ntrol5li nt4s ntu3me nu1a nu4d nu5en nuf4fe n3uin 3nu3it n4um nu1me n5umi 3nu4n n3uo nu3tr n1v2 n1w4 nym4 nyp4 4nz n3za 4oa oad3 o5a5les oard3 oas4e oast5e oat5i ob3a3b o5bar obe4l o1bi o2bin ob5ing o3br ob3ul o1ce och4 o3chet ocif3 o4cil o4clam o4cod oc3rac oc5ratiz ocre3 5ocrit octor5a oc3ula o5cure od5ded od3ic odi3o o2do4 odor3 od5uct. od5ucts o4el o5eng o3er oe4ta o3ev o2fi of5ite ofit4t o2g5a5r og5ativ o4gato o1ge o5gene o5geo o4ger o3gie 1o1gis og3it o4gl o5g2ly 3ogniz o4gro ogu5i 1ogy 2ogyn o1h2 ohab5 oi2 oic3es oi3der oiff4 oig4 oi5let o3ing oint5er o5ism oi5son oist5en oi3ter o5j 2ok o3ken ok5ie o1la o4lan olass4 ol2d old1e ol3er o3lesc o3let ol4fi ol2i o3lia o3lice ol5id. o3li4f o5lil ol3ing o5lio o5lis. ol3ish o5lite o5litio o5liv olli4e ol5ogiz olo4r ol5pl ol2t ol3ub ol3ume ol3un o5lus ol2v o2ly om5ah oma5l om5atiz om2be om4bl o2me om3ena om5erse o4met om5etry o3mia om3ic. om3ica o5mid om1in o5mini 5ommend omo4ge o4mon om3pi ompro5 o2n on1a on4ac o3nan on1c 3oncil 2ond on5do o3nen on5est on4gu on1ic o3nio on1is o5niu on3key on4odi on3omy on3s onspi4 onspir5a onsu4 onten4 on3t4i ontif5 on5um onva5 oo2 ood5e ood5i oo4k oop3i o3ord oost5 o2pa ope5d op1er 3opera 4operag 2oph o5phan o5pher op3ing o3pit o5pon o4posi o1pr op1u opy5 o1q o1ra o5ra. o4r3ag or5aliz or5ange ore5a o5real or3ei ore5sh or5est. orew4 or4gu 4o5ria or3ica o5ril or1in o1rio or3ity o3riu or2mi orn2e o5rof or3oug or5pe 3orrh or4se ors5en orst4 or3thi or3thy or4ty o5rum o1ry os3al os2c os4ce o3scop 4oscopi o5scr os4i4e os5itiv os3ito os3ity osi4u os4l o2so os4pa os4po os2ta o5stati os5til os5tit o4tan otele4g ot3er. ot5ers o4tes 4oth oth5esi oth3i4 ot3ic. ot5ica o3tice o3tif o3tis oto5s ou2 ou3bl ouch5i ou5et ou4l ounc5er oun2d ou5v ov4en over4ne over3s ov4ert o3vis oviti4 o5v4ol ow3der ow3el ow5est ow1i own5i o4wo oy1a 1pa pa4ca pa4ce pac4t p4ad 5pagan p3agat p4ai pain4 p4al pan4a pan3el pan4ty pa3ny pa1p pa4pu para5bl par5age par5di 3pare par5el p4a4ri par4is pa2te pa5ter 5pathic pa5thy pa4tric pav4 3pay 4p1b pd4 4pe. 3pe4a pear4l pe2c 2p2ed 3pede 3pedi pedia4 ped4ic p4ee pee4d pek4 pe4la peli4e pe4nan p4enc pen4th pe5on p4era. pera5bl p4erag p4eri peri5st per4mal perme5 p4ern per3o per3ti pe5ru per1v pe2t pe5ten pe5tiz 4pf 4pg 4ph. phar5i phe3no ph4er ph4es. ph1ic 5phie ph5ing 5phisti 3phiz ph2l 3phob 3phone 5phoni pho4r 4phs ph3t 5phu 1phy pi3a pian4 pi4cie pi4cy p4id p5ida pi3de 5pidi 3piec pi3en pi4grap pi3lo pi2n p4in. pind4 p4ino 3pi1o pion4 p3ith pi5tha pi2tu 2p3k2 1p2l2 3plan plas5t pli3a pli5er 4plig pli4n ploi4 plu4m plum4b 4p1m 2p3n po4c 5pod. po5em po3et5 5po4g poin2 5point poly5t po4ni po4p 1p4or po4ry 1pos pos1s p4ot po4ta 5poun 4p1p ppa5ra p2pe p4ped p5pel p3pen p3per p3pet ppo5site pr2 pray4e 5preci pre5co pre3em pref5ac pre4la pre3r p3rese 3press pre5ten pre3v 5pri4e prin4t3 pri4s pris3o p3roca prof5it pro3l pros3e pro1t 2p1s2 p2se ps4h p4sib 2p1t pt5a4b p2te p2th pti3m ptu4r p4tw pub3 pue4 puf4 pul3c pu4m pu2n pur4r 5pus pu2t 5pute put3er pu3tr put4ted put4tin p3w qu2 qua5v 2que. 3quer 3quet 2rab ra3bi rach4e r5acl raf5fi raf4t r2ai ra4lo ram3et r2ami rane5o ran4ge r4ani ra5no rap3er 3raphy rar5c rare4 rar5ef 4raril r2as ration4 rau4t ra5vai rav3el ra5zie r1b r4bab r4bag rbi2 rbi4f r2bin r5bine rb5ing. rb4o r1c r2ce rcen4 r3cha rch4er r4ci4b rc4it rcum3 r4dal rd2i rdi4a rdi4er rdin4 rd3ing 2re. re1al re3an re5arr 5reav re4aw r5ebrat rec5oll rec5ompe re4cre 2r2ed re1de re3dis red5it re4fac re2fe re5fer. re3fi re4fy reg3is re5it re1li re5lu r4en4ta ren4te re1o re5pin re4posi re1pu r1er4 r4eri rero4 re5ru r4es. re4spi ress5ib res2t re5stal re3str re4ter re4ti4z re3tri reu2 re5uti rev2 re4val rev3el r5ev5er. re5vers re5vert re5vil rev5olu re4wh r1f rfu4 r4fy rg2 rg3er r3get r3gic rgi4n rg3ing r5gis r5git r1gl rgo4n r3gu rh4 4rh. 4rhal ri3a ria4b ri4ag r4ib rib3a ric5as r4ice 4rici 5ricid ri4cie r4ico rid5er ri3enc ri3ent ri1er ri5et rig5an 5rigi ril3iz 5riman rim5i 3rimo rim4pe r2ina 5rina. rin4d rin4e rin4g ri1o 5riph riph5e ri2pl rip5lic r4iq r2is r4is. ris4c r3ish ris4p ri3ta3b r5ited. rit5er. rit5ers rit3ic ri2tu rit5ur riv5el riv3et riv3i r3j r3ket rk4le rk4lin r1l rle4 r2led r4lig r4lis rl5ish r3lo4 r1m rma5c r2me r3men rm5ers rm3ing r4ming. r4mio r3mit r4my r4nar r3nel r4ner r5net r3ney r5nic r1nis4 r3nit r3niv rno4 r4nou r3nu rob3l r2oc ro3cr ro4e ro1fe ro5fil rok2 ro5ker 5role. rom5ete rom4i rom4p ron4al ron4e ro5n4is ron4ta 1room 5root ro3pel rop3ic ror3i ro5ro ros5per ros4s ro4the ro4ty ro4va rov5el rox5 r1p r4pea r5pent rp5er. r3pet rp4h4 rp3ing r3po r1r4 rre4c rre4f r4reo rre4st rri4o rri4v rron4 rros4 rrys4 4rs2 r1sa rsa5ti rs4c r2se r3sec rse4cr rs5er. rs3es rse5v2 r1sh r5sha r1si r4si4b rson3 r1sp r5sw rtach4 r4tag r3teb rten4d rte5o r1ti rt5ib rti4d r4tier r3tig rtil3i rtil4l r4tily r4tist r4tiv r3tri rtroph4 rt4sh ru3a ru3e4l ru3en ru4gl ru3in rum3pl ru2n runk5 run4ty r5usc ruti5n rv4e rvel4i r3ven rv5er. r5vest r3vey r3vic rvi4v r3vo r1w ry4c 5rynge ry3t sa2 2s1ab 5sack sac3ri s3act 5sai salar4 sal4m sa5lo sal4t 3sanc san4de s1ap sa5ta 5sa3tio sat3u sau4 sa5vor 5saw 4s5b scan4t5 sca4p scav5 s4ced 4scei s4ces sch2 s4cho 3s4cie 5scin4d scle5 s4cli scof4 4scopy scour5a s1cu 4s5d 4se. se4a seas4 sea5w se2c3o 3sect 4s4ed se4d4e s5edl se2g seg3r 5sei se1le 5self 5selv 4seme se4mol sen5at 4senc sen4d s5ened sen5g s5enin 4sentd 4sentl sep3a3 4s1er. s4erl ser4o 4servo s1e4s se5sh ses5t 5se5um 5sev sev3en sew4i 5sex 4s3f 2s3g s2h 2sh. sh1er 5shev sh1in sh3io 3ship shiv5 sho4 sh5old shon3 shor4 short5 4shw si1b s5icc 3side. 5sides 5sidi si5diz 4signa sil4e 4sily 2s1in s2ina 5sine. s3ing 1sio 5sion sion5a si2r sir5a 1sis 3sitio 5siu 1siv 5siz sk2 4ske s3ket sk5ine sk5ing s1l2 s3lat s2le slith5 2s1m s3ma small3 sman3 smel4 s5men 5smith smol5d4 s1n4 1so so4ce soft3 so4lab sol3d2 so3lic 5solv 3som 3s4on. sona4 son4g s4op 5sophic s5ophiz s5ophy sor5c sor5d 4sov so5vi 2spa 5spai spa4n spen4d 2s5peo 2sper s2phe 3spher spho5 spil4 sp5ing 4spio s4ply s4pon spor4 4spot squal4l s1r 2ss s1sa ssas3 s2s5c s3sel s5seng s4ses. s5set s1si s4sie ssi4er ss5ily s4sl ss4li s4sn sspend4 ss2t ssur5a ss5w 2st. s2tag s2tal stam4i 5stand s4ta4p 5stat. s4ted stern5i s5tero ste2w stew5a s3the st2i s4ti. s5tia s1tic 5stick s4tie s3tif st3ing 5stir s1tle 5stock stom3a 5stone s4top 3store st4r s4trad 5stratu s4tray s4trid 4stry 4st3w s2ty 1su su1al su4b3 su2g3 su5is suit3 s4ul su2m sum3i su2n su2r 4sv sw2 4swo s4y 4syc 3syl syn5o sy5rin 1ta 3ta. 2tab ta5bles 5taboliz 4taci ta5do 4taf4 tai5lo ta2l ta5la tal5en tal3i 4talk tal4lis ta5log ta5mo tan4de tanta3 ta5per ta5pl tar4a 4tarc 4tare ta3riz tas4e ta5sy 4tatic ta4tur taun4 tav4 2taw tax4is 2t1b 4tc t4ch tch5et 4t1d 4te. tead4i 4teat tece4 5tect 2t1ed te5di 1tee teg4 te5ger te5gi 3tel. teli4 5tels te2ma2 tem3at 3tenan 3tenc 3tend 4tenes 1tent ten4tag 1teo te4p te5pe ter3c 5ter3d 1teri ter5ies ter3is teri5za 5ternit ter5v 4tes. 4tess t3ess. teth5e 3teu 3tex 4tey 2t1f 4t1g 2th. than4 th2e 4thea th3eas the5at the3is 3thet th5ic. th5ica 4thil 5think 4thl th5ode 5thodic 4thoo thor5it tho5riz 2ths 1tia ti4ab ti4ato 2ti2b 4tick t4ico t4ic1u 5tidi 3tien tif2 ti5fy 2tig 5tigu till5in 1tim 4timp tim5ul 2t1in t2ina 3tine. 3tini 1tio ti5oc tion5ee 5tiq ti3sa 3tise tis4m ti5so tis4p 5tistica ti3tl ti4u 1tiv tiv4a 1tiz ti3za ti3zen 2tl t5la tlan4 3tle. 3tled 3tles. t5let. t5lo 4t1m tme4 2t1n2 1to to3b to5crat 4todo 2tof to2gr to5ic to2ma tom4b to3my ton4ali to3nat 4tono 4tony to2ra to3rie tor5iz tos2 5tour 4tout to3war 4t1p 1tra tra3b tra5ch traci4 trac4it trac4te tras4 tra5ven trav5es5 tre5f tre4m trem5i 5tria tri5ces 5tricia 4trics 2trim tri4v tro5mi tron5i 4trony tro5phe tro3sp tro3v tru5i trus4 4t1s2 t4sc tsh4 t4sw 4t3t2 t4tes t5to ttu4 1tu tu1a tu3ar tu4bi tud2 4tue 4tuf4 5tu3i 3tum tu4nis 2t3up. 3ture 5turi tur3is tur5o tu5ry 3tus 4tv tw4 4t1wa twis4 4two 1ty 4tya 2tyl type3 ty5ph 4tz tz4e 4uab uac4 ua5na uan4i uar5ant uar2d uar3i uar3t u1at uav4 ub4e u4bel u3ber u4bero u1b4i u4b5ing u3ble. u3ca uci4b uc4it ucle3 u3cr u3cu u4cy ud5d ud3er ud5est udev4 u1dic ud3ied ud3ies ud5is u5dit u4don ud4si u4du u4ene uens4 uen4te uer4il 3ufa u3fl ugh3en ug5in 2ui2 uil5iz ui4n u1ing uir4m uita4 uiv3 uiv4er. u5j 4uk u1la ula5b u5lati ulch4 5ulche ul3der ul4e u1len ul4gi ul2i u5lia ul3ing ul5ish ul4lar ul4li4b ul4lis 4ul3m u1l4o 4uls uls5es ul1ti ultra3 4ultu u3lu ul5ul ul5v um5ab um4bi um4bly u1mi u4m3ing umor5o um2p unat4 u2ne un4er u1ni un4im u2nin un5ish uni3v un3s4 un4sw unt3ab un4ter. un4tes unu4 un5y un5z u4ors u5os u1ou u1pe uper5s u5pia up3ing u3pl up3p upport5 upt5ib uptu4 u1ra 4ura. u4rag u4ras ur4be urc4 ur1d ure5at ur4fer ur4fr u3rif uri4fic ur1in u3rio u1rit ur3iz ur2l url5ing. ur4no uros4 ur4pe ur4pi urs5er ur5tes ur3the urti4 ur4tie u3ru 2us u5sad u5san us4ap usc2 us3ci use5a u5sia u3sic us4lin us1p us5sl us5tere us1tr u2su usur4 uta4b u3tat 4ute. 4utel 4uten uten4i 4u1t2i uti5liz u3tine ut3ing ution5a u4tis 5u5tiz u4t1l ut5of uto5g uto5matic u5ton u4tou uts4 u3u uu4m u1v2 uxu3 uz4e 1va 5va. 2v1a4b vac5il vac3u vag4 va4ge va5lie val5o val1u va5mo va5niz va5pi var5ied 3vat 4ve. 4ved veg3 v3el. vel3li ve4lo v4ely ven3om v5enue v4erd 5vere. v4erel v3eren ver5enc v4eres ver3ie vermi4n 3verse ver3th v4e2s 4ves. ves4te ve4te vet3er ve4ty vi5ali 5vian 5vide. 5vided 4v3iden 5vides 5vidi v3if vi5gn vik4 2vil 5vilit v3i3liz v1in 4vi4na v2inc vin5d 4ving vio3l v3io4r vi1ou vi4p vi5ro vis3it vi3so vi3su 4viti vit3r 4vity 3viv 5vo. voi4 3vok vo4la v5ole 5volt 3volv vom5i vor5ab vori4 vo4ry vo4ta 4votee 4vv4 v4y w5abl 2wac wa5ger wag5o wait5 w5al. wam4 war4t was4t wa1te wa5ver w1b wea5rie weath3 wed4n weet3 wee5v wel4l w1er west3 w3ev whi4 wi2 wil2 will5in win4de win4g wir4 3wise with3 wiz5 w4k wl4es wl3in w4no 1wo2 wom1 wo5ven w5p wra4 wri4 writa4 w3sh ws4l ws4pe w5s4t 4wt wy4 x1a xac5e x4ago xam3 x4ap xas5 x3c2 x1e xe4cuto x2ed xer4i xe5ro x1h xhi2 xhil5 xhu4 x3i xi5a xi5c xi5di x4ime xi5miz x3o x4ob x3p xpan4d xpecto5 xpe3d x1t2 x3ti x1u xu3a xx4 y5ac 3yar4 y5at y1b y1c y2ce yc5er y3ch ych4e ycom4 ycot4 y1d y5ee y1er y4erf yes4 ye4t y5gi 4y3h y1i y3la ylla5bl y3lo y5lu ymbol5 yme4 ympa3 yn3chr yn5d yn5g yn5ic 5ynx y1o4 yo5d y4o5g yom4 yo5net y4ons y4os y4ped yper5 yp3i y3po y4poc yp2ta y5pu yra5m yr5ia y3ro yr4r ys4c y3s2e ys3ica ys3io 3ysis y4so yss4 ys1t ys3ta ysur4 y3thin yt3ic y1w za1 z5a2b zar2 4zb 2ze ze4n ze4p z1er ze3ro zet4 2z1i z4il z4is 5zl 4zm 1zo zo4m zo5ol zte4 4z1z2 z4zy';
+  const EXCEPTIONS = 'as-so-ciate as-so-ciates dec-li-na-tion oblig-a-tory phil-an-thropic present presents project projects reci-procity re-cog-ni-zance ref-or-ma-tion ret-ri-bu-tion ta-ble';
+
+  // ── Hyphenation ──
+  let trie = null;
+  const known = new Map();
+  function loadPatterns() {
+    trie = new Map();
+    for (const p of PATTERNS.split(' ')) {
+      const letters = p.replace(/\d/g, ''), at = new Array(letters.length + 1).fill(0);
+      let i = 0;
+      for (const c of p) if (c >= '0' && c <= '9') at[i] = +c; else i++;
+      trie.set(letters, at);
+    }
+    for (const w of EXCEPTIONS.split(' ')) {
+      const at = [];
+      let i = 0;
+      for (const c of w) if (c === '-') at.push(i); else i++;
+      known.set(w.replace(/-/g, ''), at);
+    }
+  }
+  // Where a word of letters may be cut: after how many of them.
+  function hyphens(word) {
+    if (!trie) loadPatterns();
+    const w = word.toLowerCase();
+    let at = known.get(w);
+    if (at) return at;
+    at = [];
+    if (w.length >= 5) {
+      const s = `.${w}.`, n = new Array(s.length + 1).fill(0);
+      for (let i = 0; i < s.length; i++) for (let j = i + 1; j <= s.length && j - i <= 9; j++) {
+        const p = trie.get(s.slice(i, j));
+        if (p) for (let k = 0; k < p.length; k++) if (p[k] > n[i + k]) n[i + k] = p[k];
+      }
+      for (let i = 2; i <= w.length - 3; i++) if (n[i + 1] % 2) at.push(i);
+    }
+    known.set(w, at);
+    return at;
+  }
+
+  // ── Fonts ──
+  // A space in ems: [width, stretch, shrink, more after a full stop].
+  const SPACE = {
+    Times: [0.25, 0.15, 0.06, 0.06], Palatino: [0.25, 0.15, 0.06, 0.06], Helvetica: [0.278, 0.166, 0.066, 0.066],
+    Libertine: [0.25, 0.125, 0.0833, 0.0417], Biolinum: [0.25, 0.125, 0.0833, 0.0417],
+    Roman: [0.333334, 0.166667, 0.111112, 0.111112], 'Roman:b': [0.383331, 0.191666, 0.127777, 0.127777], 'Roman:i': [0.357776, 0.153333, 0.102222, 0.102222],
+    // cmr5 … cmr17 have wider spaces the smaller they are
+    Roman5: [0.472229, 0.208338, 0.138891, 0.138891], Roman6: [0.416661, 0.194443, 0.129628, 0.129628], Roman7: [0.384923, 0.184525, 0.123016, 0.123016], Roman8: [0.354172, 0.177086, 0.118057, 0.118057],
+    Roman9: [0.34259, 0.171295, 0.114197, 0.114197], Roman12: [0.326386, 0.163193, 0.108795, 0.108795], Roman17: [0.301888, 0.156731, 0.104487, 0.104487],
+    'Roman12:b': [0.375, 0.1875, 0.125, 0.125], 'Roman12:i': [0.350003, 0.150002, 0.100001, 0.100001],
+    Sans: [0.33333, 0.16667, 0.11111, 0.11111], Mono: [0.525, 0, 0, 0.525], Courier: [0.6, 0, 0, 0],
+  };
+  // How far a character hangs into the margin, in thousandths of its width.
+  const table = (s) => { const m = new Map(); for (const p of s.split(' ')) { const [c, l, r] = [p[0], ...p.slice(1).split('/')]; m.set(c, [+l || 0, +r || 0]); } return m; };
+  const HANG = {
+    Times: table('A50/50 F/50 J50/ K/50 L/80 T50/50 V50/50 W50/50 X50/50 Y80/80 k/50 r/50 v50/50 w50/50 x50/50 y50/70 1150/150 470/ 750/100 ./700 ,/500 :/500 ;/300 !/100 ?/100 @100/100 ~200/250 &50/100 %100/100 *200/200 +250/250 (100/ )/200 /100/200 -500/500 –300/300 —200/200 ‘500/500 ’300/500 “300/400 ”300/400'),
+    Palatino: table('A50/50 J50/ K/50 L/50 T50/50 V50/50 W50/50 X50/50 Y50/50 k/50 p50/50 q50/ r/50 v50/50 w50/50 x50/50 y50/70 1100/100 7/50 ./700 ,/500 :/500 ;/500 !/100 ?/200 @50/50 ~200/250 &50/100 %100/100 *200/200 +250/250 (100/ )/300 /200/300 -400/500 –300/300 —200/200 ‘500/700 ’500/700 “300/400 ”300/400'),
+    Roman: table('A50/50 F/50 J50/ K/50 L/50 T50/50 V50/50 W50/50 X50/50 Y50/50 k/50 r/50 t/70 v50/50 w50/50 x50/50 y50/70 0/50 1100/200 250/50 350/50 470/70 5/50 6/50 750/100 8/50 9/50 ./700 ,/500 :/500 ;/500 !/100 ?/200 @50/50 ~200/250 %50/50 *300/300 +250/250 (300/ )/300 /200/300 -400/500 –400/300 —300/200 ‘500/700 ’500/600 “500/300 ”200/600'),
+  };
+  HANG.other = table('A50/50 F/50 J50/ K/50 L/50 T50/50 V50/50 W50/50 X50/50 Y50/50 k/50 r/50 v50/50 w50/50 x50/50 y/50 150/50 450/50 750/50 ./700 ,/500 :/500 ;/300 !/100 ?/100 @50/50 ~200/250 %50/50 *200/200 +250/250 (100/ )/200 /100/200 -500/500 –300/300 —200/200 ‘300/500 ’300/500 “300/400 ”300/400');
+
+  const pen = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  const fonts = new Map();
+  let spacing = null; // IEEE's classes have spaces of their own
+  function fontOf(cs) {
+    const key = `${cs.fontStyle}|${cs.fontVariantCaps}|${cs.fontWeight}|${cs.fontSize}|${cs.fontFamily}|${cs.textTransform}|${cs.letterSpacing}`;
+    let f = fonts.get(key);
+    if (f) return f;
+    const size = parseFloat(cs.fontSize), family = /HaTeX (\w+)(?: (\d+))?/.exec(cs.fontFamily) || [], name = family[1] || 'other';
+    const bold = +cs.fontWeight >= 600, italic = cs.fontStyle !== 'normal';
+    const space = (name === 'Times' || name === 'Palatino') && spacing || SPACE[`${name}${family[2] || ''}${bold ? ':b' : italic ? ':i' : ''}`] || SPACE[`${name}${bold ? ':b' : italic ? ':i' : ''}`] || SPACE[name] || SPACE.Times;
+    f = {
+      css: `${cs.fontStyle} ${cs.fontVariantCaps === 'small-caps' ? 'small-caps' : 'normal'} ${cs.fontWeight} ${size * 100}px ${cs.fontFamily}`, // a browser rounds small sizes: ask for a large one
+      size, name, mono: name === 'Mono' || name === 'Courier' || /mono/i.test(cs.fontFamily.split(',')[0]), upper: cs.textTransform === 'uppercase',
+      space: space.map(v => v * size),
+      extra: parseFloat(cs.letterSpacing) || 0, hang: HANG[name] || HANG.other, widths: new Map(),
+    };
+    fonts.set(key, f);
+    return f;
+  }
+  function width(f, text) {
+    let w = f.widths.get(text);
+    if (w === undefined) {
+      if (pen.now !== f) {
+        pen.font = f.css;
+        pen.fontKerning = 'normal';
+        pen.textRendering = 'geometricPrecision';
+        pen.now = f;
+      }
+      w = pen.measureText(f.upper ? text.toUpperCase() : text).width / 100 + f.extra * text.length;
+      f.widths.set(text, w);
+    }
+    return w;
+  }
+
+  // ── A paragraph as TeX's list of boxes, glue and penalties ──
+  // The items are plain arrays of numbers beside each other, for speed:
+  //   box: w, e (how much of it is text, that can be expanded)
+  //   glue: w, st, sh; may break before it
+  //   pen: cost, w (a hyphen's), hy; may break here
+  // `at` says where in the page a break is put: { node, from } or { before }.
+  const CJK = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/;
+  const NOSTART = /[、。，．：；！？）」』】》〉”’…—]/, NOEND = /[（「『【《〈“‘]/;
+  function itemsOf(nodes, tex) {
+    const items = [];
+    let factor = 1000, word = null, text = false, skipSpace = true;
+    const flush = () => { word = null; };
+    const SF = { '.': 3000, '?': 3000, '!': 3000, ':': 2000, ';': 1500, ',': 1250 };
+    // Hyphens go into words that stand between two spaces, after the fact:
+    // TeX tries that only for a word that follows glue and is not followed by
+    // a formula or a hyphen.
+    const glue = (f, at, fixed) => {
+      const [w, st, sh, more] = f.space, frenchy = tex.french || factor === 1000;
+      const g = frenchy ? { t: 1, w, st, sh } : { t: 1, w: w + (factor >= 2000 ? more : 0), st: st * factor / 1000, sh: sh * 1000 / factor };
+      if (fixed) items.push({ t: 2, cost: 10000, w: 0 });
+      items.push({ ...g, base: w, at, fixed });
+      flush();
+    };
+    const chars = (node, f, from, to, data) => {
+      // One stretch without spaces, cut after hyphens and dashes, and into
+      // syllables.
+      const s = data.slice(from, to);
+      let done = 0;
+      const box = (end) => {
+        if (end > done) items.push({ t: 0, w: width(f, s.slice(0, end)) - (done ? width(f, s.slice(0, done)) : 0), text: s.slice(done, end), f, exp: !f.mono });
+        done = end;
+      };
+      const re = /[-\u2010–—]+|[\u200b\u00ad]|[A-Za-z]+|[^-\u2010–—\u200b\u00adA-Za-z]+/g;
+      for (let m; (m = re.exec(s));) {
+        const c = m[0], end = m.index + c.length;
+        if (c === '\u200b' || c === '\u00ad') {
+          box(m.index);
+          done = end;
+          items.push({ t: 2, cost: c === '\u00ad' ? tex.hyphen : 100, w: c === '\u00ad' ? width(f, '-') : 0, hy: c === '\u00ad', at: { node, from: from + end } });
+        } else if (/^[-\u2010–—]/.test(c)) {
+          box(end);
+          if (!f.mono) items.push({ t: 2, cost: tex.exhyphen, w: 0, ex: true, at: { node, from: from + end } });
+        } else if (/^[A-Za-z]/.test(c)) {
+          if (f.mono || c.length < 5) continue;
+          items.push({ t: 3, word: c, f, node, from: from + m.index, done: done === m.index ? 0 : m.index - done, at: items.length, s, i: m.index });
+          // The syllables are looked up only if the first pass fails; until
+          // then this item is a marker in front of the word.
+        } else if (CJK.test(c)) {
+          for (let i = m.index; i < end; i++) {
+            if (!CJK.test(s[i])) continue;
+            box(i + 1);
+            if (!NOSTART.test(s[i + 1] || '') && !NOEND.test(s[i])) { items.push({ t: 1, w: 0, st: 0.05 * f.size, sh: 0, base: 0, zh: true, at: { node, from: from + i + 1 } }); }
+          }
+        }
+      }
+      box(s.length);
+      for (let i = s.length - 1; i >= 0; i--) {
+        const c = s[i];
+        if (/[)'\]’”"]/.test(c)) continue;
+        const v = SF[c];
+        factor = v ? (v > 1000 && (i > 0 ? /[A-Z]/.test(s[i - 1]) : factor === 999) ? 1000 : v) : /[A-Z]/.test(c) ? 999 : 1000;
+        break;
+      }
+      text = true;
+    };
+    const walk = (node, f) => {
+      if (node.nodeType === 3) {
+        const data = node.data, re = /[ \t\n\r]+|\u00a0|[^ \t\n\r\u00a0]+/g;
+        for (let m; (m = re.exec(data));) {
+          if (m[0] === '\u00a0') { glue(f, { node, from: m.index + 1 }, true); skipSpace = false; } else if (/^[ \t\n\r]/.test(m[0])) {
+            if (!skipSpace) glue(f, { node, from: m.index + m[0].length });
+            skipSpace = true;
+          } else { chars(node, f, m.index, m.index + m[0].length, data); skipSpace = false; }
+        }
+        return;
+      }
+      if (node.nodeType !== 1 || node.nodeName === 'SCRIPT' || node.nodeName === 'STYLE') return;
+      const cs = getComputedStyle(node);
+      if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed' || cs.float !== 'none') return;
+      if (node.classList.contains('katex')) {
+        const parts = node.querySelectorAll('.katex-html > .base');
+        const size = parseFloat(cs.fontSize);
+        parts.forEach((b, i) => {
+          const last = b.lastElementChild, strut = b.firstElementChild;
+          let tail = 0, op = last;
+          if (last && last.classList.contains('mspace')) { tail = last.getBoundingClientRect().width; op = last.previousElementSibling; }
+          const h = strut && strut.classList.contains('strut') ? parseFloat(strut.style.height) * size : 0, d = h ? -(parseFloat(strut.style.verticalAlign) || 0) * size : 0;
+          const rel = op && op.classList.contains('mrel'), bin = op && op.classList.contains('mbin');
+          items.push({ t: 0, w: b.getBoundingClientRect().width - tail, math: true, up: h - d, down: d });
+          if (i < parts.length - 1) {
+            if (rel || bin) items.push({ t: 2, cost: rel ? tex.rel : tex.bin, w: 0, at: { before: parts[i + 1] } });
+            else items.push({ t: 2, cost: 10000, w: 0 });
+          }
+          if (tail) items.push({ t: 1, w: tail, st: bin ? tail / 2 : tail, sh: bin ? tail : 0, base: tail, fixed: true, mu: true });
+        });
+        if (!parts.length) items.push({ t: 0, w: node.getBoundingClientRect().width });
+        factor = 1000;
+        skipSpace = false;
+        return;
+      }
+      const side = (a, b) => (parseFloat(cs[a]) || 0) + (parseFloat(cs[b]) || 0);
+      if (!/^(?:inline|contents|ruby)$/.test(cs.display) || /^(?:IMG|svg|BUTTON|VIDEO|CANVAS|INPUT)$/.test(node.nodeName)) {
+        items.push({ t: 0, w: node.getBoundingClientRect().width + side('marginLeft', 'marginRight'), atom: true });
+        factor = 1000;
+        skipSpace = false;
+        return;
+      }
+      const own = fontOf(cs), before = side('marginLeft', 'paddingLeft') + (parseFloat(cs.borderLeftWidth) || 0), after = side('marginRight', 'paddingRight') + (parseFloat(cs.borderRightWidth) || 0);
+      if (before) items.push({ t: 0, w: before });
+      for (const pseudo of ['::before', '::after']) {
+        if (pseudo === '::after') node.childNodes.forEach(c => walk(c, own));
+        if (!node.className) continue;
+        const ps = getComputedStyle(node, pseudo), c = /^"([^"]*)"$/.exec(ps.content);
+        if (c && c[1] && ps.position !== 'absolute' && ps.display !== 'none') items.push({ t: 0, w: width(fontOf(ps), c[1].replace(/\\(?:0*)([0-9a-f]+) ?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))) + (parseFloat(ps.marginLeft) || 0) + (parseFloat(ps.marginRight) || 0) });
+      }
+      if (after) items.push({ t: 0, w: after });
+    };
+    const base = fontOf(getComputedStyle(nodes[0].parentNode));
+    nodes.forEach(n => walk(n, base));
+    while (items.length && items[items.length - 1].t === 1) items.pop(); // \unskip
+    return { items, text, base };
+  }
+  // Puts the syllables in: a marker and the box behind it become several.
+  function hyphenate(items, tex) {
+    const out = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.t !== 3) { out.push(it); continue; }
+      // The box with this word, and what stands around the word.
+      const marks = [it];
+      while (items[i + 1] && items[i + 1].t === 3) marks.push(items[++i]);
+      const box = items[++i];
+      let k = out.length - 1, lone = true;
+      while (k >= 0 && out[k].t === 0 && !out[k].math && !out[k].atom && !/-$/.test(out[k].text || '')) { if (/[A-Za-z]$/.test(out[k].text || '')) lone = false; k--; }
+      if (k >= 0 && out[k].t !== 1) lone = false;
+      let j = i + 1;
+      while (items[j] && (items[j].t === 0 || items[j].t === 3) && !items[j].math && !items[j].atom) { if (items[j].t === 0 && /^[A-Za-z]/.test(items[j].text || '')) lone = false; j++; }
+      if (items[j] && items[j].t !== 1 && !(items[j].t === 2 && items[j].cost === 10000)) lone = false;
+      const at = box.text.indexOf(marks[0].word), before = box.text.slice(0, at);
+      // Only the first word of the stretch is tried ("and/or", "x)y").
+      const m = marks[0], cuts = lone && at >= 0 && !/[A-Za-zÀ-ÿ]/.test(before) && !/^[À-ÿ]/.test(box.text.slice(at + m.word.length)) ? hyphens(m.word) : [];
+      if (!cuts.length) { out.push(box); continue; }
+      const f = m.f, start = m.from - at;
+      let done = 0, w0 = 0;
+      for (const c of cuts) {
+        const end = at + c, w = width(f, box.text.slice(0, end));
+        out.push({ ...box, w: w - w0, text: box.text.slice(done, end) });
+        out.push({ t: 2, cost: tex.hyphen, w: width(f, box.text.slice(0, end) + '-') - w, hy: true, f, at: { node: m.node, from: start + end } });
+        done = end;
+        w0 = w;
+      }
+      out.push({ ...box, w: box.w - w0, text: box.text.slice(done) });
+    }
+    return out;
+  }
+
+  // ── Knuth & Plass ──
+  const badness = (t, s) => {
+    if (t === 0) return 0;
+    if (s <= 0) return 10000;
+    const r = t / s;
+    return r > 10.6 ? 10000 : Math.min(10000, Math.floor(100 * r * r * r + 0.5));
+  };
+  // Tries one set of breaks. first, rest: how wide the lines are.
+  function pass(items, first, rest, tex, threshold, final, emergency, fil) {
+    const n = items.length, micro = tex.micro ? 0.02 : 0;
+    const W = new Float64Array(n + 1), S = new Float64Array(n + 1), K = new Float64Array(n + 1), X = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) {
+      const it = items[i];
+      W[i + 1] = W[i] + (it.t < 2 ? it.w : 0);
+      S[i + 1] = S[i] + (it.t === 1 ? it.st : 0);
+      K[i + 1] = K[i] + (it.t === 1 ? it.sh : 0);
+      X[i + 1] = X[i] + (it.exp ? it.w : 0);
+    }
+    const left = (i) => {
+      if (!micro) return 0;
+      while (i < n && (items[i].t !== 0 || !items[i].w)) i++;
+      const b = items[i];
+      if (!b || !b.text) return 0;
+      const h = b.f.hang.get(b.text[0]);
+      return h && h[0] ? h[0] / 1000 * width(b.f, b.text[0]) : 0;
+    };
+    const right = (i, hy) => {
+      if (!micro) return 0;
+      let b;
+      if (hy) { b = items[i]; const h = b.f && b.f.hang.get('-'); return h ? h[1] / 1000 * width(b.f, '-') : 0; }
+      for (i--; i >= 0 && (items[i].t !== 0 || !items[i].w); i--);
+      b = items[i];
+      if (!b || !b.text) return 0;
+      const c = b.text[b.text.length - 1], h = b.f.hang.get(c);
+      return h && h[1] ? h[1] / 1000 * width(b.f, c) : 0;
+    };
+    // After a break glue and penalties are dropped up to the next box.
+    const startAt = (i) => { while (i < n && items[i].t !== 0) { if (items[i].t === 1 || items[i].t === 2) i++; else break; } return i; };
+    let active = [{ i: -1, s: 0, line: 0, fit: 1, d: 0, hy: false, prev: null, l: left(0) }];
+    let best = null;
+    for (let i = 0; i <= n; i++) {
+      const it = items[i], end = i === n;
+      let cost;
+      if (end) cost = -10000;
+      else if (it.t === 1) { const p = items[i - 1]; if (it.fixed || !p || (p.t !== 0 && !p.hy && !p.ex && !(it.zh && p.t === 1))) continue; cost = 0; } else if (it.t === 2) { if (it.cost >= 10000) continue; cost = it.cost; } else continue;
+      const hy = !end && it.t === 2 && (it.hy || it.ex), more = !end && it.t === 2 ? it.w : 0, r = right(i, !end && it.hy);
+      const found = [null, null, null, null];
+      const keep = [];
+      let low = Infinity;
+      for (const a of active) {
+        const wide = a.line === 0 ? first : rest;
+        let short = wide - (W[i] - W[a.s] + more) + a.l + r, st = S[i] - S[a.s] + emergency, sh = K[i] - K[a.s];
+        if (i < a.s) { keep.push(a); continue; }
+        const text = X[i] - X[a.s];
+        if (micro && short) {
+          const can = text * micro;
+          if (short > 0) short = can > short ? can / 40 : short - can;
+          else short = can > -short ? -can / 40 : short + can;
+        }
+        let b, fit;
+        if (short >= 0) {
+          b = end || fil ? 0 : badness(short, st);
+          fit = b > 99 ? 3 : b > 12 ? 2 : 1; // very loose, loose, decent
+          if (end || fil) fit = 1;
+        } else {
+          b = -short > sh + 1e-6 ? 10001 : badness(-short, sh);
+          fit = b > 12 ? 0 : 1; // tight
+        }
+        let d, forced = false;
+        if (b > 10000 || end) {
+          if (b > 10000) {
+            // Too long: this start is out, unless nothing else is left.
+            if (final && !keep.length && low === Infinity && a === active[active.length - 1]) forced = true; else continue;
+          }
+        }
+        if (!forced && b > threshold) { if (!end) keep.push(a); continue; }
+        if (forced) d = 0; else {
+          d = (tex.line + b) ** 2;
+          if (Math.abs(tex.line + b) >= 10000) d = 1e8;
+          if (cost > 0) d += cost * cost; else if (cost < 0 && cost > -10000) d -= cost * cost;
+          if (hy && a.hy) d += 10000;
+          if (end && a.hy) d += 5000;
+          if (Math.abs(fit - a.fit) > 1) d += 10000;
+        }
+        d += a.d;
+        if (!found[fit] || d <= found[fit].d) found[fit] = { d, a };
+        low = Math.min(low, d);
+        if (!end && !forced) keep.push(a);
+      }
+      if (end) {
+        for (let k = 0; k < 4; k++) if (found[k] && (!best || found[k].d <= best.d)) best = { d: found[k].d, prev: found[k].a, i: n };
+        return best;
+      }
+      if (low < Infinity) {
+        const s = startAt(i + (it.t === 2 ? 1 : 0)), l = left(s);
+        for (let k = 0; k < 4; k++) if (found[k] && found[k].d <= low + 10000) keep.push({ i, s, line: found[k].a.line + 1, fit: k, d: found[k].d, hy, prev: found[k].a, l });
+      }
+      active = keep;
+      if (!active.length) return null;
+    }
+    return best;
+  }
+  function breaks(items, first, rest, tex, fil) {
+    const plain = items.filter(i => i.t !== 3);
+    let end = tex.pretolerance >= 0 ? pass(plain, first, rest, tex, tex.pretolerance, false, 0, fil) : null, list = plain;
+    if (!end) {
+      list = hyphenate(items, tex);
+      end = pass(list, first, rest, tex, tex.tolerance, !(tex.emergency > 0), 0, fil) || pass(list, first, rest, tex, tex.tolerance, true, tex.emergency || 0, fil);
+    }
+    if (!end) return null;
+    const at = [];
+    for (let b = end; b && b.i >= 0; b = b.prev) at.unshift(b);
+    return { items: list, at };
+  }
+
+  // ── Into the page ──
+  const make = (cls, tag = 'span') => Object.assign(document.createElement(tag), { className: cls });
+  // The runs of text in a paragraph: a displayed formula or \\ ends one.
+  function runsOf(el) {
+    const runs = [];
+    let run = [];
+    const end = (last) => { runs.push({ nodes: run, stop: last }); run = []; };
+    for (const n of el.childNodes) {
+      if (n.nodeType === 8) continue;
+      if (n.nodeType === 1 && (n.nodeName === 'BR' || n.classList.contains('katex-display') || n.classList.contains('latex-vskip') || /^(?:block|flex|table|grid|list-item)$/.test(getComputedStyle(n).display))) { end(n); continue; }
+      run.push(n);
+    }
+    end(null);
+    return runs.filter(r => r.stop || r.nodes.length);
+  }
+  // As exact as the browser has it: clientWidth is rounded.
+  function contentWidth(el, cs) {
+    const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), w = parseFloat(cs.width);
+    if (!/px$/.test(cs.width) || !el.clientWidth) return el.clientWidth - pad;
+    return cs.boxSizing === 'border-box' ? w - pad - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) : w;
+  }
+  function plan(el, tex) {
+    const cs = getComputedStyle(el), wide = contentWidth(el, cs);
+    if (!(wide > 40) || el.querySelector('br.pg-br')) return null;
+    const align = cs.textAlign, fil = /center|left|right|start|end/.test(align) && align !== 'justify';
+    let indent = parseFloat(cs.textIndent) || 0;
+    const out = [], displays = [], prev = el.previousElementSibling;
+    // A heading that runs in with the text takes from its first line.
+    if (prev && prev.matches('h4, h5, .latex-abstract-title')) { const ps = getComputedStyle(prev); if (ps.float === 'left') indent += prev.getBoundingClientRect().width + parseFloat(ps.marginRight); }
+    const own = fontOf(cs), line = parseFloat(cs.lineHeight) || own.size * 1.2;
+    runsOf(el).forEach((run, k) => {
+      const shown = run.stop && run.stop.nodeType === 1 && run.stop.classList.contains('katex-display') ? run.stop : null;
+      if (shown) displays.push({ el: shown, wide, run: null });
+      if (!run.nodes.length) return;
+      const { items, text } = itemsOf(run.nodes, tex);
+      if (!items.length || !text) return;
+      const first = wide - (k === 0 ? indent : 0), got = breaks(items, first, wide, tex, fil);
+      if (!got) return;
+      out.push({ ...got, first, wide, fil, last: run.nodes[run.nodes.length - 1] });
+      if (shown) displays[displays.length - 1].run = out[out.length - 1];
+    });
+    // Formulas on lines of their own, where TeX puts them: its \\abovedisplayskip
+    // counts from baseline to baseline, and is shorter after a short line.
+    for (const d of displays) {
+      const struts = [...d.el.querySelectorAll('.katex-html > .base > .strut')], size = struts.length ? parseFloat(getComputedStyle(struts[0].parentNode).fontSize) : 0;
+      if (!size) continue;
+      const r = d.el.getBoundingClientRect(), s = struts.map(x => x.getBoundingClientRect());
+      d.top = Math.min(...s.map(x => x.top)) - r.top;
+      d.low = r.bottom - Math.max(...s.map(x => x.bottom));
+      const down = Math.max(...struts.map(x => -(parseFloat(x.style.verticalAlign) || 0))) * parseFloat(getComputedStyle(d.el.querySelector('.katex')).fontSize);
+      d.height = Math.max(...s.map(x => x.bottom)) - Math.min(...s.map(x => x.top));
+      d.down = Math.min(d.height, down);
+      d.up = d.height - d.down;
+      d.width = s.length ? Math.max(...[...d.el.querySelectorAll('.katex-html > .base')].map(x => x.getBoundingClientRect().right)) - Math.min(...s.map(x => x.left)) : 0;
+      d.aligned = /^\s*\\begin\{(?:align|gather|multline|flalign|eqnarray)/.test(d.el.dataset.env || d.el.querySelector('.katex').getAttribute('aria-label') || '');
+    }
+    return { el, out, own, line, fil, displays };
+  }
+  // The glue of each line, and the marks that carry it.
+  function apply({ el, out, own, line, fil, displays }, tex) {
+    if (!out.length && !displays.length) return;
+    pen.font = own.css;
+    pen.now = null;
+    const box = pen.measureText('x'), over = line / 2 + (box.fontBoundingBoxAscent - box.fontBoundingBoxDescent) / 200;
+    el.classList.add('pg-tex');
+    const puts = [];
+    let slack = own.space[2];
+    for (const run of out) {
+      const { items, at, first, wide, last } = run;
+      let from = 0, depth = 0;
+      at.forEach((b, k) => {
+        let s = from;
+        while (s < items.length && items[s].t !== 0) s++;
+        const stop = b.i, tail = k === at.length - 1;
+        let w = 0, st = 0, sh = 0, spaces = 0, stretch = 0, up = 0, down = 0, e = 0;
+        for (let i = s; i < stop; i++) {
+          const it = items[i];
+          if (it.t < 2) w += it.w;
+          if (it.t === 1) { st += it.st; sh += it.sh; if (!it.mu && !it.zh) spaces++; }
+          if (it.exp) e += it.w;
+          if (it.math) { up = Math.max(up, it.up); down = Math.max(down, it.down); }
+        }
+        const brk = items[stop], hy = !tail && brk.t === 2 && brk.hy;
+        if (hy) w += brk.w;
+        const room = (k === 0 ? first : wide) - w;
+        if (room < 0 && spaces) slack = Math.max(slack, -room / spaces);
+        // Wider after a full stop: the browser gives all spaces the same.
+        // microtype: what is missing or too much is first shared by the letters,
+        // up to 2% of their width.
+        const x = tex.micro && !fil && !tail && e > 0 ? Math.max(-1, Math.min(1, room / (e * 0.02))) : 0;
+        if (x) { let n = 0; for (let i = s; i < stop; i++) if (items[i].exp && items[i].text) n += items[i].text.length; stretch = n ? x * e * 0.02 / n : 0; } else stretch = 0;
+        const ratio = !tail && room > 0 && st ? Math.min(2, room / st) : 0;
+        if (!fil) for (let i = s; i < stop; i++) {
+          const it = items[i];
+          if (it.t !== 1 || it.mu || it.zh || it.w - it.base < 0.1) continue;
+          const extra = it.w - it.base + ratio * (it.st - own.space[1]);
+          if (extra > 0.3) puts.push({ at: it.at, el: () => { const m = make('pg-sf'); m.style.marginLeft = extra.toFixed(2) + 'px'; return m; } });
+        }
+        // Two lines that would touch are set further apart.
+        const need = Math.max(up, own.size * 0.7) + depth + tex.lineskip - line;
+        if (up > own.size * 0.75 && need > tex.lineskip && k > 0) puts.push({ at: at[k - 1] && items[at[k - 1].i].at, order: 1, el: () => { const m = make('pg-up'); m.style.height = (over + need).toFixed(2) + 'px'; return m; } });
+        depth = Math.max(down, own.size * 0.21);
+        if (!tail) {
+          // The space after a relation at the end of a line is dropped.
+          const loose = brk.t === 2 && items[stop + 1] && items[stop + 1].mu ? items[stop + 1].w : 0;
+          puts.push({ at: brk.at, el: () => { const f = document.createDocumentFragment(); if (loose) { const m = make('pg-sf'); m.style.marginLeft = -loose.toFixed(2) + 'px'; f.append(m); } if (hy) f.append(make('pg-hy')); const br = make('pg-br', 'br'); br.stretch = stretch; f.append(br); return f; } });
+        } else if (!fil) {
+          // The last line keeps its spaces: a filler takes up the rest.
+          run.used = (k === 0 ? wide - first : 0) + w;
+          run.depth = depth;
+          const rest = room - 0.01;
+          puts.push({ after: last, el: () => { const m = make('pg-fill'); m.style.width = Math.max(0, rest).toFixed(2) + 'px'; return m; } });
+        }
+        from = stop + (tail ? 0 : 1);
+        if (!tail && brk.t === 1) from = stop + 1;
+      });
+    }
+    const [above, below, shortAbove, shortBelow] = tex.display;
+    for (const d of displays) {
+      if (!d.height) continue;
+      const pre = d.run && d.run.used !== undefined ? d.run.used + 2 * own.size : -1e9;
+      const short = !d.aligned && !fil && (d.wide - d.width) / 2 > pre;
+      const a = (short ? shortAbove : above) + Math.max(line, (d.run ? d.run.depth || 0 : 0) + d.up + tex.lineskip);
+      const b = (short ? shortBelow : below) + Math.max(line, d.down + own.size * 0.68 + tex.lineskip);
+      if (short) d.el.dataset.short = '';
+      d.el.style.setProperty('margin-top', (a - d.up - (line - over) - d.top).toFixed(2) + 'px', 'important');
+      d.el.style.setProperty('margin-bottom', (b - d.down - over - d.low).toFixed(2) + 'px', 'important');
+    }
+    if (fil) el.classList.add('pg-ragged'); else el.style.wordSpacing = (-slack - 0.02).toFixed(3) + 'px';
+    // Back to front, so that places in the same text stay right.
+    for (let i = puts.length - 1; i >= 0; i--) {
+      const { at, after, el: mark } = puts[i];
+      if (after) { after.after(mark()); continue; }
+      if (!at) continue;
+      if (at.before) { at.before.before(mark()); continue; }
+      const { node, from } = at, home = node.parentNode;
+      if (from >= node.data.length) node.after(mark());
+      else if (from <= 0) node.before(mark());
+      else { node.splitText(from); node.after(mark()); }
+    }
+    if (tex.micro && !fil) expand(el);
+  }
+  // Spreads the letters of each line by as much as its <br> says.
+  function expand(el) {
+    let line = [];
+    const walk = (n) => {
+      for (const c of [...n.childNodes]) {
+        if (c.nodeType === 3) { if (c.data.trim()) line.push(c); continue; }
+        if (c.nodeType !== 1 || c.matches('.katex, .katex-display, code, .pg-hy, .pg-fill')) { if (c.nodeType === 1 && c.matches('.katex-display, .pg-fill')) line = []; continue; }
+        if (c.nodeName !== 'BR') { walk(c); continue; }
+        if (Math.abs(c.stretch) > 0.004) for (const t of line) {
+          const x = make('pg-x');
+          x.style.letterSpacing = c.stretch.toFixed(3) + 'px';
+          t.before(x);
+          x.append(t);
+        }
+        line = [];
+      }
+    };
+    walk(el);
+  }
+  // between: called when all is measured and nothing changed yet.
+  function lines(elements, tex, between) {
+    if ((tex.space || null) !== spacing) { spacing = tex.space || null; fonts.clear(); }
+    const all = [];
+    for (const el of elements) { const p = plan(el, tex); if (p) all.push(p); }
+    if (between) between();
+    all.forEach(p => apply(p, tex));
+    // What does not fit after all (an unknown font, say) is left to the browser.
+    all.filter(p => p.out.length && p.el.scrollWidth > p.el.clientWidth + p.own.size).forEach(p => { p.el.dataset.wide = ''; });
+    return all.length;
+  }
+  function clear(el) {
+    el.querySelectorAll('.pg-br, .pg-hy, .pg-sf, .pg-up, .pg-fill').forEach(m => m.remove());
+    el.querySelectorAll('.pg-x').forEach(x => x.replaceWith(...x.childNodes));
+    el.normalize();
+    el.classList.remove('pg-tex', 'pg-ragged');
+    el.style.wordSpacing = '';
+  }
+
+  // Widths measured before a font was there are wrong.
+  const forget = () => fonts.clear();
+
+  return { lines, clear, hyphens, forget };
+})();
+
+// ── src/pages.js ──
+// Articles as printed pages: the paper size, margins, columns and
+// type of the document class, from HaTeX's pageSetup() (src/layout.js).
+//
+// The rendered blocks are laid out once in a single flow as wide as a column,
+// and then dealt out: each column takes blocks until it is full. A paragraph,
+// list, theorem, code block or bibliography is cut between two lines, never
+// leaving a single line behind; a heading stays with what follows it. Figures
+// and tables go where LaTeX puts them: to the top of the column, to its foot,
+// where they stand ([h]), or to the next column (or page, when they are as
+// wide as the page) while the text runs on. Footnotes stand at the foot of the
+// column that refers to them.
+//
+// \onecolumn and \twocolumn start a page that is set in the other way.
+//
+// Nothing is copied, only moved, so line links, figures that are still
+// loading and compiled TikZ pictures all keep working. What has yet to come is
+// kept at the start of every page: when a figure arrives and changes a height,
+// only the pages from there on are set again.
+//
+// The lines are broken by src/typeset.js; src/cuts.js cuts the blocks.
+//
+//   hx.paging.fonts(setup, maths)     loads the fonts of these pages: a promise
+//   hx.paging.faces(box)              loads the others that are used: a promise
+//   hx.paging.late(box)               true if fonts have come since its pages were set
+//   hx.paging.prepare(box, setup)     wraps freshly rendered HTML (before HaTeX.enhance)
+//   hx.paging.patch(box, html, setup, keep) the same paper with changes: keeps what is equal
+//   hx.paging.paginate(box, ms)       deals it out over sheets; with ms, stops after that time
+//   hx.paging.unfinished(box)         true if it stopped: the next paginate goes on from there
+//   hx.paging.touched(box, el)        el changed its size: the next paginate starts from there
+//   hx.paging.onchange = (box) => {}  asked when a height changed
+//   hx.paging.fit(box)                scales the sheets to the box's width
+//   hx.paging.sheets(box), .page(box, scroller) the sheets; the number of the one in view
+hx.paging = (() => {
+  'use strict';
+  const WHOLE = '.hatex-cols, .hatex-guji, .hatex-vertical, .hatex-jiazhu, .latex-tikz'; // HaTeX lays these out itself
+  const NOT_PICTURES = 'table, svg, canvas, figure, figcaption, .latex-minipage, .latex-subfloat, .katex'; // what a line of pictures has not
+  const INLINE = /^(?:#text|SPAN|A|EM|STRONG|B|I|U|S|SUB|SUP|CODE|SMALL|BR|MARK)$/;
+  const states = new WeakMap();
+  const make = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
+  const { HEADING, FLOAT, rect, blank, px, split, glueIn, badness } = hx.cuts;
+
+  // The blocks of rendered HTML, as pages are made of them. cols: it has two
+  // columns, at least somewhere. sigs: what each of them was rendered as,
+  // without the lines of the source it came from.
+  function blocksOf(box) {
+    const isDoc = (n) => n.nodeType === 1 && n.matches('.hatex-twocolumn'), cols = [...box.childNodes].some(isDoc);
+    const nodes = [...box.childNodes].flatMap(n => (isDoc(n) ? [...n.childNodes].flatMap(f => (f.nodeType === 1 && f.matches('.hatex-cols-flow') ? [...f.childNodes] : [f])) : [n]));
+    // Loose text between blocks gets a block of its own.
+    const blocks = [];
+    let run = null;
+    nodes.forEach(n => {
+      if (n.nodeType === 8 || (blank(n) && !run)) return;
+      if (INLINE.test(n.nodeName)) {
+        if (!run) blocks.push(run = make('a4-run'));
+        run.appendChild(n);
+      } else { run = null; blocks.push(n); }
+    });
+    const sigs = blocks.map(b => b.outerHTML.replace(/ data-line="\d+"/g, ''));
+    blocks.forEach(b => b.nodeType === 1 && b.querySelectorAll('p').forEach(p => { if (!p.textContent.trim() && p.querySelector('.latex-img') && !p.querySelector(NOT_PICTURES)) p.classList.add('pg-pics'); }));
+    return { blocks, cols, sigs };
+  }
+  const countBib = (b) => { if (b.nodeType === 1) b.querySelectorAll('.latex-bib ol').forEach(ol => ol.style.setProperty('--pg-bib-digits', String(ol.children.length).length)); };
+  // The mark that the ids of a document start with (src/latex.js).
+  const markOf = (html) => (/\bid="(tex[a-z0-9]{6,})-/.exec(html) || [])[1];
+
+  function prepare(box, setup) {
+    const page = setup, mark = markOf(box.innerHTML), { blocks, cols, sigs } = blocksOf(box);
+    const old = states.get(box);
+    if (old) old.watch.disconnect();
+    const host = make('a4-host'), stack = make(`a4-stack latex-page ${page.classes.filter(c => c !== 'two').join(' ')}`), flow = make('a4-flow');
+    for (const [k, v] of Object.entries(page.vars)) stack.style.setProperty(k, v);
+    const px2 = (v) => v.toFixed(2) + 'px';
+    for (const [k, v] of Object.entries({ w: page.width, h: page.height, top: page.top, left: page.left, low: page.height - page.top - page.textHeight, tw: page.textWidth, cw: page.columnWidth, sep: page.columnSep, foot: page.height - page.top - page.textHeight - page.foot })) stack.style.setProperty('--a4-' + k, px2(v));
+    if (page.running) for (const [k, v] of Object.entries({ head: px2(page.running.y), 'head-font': page.running.font, rule: px2((page.running.rule || [0])[0]), 'rule-gap': px2((page.running.rule || [0, 0])[1]) })) stack.style.setProperty('--a4-' + k, v);
+    if (!page.zh && !stack.lang) stack.lang = 'en';
+    flow.append(...blocks);
+    // Notes for the foot of a column: \footnote, and \thanks on the first page.
+    const notes = [], notesBox = flow.querySelector('.latex-footnotes');
+    const take = (el, ref) => notes.push({ el, home: el.parentNode, ref });
+    const own = [...flow.querySelectorAll('.hatex-title-notes > div')];
+    if (page.name === 'icml') { // \\printAffiliationsAndNotice: one paragraph
+      const places = [...flow.querySelectorAll('.hatex-affiliations > div')], all = [...own.filter(e => e.querySelector('.hatex-sym')), ...places, ...own.filter(e => !e.querySelector('.hatex-sym'))];
+      if (all.length) {
+        const el = make('pg-run');
+        all.forEach((d, i) => { d.querySelectorAll('.hatex-sym').forEach(s => { const sup = make('', 'sup'); sup.append(...s.childNodes); s.replaceWith(sup); }); if (i) el.append(' '); el.append(...d.childNodes); if (places.includes(d) && !/[.!?]\s*$/.test(el.textContent) && !places.includes(all[i + 1])) el.append('.'); d.remove(); });
+        (flow.querySelector('.hatex-title-notes') || flow.querySelector('.hatex-affiliations')).append(el);
+        take(el, null);
+      }
+    } else own.forEach(el => take(el, null));
+    // What the conference prints there: a note, or a box below all notes.
+    const extras = page.running || {}, spare = make('a4-notes latex-footnotes'), note = (html, cls) => { const el = make(cls); el.innerHTML = html; spare.append(el); return el; };
+    (extras.notes || []).forEach(html => take(note(html, 'pg-venue'), null));
+    const low = extras.low ? note(extras.low.html, `pg-low pg-low-${extras.low.rule || 'plain'}`) : null;
+    if (notesBox) {
+      let n = 0;
+      notesBox.querySelectorAll('ol > li').forEach(li => {
+        n = +li.getAttribute('value') || n + 1;
+        if (!li.matches('.latex-fn-own')) li.dataset.n = n;
+        take(li, li.id.replace(/-fn(\d+)$/, '-fnref$1'));
+      });
+      notesBox.hidden = true;
+    }
+    blocks.forEach(countBib);
+    // Nothing is laid out before its turn comes; except columns and vertical
+    // text inside the paper, which HaTeX lays out as a whole, and drawings.
+    const whole = !!flow.querySelector(WHOLE);
+    flow.hidden = !whole;
+    box.toggleAttribute('data-hatex-pages', !whole);
+    stack.append(flow);
+    host.append(stack);
+    box.replaceChildren(host);
+    box.classList.add('a4');
+    const two = cols && !(blocks[0] && turnOf(blocks[0]) === 1);
+    const state = { whole, mark, cols, sigs, host, stack, flow, two, page, notes, low, blocks, tails: [], glued: [], sheets: [], saves: [], fed: new Map(), fitted: new WeakSet(), heights: new Map() };
+    // A note is set as wide as the column its reference stands in.
+    let wide = !two;
+    const where = new Map();
+    if (cols && notes.some(n => n.ref)) for (const b of blocks) { if (b.nodeType !== 1) continue; if (turnOf(b)) wide = turnOf(b) === 1; b.querySelectorAll('[id*="-fnref"]').forEach(e => where.set(e.id, wide)); }
+    notes.forEach(n => { n.wide = where.has(n.ref) ? where.get(n.ref) : !two; });
+    state.watch = new ResizeObserver((entries) => {
+      if (!box.clientWidth || !state.host.isConnected) return;
+      for (const { target: el } of entries) {
+        if (state.heights.has(el) && Math.abs(el.offsetHeight - state.heights.get(el)) > 1) { touched(box, el); if (api.onchange) api.onchange(box); return; }
+      }
+    });
+    states.set(box, state);
+  }
+  // The paper was compiled again: the blocks that are as before stay, with all
+  // that was found out about them, and the pages up to the first change stand.
+  // The next paginate goes on from there. 'same' if nothing is different, and
+  // false if too much is.
+  // keep(old, new): whether a figure still shows the same file.
+  function patch(box, html, setup, keep) {
+    const st = states.get(box);
+    if (!st || st.whole || !st.sheets.length || JSON.stringify(setup) !== JSON.stringify(st.page)) return false;
+    const mark = markOf(html), fresh = make('');
+    fresh.innerHTML = mark && st.mark ? html.split(mark + '-').join(st.mark + '-') : html;
+    const next = blocksOf(fresh), all = (b, sel) => (b.nodeType === 1 ? [...(b.matches(sel) ? [b] : []), ...b.querySelectorAll(sel)] : []);
+    const own = (b) => all(b, '.latex-footnotes, .hatex-title-notes, .hatex-affiliations').length > 0;
+    if (next.cols !== st.cols || next.blocks.some(b => all(b, WHOLE).length)) return false;
+    // Equal blocks, whichever place they have.
+    const there = new Map();
+    st.sigs.forEach((s, i) => { if (there.has(s)) there.get(s).push(i); else there.set(s, [i]); });
+    const from = next.sigs.map((s, i) => {
+      const some = there.get(s), old = some && (some[0] === i || !some.includes(i) ? some[0] : i);
+      if (old === undefined) return -1;
+      const b = all(next.blocks[i], 'img.latex-img'), a = b.length ? all(st.blocks[old], 'img.latex-img') : b;
+      if (a.length !== b.length || b.some((img, k) => !keep(a[k], img))) return -1;
+      some.splice(some.indexOf(old), 1);
+      if (!some.length) there.delete(s);
+      return old;
+    });
+    // The title and the notes are taken apart for the first page.
+    const kept = new Set(from);
+    if (st.blocks.some((b, i) => !kept.has(i) && own(b)) || next.blocks.some((b, i) => from[i] < 0 && own(b))) return false;
+    let k = 0;
+    while (k < from.length && from[k] === k) k++;
+    const same = k === from.length && k === st.blocks.length;
+    // The pages that saw neither the first change nor what stands before it.
+    const seen = (b) => (b && st.fed.has(b) ? st.fed.get(b) : Infinity), last = st.unfinished ? st.sheets.length : st.sheets.length - 1;
+    const at = Math.min(last, seen(st.blocks[k]), seen(st.blocks[k - 1]), st.from === undefined ? Infinity : st.from);
+    if (!same) {
+      const saved = st.saves[at];
+      if (!saved) return false;
+      undo(st, at);
+      const cut = k < st.blocks.length ? saved.rest.indexOf(st.blocks[k]) : saved.rest.length;
+      const blocks = from.map((o, i) => (o < 0 ? next.blocks[i] : st.blocks[o]));
+      const gone = st.blocks.filter((b, i) => !kept.has(i));
+      if (cut >= 0) st.saves[at] = { ...saved, rest: [...saved.rest.slice(0, cut), ...blocks.slice(k)] };
+      gone.forEach(b => { b.remove(); st.fed.delete(b); });
+      blocks.slice(k).forEach(b => st.fed.delete(b));
+      const added = blocks.filter((b, i) => from[i] < 0);
+      added.forEach(countBib);
+      st.flow.append(...added); // in the document, so that they can be filled in
+      st.blocks = blocks;
+      st.from = cut < 0 ? 0 : at;
+      st.unfinished = false;
+    }
+    // Lines above may have been added: every block knows its own again.
+    const lines = (parts) => parts.flatMap(p => all(p, '[data-line]')).filter(e => !e.hasAttribute('data-a4-cont'));
+    const tails = new Map(st.tails.map(({ head, tail }) => [head, tail]));
+    from.forEach((o, i) => {
+      if (o < 0) return;
+      const now = lines([next.blocks[i]]), parts = [st.blocks[i]];
+      if (!now.length) return;
+      while (tails.has(parts[parts.length - 1])) parts.push(tails.get(parts[parts.length - 1]));
+      const was = lines(parts);
+      if (was.length === now.length) was.forEach((e, n) => { if (e.dataset.line !== now[n].dataset.line) e.dataset.line = now[n].dataset.line; });
+    });
+    st.sigs = next.sigs;
+    return same && st.from === undefined ? 'same' : 'changed';
+  }
+  // Text is measured with its fonts, so they come first: a promise. Those of
+  // the maths are asked for if there is any.
+  function fonts(page, maths) {
+    const math = maths ? ['KaTeX_Main', 'italic 10px KaTeX_Math', 'KaTeX_Size1', 'KaTeX_Size2', 'KaTeX_Size3', 'KaTeX_Size4', 'KaTeX_AMS', 'KaTeX_Caligraphic', 'bold 10px KaTeX_Main'].map(f => (f.includes(' ') ? f : `10px ${f}`)) : [];
+    return Promise.all([...page.fonts, ...(page.running && page.running.font ? [page.running.font] : []), ...math].map(f => document.fonts.load(f).catch(() => {})));
+  }
+
+  // Every other face that this paper uses, asked of the browser and loaded
+  // together: one that came by itself would have the pages set once more. An
+  // element looks like the others with its class in a parent of that class.
+  function faces(box) {
+    const seen = new Set(), found = new Map(), walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let t; (t = walk.nextNode());) {
+      if (!/\S/.test(t.data)) continue;
+      const e = t.parentNode, up = e.parentNode, key = `${e.nodeName}.${e.className}|${up.nodeName}.${up.className}|${up.parentNode && up.parentNode.className}`;
+      if (seen.has(key) || e.closest('.katex-mathml, style, svg')) continue;
+      seen.add(key);
+      const cs = getComputedStyle(e), font = `${cs.fontStyle} ${cs.fontWeight} 10px ${cs.fontFamily}`;
+      if (!found.has(font)) found.set(font, t.data.trim().slice(0, 20));
+    }
+    return Promise.all([...found].map(([font, text]) => document.fonts.load(font, text).catch(() => {})));
+  }
+
+  // The paragraphs among these blocks, broken into lines as TeX does.
+  const TEXT = 'p, li, figcaption, .latex-caption, h1, h2, h3, h4, h5, .hatex-title, .hatex-title-notes > div, .a4-notes > *';
+  const NOT = '.latex-table, .latex-alg, pre, .hatex-guji, .hatex-vertical, .hatex-cols, .katex, .latex-cell';
+  // \@IEEEdynamictitlevspace: the space under the title is such that a whole
+  // number of lines fits under it.
+  function underTitle(el, page) {
+    if (!page.title) return;
+    const next = el.nextElementSibling, last = el.matches('.with-abstract') && next && next.matches('.hatex-span') ? next : el;
+    const { line, norm, least, skip, first } = page.title, tall = rect(last).bottom - rect(el).top + skip;
+    const main = page.textHeight - tall - norm - page.title.topskip, less = Math.floor(main / line) * line - main + line;
+    let space = norm - less;
+    if (less >= line / 2 || space < least) space += line;
+    last.style.marginBottom = px(space + skip + first);
+  }
+  function typeset(blocks, page, between) {
+    const all = blocks.flatMap(b => [...(b.matches(TEXT) ? [b] : []), ...b.querySelectorAll(TEXT)])
+      .filter(e => !e.closest(NOT) && !e.classList.contains('pg-tex') && [...e.childNodes].some(n => n.nodeType === 3 ? n.data.trim() : INLINE.test(n.nodeName)));
+    const bib = [], text = [];
+    all.forEach(e => (e.closest('.latex-bib') ? bib : text).push(e));
+    hx.typeset.lines(text, page.tex, between);
+    if (bib.length) hx.typeset.lines(bib, { ...page.tex, tolerance: 9999, emergency: 3 * page.tex.size, french: true });
+  }
+
+  // The number of columns that start here (\onecolumn, \twocolumn), or 0.
+  const turnOf = (el) => (el.nodeType === 1 && +el.dataset.columns) || 0;
+
+  // ── Undoing a layout ──
+  // Takes the pages from number `from` on apart again: what was cut since is
+  // whole, and what was stretched is as it was.
+  function undo(st, from) {
+    const save = st.saves[from] || { tails: 0, glued: 0 };
+    st.watch.disconnect();
+    for (const { head, tail } of st.tails.splice(save.tails).reverse()) {
+      glue(head, tail);
+      tail.remove();
+      head.normalize();
+    }
+    for (const { el, side, old, how } of st.glued.splice(save.glued).reverse()) el.style.setProperty('margin-' + side, old, how);
+    for (const s of st.sheets.splice(from)) {
+      s.querySelectorAll('.a4-top, .a4-col').forEach(el => st.heights.delete(el));
+      s.remove();
+    }
+    st.saves.length = from;
+    // What was first looked at on these pages may now come on others.
+    for (const [b, at] of st.fed) if (at >= from) st.fed.delete(b);
+  }
+  // A block as it was before it was put on a page. The second part of one
+  // that was cut keeps what it has from the first.
+  function clean(block) {
+    if (block.nodeType !== 1) return;
+    const all = (sel, fn) => { if (block.matches(sel)) fn(block); block.querySelectorAll(sel).forEach(fn); };
+    all('.pg-top, .pg-bottom', e => { e.classList.remove('pg-top', 'pg-top-last', 'pg-bottom'); e.style.marginTop = ''; });
+    all('.hatex-split-before', e => e.classList.remove('hatex-split-before', 'pg-cut'));
+    if (block.matches('.hatex-split-after')) return;
+    all('[data-a4-w]', e => { e.style.width = ''; e.removeAttribute('data-a4-w'); });
+    all('[data-a4-zoom]', e => { e.style.zoom = e.getAttribute('data-a4-zoom'); if (e.nodeName !== 'TABLE') e.style.width = e.style.marginInline = ''; e.removeAttribute('data-a4-zoom'); });
+  }
+  // The whole flow as it was first rendered.
+  function join(st) {
+    undo(st, 0);
+    st.heights.clear();
+    st.fed.clear();
+    st.notes.forEach(n => n.home.append(n.el));
+    if (st.low) st.low.remove();
+    st.flow.append(...st.blocks);
+    st.blocks.forEach(clean);
+  }
+  function glue(a, b) {
+    while (b.firstChild) {
+      const n = b.firstChild, last = a.lastChild;
+      if (n.nodeType === 1 && n.hasAttribute('data-a4-cont') && last && last.nodeName === n.nodeName) { glue(last, n); n.remove(); }
+      else a.appendChild(n);
+    }
+  }
+  function zoom(el, z) {
+    if (!el.hasAttribute('data-a4-zoom')) el.setAttribute('data-a4-zoom', el.style.zoom);
+    el.style.zoom = z.toFixed(3);
+  }
+  // A block made smaller as a whole: its width is held, or pictures as wide
+  // as the column would stay as they are.
+  function shrink(el, room) {
+    const own = px(el.style.zoom), z = Math.max(0.5, Math.min(1, room) * 0.98); // a wide formula may be scaled already
+    if (!own) {
+      const w = el.offsetWidth;
+      el.style.width = w + 'px';
+      el.style.marginInline = 'auto';
+    }
+    zoom(el, (own || 1) * z);
+  }
+
+  // Fonts may come after the pages were set: a slow connection, or a face used
+  // only here and there. The widths measured without them are wrong.
+  let measured = 0;
+  const loaded = () => [...(document.fonts || [])].filter(f => f.status === 'loaded' && /HaTeX|KaTeX/.test(f.family)).length;
+  const late = (box) => { const st = states.get(box); return !!st && st.faces !== undefined && st.faces !== loaded(); };
+
+  // ── Dealing the blocks out ──
+  const isFloat = (n) => n.matches(FLOAT) ||
+    (n.matches('.hatex-span') && n.children.length > 0 && [...n.children].every(c => c.matches(FLOAT) || !rect(c).height));
+  const isSpan = (n) => n.matches('.hatex-span');
+  const heightOn = (n) => rect(n).height;
+
+  // A figure in this block changed its size: pages before the one where the
+  // block was first looked at stay as they are.
+  // false: it is not on a page yet.
+  function touched(box, el) {
+    const st = states.get(box);
+    if (!st) return false;
+    if (st.unfinished && st.flow.contains(el) && ![...st.fed.keys()].some(b => b.contains(el))) return false;
+    const at = (n) => { for (let e = n; e && e !== st.stack; e = e.parentNode) if (st.fed.has(e)) return st.fed.get(e); return 0; };
+    const from = el.matches('.a4-col, .a4-top') ? Math.min(...[...el.children].filter(c => st.fed.has(c)).map(at), st.sheets.indexOf(el.closest('.a4-sheet'))) : at(el);
+    st.from = Math.min(st.from === undefined ? Infinity : st.from, Math.max(0, from));
+    return true;
+  }
+
+  function paginate(box, ms) {
+    const began = performance.now(), st = states.get(box);
+    if (!st || !st.host.isConnected || !box.clientWidth) return false;
+    const { stack, flow, page } = st;
+    st.host.style.height = rect(st.host).height + 'px'; // the scroll position stays valid meanwhile
+    stack.style.transform = 'none';
+    // New ones have come. With others still on their way, all are used at once.
+    const faces = loaded(), anew = st.faces !== undefined && st.faces !== faces && document.fonts.status !== 'loading';
+    if (anew || st.faces === undefined) st.faces = faces;
+    if (faces !== measured) hx.typeset.forget();
+    measured = faces;
+
+    // Only from the page on that something changed on, if that is known.
+    const first = anew || !st.from || !st.saves[st.from] ? 0 : st.from, saved = first ? st.saves[first] : null;
+    const on = st.unfinished && first === st.sheets.length; // just going on
+    st.from = undefined;
+    st.unfinished = false;
+    if (saved) { undo(st, first); if (!on) [...saved.rest, ...saved.waiting, ...saved.waitingWide].forEach(clean); } else join(st);
+    if (anew) resetLines(st);
+    stack.append(flow);
+    flow.hidden = false;
+
+    // ── What the page builder knows between two pages ──
+    let two = saved ? saved.two : st.two;
+    // Only the next page or two is laid out at a time: each cut moves what
+    // follows it, and measuring a long paper anew for every column is slow.
+    const rest = saved ? [...saved.rest] : [...flow.children];
+    const waiting = saved ? [...saved.waiting] : [], waitingWide = saved ? [...saved.waitingWide] : []; // floats on their way to a column, to a page top
+    flow.replaceChildren();
+    const noteOf = saved ? new Map(saved.noteOf) : new Map(); // the notes still to come, by the id of their reference
+    let carried = saved ? [...saved.carried] : [];            // those that found no room in their column
+    let number = saved ? saved.number : 0, digits = saved ? saved.digits : 'arabic';
+    let turn = saved ? saved.turn : 0;
+    const turns = saved ? new Map(saved.turns) : new Map();   // the order in which floats began to wait
+    let clear = saved ? saved.clear : false;                  // after \clearpage the waiting floats come first, on pages of their own
+    const save = () => {
+      st.saves[st.sheets.length] = {
+        rest: [...flow.children, ...rest], waiting: [...waiting], waitingWide: [...waitingWide], noteOf: new Map(noteOf), carried: [...carried],
+        number, digits, turn, turns: new Map(turns), clear, two, tails: st.tails.length, glued: st.glued.length,
+      };
+    };
+    const textLeft = () => !!flow.firstElementChild || rest.length > 0;
+    flow.classList.toggle('two', two);
+    if (saved && waiting.length + waitingWide.length) { // these are not laid out again
+      flow.append(...waiting, ...waitingWide);
+      fitTables([...flow.children]);
+      flow.replaceChildren();
+    }
+
+    let sheet, room, full;
+    const newSheet = () => {
+      sheet = make(`a4-sheet${two ? ' two' : ''}`, 'section');
+      sheet.innerHTML = '<div class="a4-head"></div><div class="a4-body"><div class="a4-top"></div><div class="a4-cols"></div></div><div class="a4-num"></div>';
+      sheet.number = ++number;
+      sheet.digits = digits;
+      stack.insertBefore(sheet, flow);
+      st.sheets.push(sheet);
+      full = room = sheet.querySelector('.a4-body').clientHeight;
+    };
+    // \pagenumbering and \setcounter{page}: of this page and the next ones.
+    const renumber = (node) => { sheet.number = number = +node.dataset.page; if (node.dataset.style) digits = node.dataset.style; sheet.digits = digits; node.remove(); };
+
+    // Lays out the next blocks, up to where the number of columns changes.
+    const feed = () => {
+      const more = [];
+      let bottom = flow.lastElementChild ? rect(flow.lastElementChild).bottom : rect(flow).top;
+      const goal = rect(flow).top + 1.3 * (full || page.height);
+      while (rest.length && (!more.length || bottom < goal)) {
+        let n = rest.slice(0, 6).findIndex(turnOf);
+        if (n === 0) { if (!flow.firstElementChild) flow.append(rest.shift()); break; }
+        if (n < 0) n = 6;
+        // A very long block comes in parts, as if it were cut there already.
+        for (let k = 0; k < Math.min(n, rest.length); k++) {
+          const tail = hx.cuts.chop(rest[k], 8);
+          if (tail) { st.tails.push({ head: rest[k], tail }); rest.splice(k + 1, 0, tail); n = k + 1; }
+        }
+        const part = rest.splice(0, n);
+        flow.append(...part);
+        more.push(...part);
+        bottom = rect(part[part.length - 1]).bottom;
+      }
+      const at = Math.max(0, st.sheets.length - 1);
+      more.forEach(b => { if (!st.fed.has(b)) st.fed.set(b, at); });
+      hangHeadings(more);
+      fitTables(more);
+      const maths = more.flatMap(b => [...(b.matches('.katex-display') ? [b] : []), ...b.querySelectorAll('.katex-display')]).filter(d => !d.matches('.pg-still'));
+      const fresh = maths.filter(d => !st.fitted.has(d));
+      if (!st.whole && fresh.length) hx.fitDisplays(fresh);
+      // Measured once, before the lines are set: what comes after must not make
+      // the browser look into the formulas again.
+      let rows = [];
+      typeset(more, page, () => { if (page.tex.rows !== undefined) rows = fresh.map(d => [d, hx.cuts.rowsIn(d)]).filter(([, how]) => how); freeze(maths); });
+      more.forEach(b => { const was = b.previousElementSibling, title = b.matches('.hatex-titleblock') ? b : was && was.matches('.with-abstract') ? was : null; if (title) underTitle(title, page); });
+      const parts = rows.flatMap(([d, how]) => hx.cuts.divide(d, how));
+      [...fresh, ...parts].forEach(d => st.fitted.add(d));
+    };
+
+    // The notes, measured in a column of their own.
+    const NOTES = measureNotes(st);
+    if (!saved) {
+      st.notes.forEach(n => n.el.remove()); // out of the title they came with
+      st.notes.forEach(n => { if (n.ref) noteOf.set(n.ref, n); });
+      // Those of the title, and any that nothing on the pages refers to.
+      const held = new Set(rest.flatMap(b => [...b.querySelectorAll('[id*="-fnref"]')]).map(e => e.id));
+      carried = st.notes.filter(n => !n.ref || !held.has(n.ref));
+    }
+    const refsIn = (el) => (noteOf.size ? [...(el.matches('[id*="-fnref"]') ? [el] : []), ...el.querySelectorAll('[id*="-fnref"]')].filter(e => noteOf.has(e.id)) : []);
+    const notesIn = (el) => refsIn(el).map(e => noteOf.get(e.id));
+
+    // ── LaTeX's rules for floats ──
+    // Figures and tables that wait keep their order among their own kind;
+    // rules: [\topfraction, \bottomfraction, \textfraction, \floatpagefraction,
+    // \dbltopfraction, topnumber, totalnumber, dbltopnumber, bottomnumber].
+    const rules = page.floats || [0.7, 0.3, 0.2, 0.5, 0.7, 2, 3, 2, 1], FPSEP = 8 * 96 / 72.27;
+    const inner = (el) => (el.matches(FLOAT) ? el : el.querySelector(FLOAT) || el);
+    const placeOf = (el) => { const p = inner(el).dataset.place || 'tbp'; return /[tbpH]/.test(p) ? p : p + 't'; };
+    const kindOf = (el) => (/latex-float-(\w+)/.exec(inner(el).className) || [0, 'other'])[1];
+    const wait = (list, el) => { turns.set(el, turn++); list.push(el); el.remove(); };
+    const overtakes = (el, others) => others.some(o => kindOf(o) === kindOf(el) && !(turns.get(o) > (turns.has(el) ? turns.get(el) : Infinity)));
+    const out = (list, got) => got.forEach(el => list.splice(list.indexOf(el), 1));
+    // \@tryfcolumn: which of them make a page or a column of floats alone.
+    // flush: at a \clearpage and at the end, whatever is left does.
+    const alone = (list, others, tall, flush) => {
+      const can = (el) => (flush || /p/.test(placeOf(el))) && !overtakes(el, others), h = (el) => Math.min(tall, heightOn(el));
+      for (let i = 0; i < list.length; i++) {
+        if (!can(list[i]) || list.slice(0, i).some(o => kindOf(o) === kindOf(list[i]))) continue;
+        const got = [list[i]], failed = new Set();
+        let sum = h(list[i]);
+        for (const el of list.slice(i + 1)) {
+          if (!failed.has(kindOf(el)) && can(el) && sum + FPSEP + h(el) <= tall + 0.5) { got.push(el); sum += FPSEP + h(el); } else failed.add(kindOf(el));
+        }
+        if (flush || sum > rules[3] * tall) return got;
+      }
+      return [];
+    };
+    // \@addtonextcol, \@addtodblcol: which go to the top, with text below.
+    const onTop = (list, others, tall, fraction, most) => {
+      const got = [], failed = new Set();
+      let left = fraction * tall;
+      for (const el of list) {
+        const h = heightOn(el), has = left + (/!/.test(placeOf(el)) ? tall * (1 - fraction) : 0);
+        if (failed.has(kindOf(el)) || overtakes(el, others) || !/[th]/.test(placeOf(el)) || got.length >= most || h > has) { failed.add(kindOf(el)); continue; }
+        got.push(el);
+        left -= h + page.floatGap;
+      }
+      return got;
+    };
+
+    // ── The top of a page ──
+    // The wide floats that waited.
+    const placeWide = (flush) => {
+      if (!waitingWide.length) return;
+      const top = sheet.querySelector('.a4-top'), some = waitingWide.slice(0, 16);
+      top.append(...some);
+      let got = alone(some, waiting, full, flush);
+      const only = got.length > 0;
+      if (!only) got = onTop(some, waiting, full, rules[4], rules[7]);
+      some.forEach(el => { if (!got.includes(el)) el.remove(); });
+      out(waitingWide, got);
+      if (only) {
+        if (got.length === 1 && heightOn(got[0]) > full) shrink(got[0], full / heightOn(got[0]));
+        top.classList.add('pg-fp');
+        top.style.height = full + 'px';
+      }
+      room = full - top.offsetHeight;
+    };
+    // Into the top of this sheet, across it. false: no room left there.
+    const across = (el) => {
+      const top = sheet.querySelector('.a4-top');
+      top.append(el);
+      if (top.offsetHeight > full && top.children.length > 1) { flow.prepend(el); return false; }
+      if (top.offsetHeight > full) shrink(el, full / top.offsetHeight);
+      room = full - top.offsetHeight;
+      return true;
+    };
+    // The title of the paper, and one that starts a page further on.
+    const placeTitles = () => {
+      const head = (el) => (turnOf(el) ? false : el.matches('.latex-break') ? el.dataset.break === 'number' || (!clear && !waiting.length) : st.sheets.length === 1 ? isSpan(el) || !heightOn(el) : isSpan(el) && !isFloat(el) && !clear);
+      while (flow.firstElementChild && head(flow.firstElementChild) && !waitingWide.length) {
+        const el = flow.firstElementChild;
+        if (el.matches('.latex-break')) { if (el.dataset.break === 'number') renumber(el); else el.remove(); if (rest.length) feed(); continue; }
+        if (!across(el)) break;
+        if (!flow.firstElementChild && rest.length) feed();
+      }
+    };
+
+    // ── One column ──
+    // c: { col, all: its height, room: that without what stands at its foot,
+    //   notes, noteRoom, tops, bottoms, here: floats in it,
+    //   used: what its top floats take, taken: the blocks chosen from the flow,
+    //   noted: the notes these brought, limit: how far down they may reach,
+    //   more: the text goes on after this column, open: so does this page }
+    const addNote = (c, n) => { c.noteRoom += n.h + (c.notes.length ? 0 : NOTES); c.notes.push(n); };
+    const openColumn = (col) => {
+      const c = { col, all: room, low: null, notes: [], noteRoom: 0, tops: [], bottoms: [], here: 0, only: false, used: 0, taken: [], noted: 0, limit: 0, open: true, ended: false };
+      if (st.low && st.sheets.length === 1 && !col.previousElementSibling) { // the notice of the conference
+        const low = c.low = make('a4-notes latex-footnotes a4-low'), { extra } = page.running.low;
+        low.append(st.low);
+        col.append(low);
+        typeset([st.low], page);
+        const h = low.offsetHeight;
+        low.style.top = c.all + extra - h + 'px';
+        c.all -= Math.max(0, h + page.floatLow - extra);
+        low.remove();
+      }
+      const left = carried;
+      carried = [];
+      left.forEach(n => { if (!c.notes.length || c.noteRoom + n.h < full * 0.5) addNote(c, n); else carried.push(n); });
+      c.room = c.all - c.noteRoom;
+      return c;
+    };
+    const topped = (c) => c.tops.forEach((t, i) => { t.classList.add('pg-top'); t.classList.toggle('pg-top-last', i === c.tops.length - 1); });
+    // The floats that waited for a column.
+    const placeWaiting = (c, flush) => {
+      const { col } = c, some = waiting.slice(0, 12);
+      some.forEach(el => el.classList.add('pg-top'));
+      col.append(...some);
+      const head = some[0], h = heightOn(head);
+      let got = [];
+      if (h > c.room && c.room > full * 0.7 && !overtakes(head, waitingWide)) {
+        // Longer than the column: a long table goes on in the next one.
+        some.slice(1).forEach(el => el.remove());
+        const tail = h > c.room / 0.7 && split(head, rect(col).top + c.room, 'open');
+        got = [head];
+        out(waiting, got);
+        if (tail) { cutInTwo(head, tail); turns.set(tail, -1); waiting.unshift(tail); } else shrink(head, c.room / h);
+        c.only = true;
+      } else {
+        got = alone(some, waitingWide, c.room, flush);
+        c.only = got.length > 0;
+        if (!c.only) got = onTop(some, waitingWide, c.room, rules[0], rules[5]);
+        out(waiting, got);
+        if (c.only) { col.classList.add('pg-fp'); col.style.height = c.room + 'px'; }
+      }
+      some.forEach(el => { if (!got.includes(el)) { el.remove(); el.classList.remove('pg-top', 'pg-top-last'); } });
+      c.tops.push(...got);
+      if (!c.only) topped(c);
+    };
+    const cutInTwo = (head, tail) => { st.tails.push({ head, tail }); st.fed.set(tail, st.fed.get(head) || 0); };
+    const setLimit = (c) => {
+      const el = flow.firstElementChild;
+      if (el) c.limit = rect(el).top + c.room - c.noted - c.used - (c.used ? px(getComputedStyle(el).marginTop) : 0);
+    };
+    // What the notes of a block leave of the column: down to where it may
+    // reach, and the notes that then belong to this column.
+    const withNotes = (c, el) => {
+      const got = [];
+      let end = c.limit, extra = 0;
+      for (const ref of refsIn(el)) {
+        const n = noteOf.get(ref.id), at = rect(ref.parentNode && !rect(ref).height ? ref.parentNode : ref), h = n.h + (c.notes.length + got.length ? 0 : NOTES);
+        if (at.bottom <= c.limit - extra - h) { extra += h; end = c.limit - extra; got.push(n); } else if (n.h < full * 0.5) {
+          // Its line goes to the next column, unless the note is all there is.
+          end = Math.min(end, at.top + 2);
+          break;
+        }
+      }
+      return { end, got };
+    };
+    const settle = (c, got) => got.forEach(n => { noteOf.delete(n.ref); addNote(c, n); const h = n.h + (c.notes.length === 1 ? NOTES : 0); c.limit -= h; c.noted += h; });
+
+    // LaTeX's order for a float: here, the top, the foot of this column, the
+    // next one.
+    const placeFloat = (c, node, own, fits, next) => {
+      const h = heightOn(node), place = placeOf(node), bang = /!/.test(place), before = c.taken.filter(heightOn).pop();
+      const text = before ? rect(before).bottom - rect(flow.firstElementChild).top : 0, has = c.room - c.noted - c.used - text;
+      const free = !overtakes(node, [...waiting, ...waitingWide]) && (bang || c.tops.length + c.bottoms.length + c.here < rules[6]);
+      const sum = c.tops.reduce((n, t) => n + heightOn(t) + page.floatGap, 0);
+      if (free && /h/i.test(place) && fits && (before || !next)) {
+        c.here++;
+        c.taken.push(node);
+        settle(c, own.got);
+      } else if (free && /t/.test(place) && (bang || (c.tops.length < rules[5] && sum + h <= rules[0] * c.room)) && h + (c.tops.length ? page.floatGap : page.floatText) <= has && !c.bottoms.some(b => kindOf(b) === kindOf(node))) {
+        settle(c, own.got);
+        c.tops.push(node);
+        c.col.append(node);
+        topped(c);
+        c.used = c.col.offsetHeight;
+        if (next) setLimit(c);
+      } else if (free && /b/.test(place) && (bang || (c.bottoms.length < rules[8] && h <= rules[1] * c.room)) && h + page.floatLow <= has) {
+        settle(c, own.got);
+        c.bottoms.push(node);
+        node.remove();
+        c.room -= h + (c.bottoms.length > 1 ? page.floatGap : page.floatLow);
+        if (next) setLimit(c);
+      } else {
+        wait(waiting, node);
+        if (next) setLimit(c);
+      }
+    };
+
+    // The page builder: of the lines near the end, the one that needs the least
+    // stretching or shrinking of the white space above it, or none of this
+    // block. Returns { cut }: 'before' for none, null for all of it.
+    const bestEnd = (c, node, own) => {
+      const text = c.taken.filter(t => !c.tops.includes(t) && !c.bottoms.includes(t)), top = rect(node).top, bottom = rect(node).bottom;
+      const above = glueIn([...text, node], page).filter(g => g.el !== node.nextElementSibling && rect(g.el).top <= own.end), topped_ = c.tops.length || c.used;
+      const S = above.reduce((s, g) => s + g.st, 0) + (topped_ ? 2.7 : 0) + (c.notes.length ? 5.3 : 0), K = above.reduce((s, g) => s + g.sh, 0) + (topped_ ? 5.3 : 0) + (c.notes.length ? 2.7 : 0);
+      const bad = (y) => (y <= own.end + 0.5 ? badness(own.end - y, S) : y - own.end > K ? Infinity : badness(y - own.end, K));
+      const hi = own.end + (own.got.length === refsIn(node).length ? K : 0), found = hx.cuts.near(node, hi, page.tex.lineHeight, page.tex).filter(x => x.y > top + 4 && x.cost < 10000);
+      if (bottom <= hi) found.unshift({ cut: null, y: bottom, cost: 0 });
+      const last = text.filter(heightOn).pop();
+      if (last && !last.matches(HEADING)) found.push({ cut: 'before', y: rect(last).bottom, cost: node.matches(HEADING) ? -300 : 0 });
+      let best = null;
+      for (const x of found) { x.total = bad(x.y) + x.cost; if (!best || x.total < best.total) best = x; }
+      return best && best.total < Infinity ? best : { cut: 'before' };
+    };
+    // A block that goes past the end of the column: cut, moved on, or, if it
+    // is longer than a page, made to fit.
+    const endInside = (c, node, own) => {
+      const { top, height } = rect(node), notesOf = () => settle(c, notesIn(node));
+      const empty = !c.taken.some(t => heightOn(t) && !t.matches(HEADING)) && !c.used; // headings alone don't fill a column
+      // A long table is cut between rows; a short one is moved.
+      const whole = node.matches(FLOAT) || (node.matches('.latex-table-wrap, .latex-center') && height < full * 0.6);
+      let tail = null;
+      if (!whole && !node.matches('.hatex-span')) {
+        const best = bestEnd(c, node, own);
+        if (!best.cut) { settle(c, own.got); c.taken.push(node); return; }
+        if (best.cut !== 'before') tail = split(node, own.end, true, best.cut);
+      }
+      // Nothing fits under a wide figure: leave the rest of this sheet.
+      if (!tail && empty && c.all < full * 0.7) return;
+      // Longer than a page: a listing or a table goes on over the next.
+      if (!tail && empty) tail = split(node, own.end > top + 15 ? own.end : c.limit, isFloat(node) ? 'open' : true);
+      // One formula or picture in it is longer than the page: only that shrinks.
+      if (!tail && empty && !isFloat(node)) {
+        const big = (hx.cuts.findCut(node, c.limit, true) || {}).node, b = big && big !== node && big.nodeType === 1 && rect(big);
+        if (b && b.bottom > c.limit && b.height > full * 0.5) {
+          shrink(big, (c.limit - b.top) / b.height);
+          tail = rect(node).bottom > c.limit && split(node, c.limit, true);
+          if (!tail) { c.taken.push(node); notesOf(); return; }
+        }
+      }
+      if (tail) cutInTwo(node, tail);
+      else if (empty) shrink(node, (c.limit - top) / height);
+      else return;
+      c.taken.push(node);
+      notesOf();
+    };
+    // \newpage ends the column, \clearpage the page, unless that is empty.
+    // Returns true if the column ends here.
+    const atBreak = (c, node) => {
+      if (node.dataset.break === 'number') { renumber(node); return false; }
+      const whole = node.dataset.break === 'page', text = c.taken.some(heightOn), turns = turnOf(node);
+      if (!turns) node.remove();
+      if (turns || (whole && (text || c.used || c.col.previousElementSibling || sheet.querySelector('.a4-top').offsetHeight))) { clear = true; c.open = false; return true; }
+      if (!whole && text) { c.ended = true; return true; }
+      return false;
+    };
+
+    // Takes blocks from the flow until the column is full. What is left over
+    // stays in the flow.
+    const takeText = (c) => {
+      let node = flow.firstElementChild;
+      if (node) setLimit(c);
+      while (node) {
+        if (!node.nextElementSibling && rest.length) feed();
+        const next = node.nextElementSibling;
+        if (node.matches('.latex-break')) {
+          if (atBreak(c, node)) break;
+        } else {
+          const r = rect(node), float = isFloat(node) && !/H/.test(placeOf(node)) && !node.matches('.latex-wrap');
+          const own = withNotes(c, node), fits = r.height === 0 || r.bottom <= own.end ||
+            (r.bottom <= own.end + 6 && node.nodeName === 'P' && !hx.cuts.findCut(node, own.end, true)); // its last line fits, only the line's leading does not
+          if (two && isSpan(node)) {
+            if (!float) { c.open = false; break; }
+            wait(waitingWide, node);
+          } else if (float && r.height) placeFloat(c, node, own, fits, next);
+          else if (fits) { settle(c, own.got); c.taken.push(node); } else { endInside(c, node, own); break; }
+        }
+        if (next && !c.taken.length) setLimit(c); // what was first is gone
+        node = next;
+      }
+      // The text ends here, or its columns do.
+      if (!node && rest.length && turnOf(rest[0])) { clear = true; c.open = false; }
+      c.more = !!node || rest.length > 0;
+    };
+
+    // Puts everything in its place: the text, the floats at the foot, the notes.
+    const closeColumn = (c) => {
+      const { col, tops, bottoms } = c, text = c.taken.filter(t => !tops.includes(t) && !bottoms.includes(t));
+      if (c.more && c.open && !c.ended) { // a heading does not end a column
+        let k = text.length;
+        while (k > 0 && (text[k - 1].matches(HEADING) || !heightOn(text[k - 1]))) k--;
+        if (k > 0 || c.used || tops.length) text.length = k;
+      }
+      bottoms.forEach(b => b.classList.add('pg-bottom'));
+      col.append(...text);
+      let base = c.all;
+      if (c.notes.length) {
+        const foot = make('a4-notes latex-footnotes');
+        foot.append(...c.notes.map(n => n.el));
+        col.append(foot);
+        foot.style.top = Math.max(0, base -= foot.offsetHeight) + 'px';
+        base -= 12;
+      }
+      if (bottoms.length) {
+        col.append(...bottoms);
+        const push = base - col.offsetHeight;
+        if (push > 0) bottoms[0].style.setProperty('margin-top', px(getComputedStyle(bottoms[0]).marginTop) + push + 'px', 'important');
+      } else flush(c, text, base);
+      if (c.low) col.append(c.low);
+    };
+    // \flushbottom: the white space gives until the last line stands at the
+    // foot. A column that ends with the text, or at a \clearpage, stays.
+    const flush = (c, text, base) => {
+      const last = text[text.length - 1];
+      if (!last || !heightOn(last)) return;
+      const gap = base - (rect(last).bottom - rect(c.col).top), glue = glueIn(text, page), more = (c.more || flow.firstElementChild) && c.open && !c.ended;
+      if (c.tops.length) glue.push({ el: c.tops[c.tops.length - 1], side: 'bottom', st: 2 * 1.33, sh: 4 * 1.33 });
+      if (!(gap < -0.3 || (more && page.tex.flush && gap > 0.3))) return;
+      const give = (g) => (gap > 0 ? g.st : g.sh), sum = glue.reduce((s, g) => s + give(g), 0), ratio = sum > 0 ? Math.max(gap / sum, -1) : 0;
+      if (!ratio) return;
+      const set = glue.filter(g => g.el && give(g)).map(g => {
+        const prop = 'margin-' + g.side;
+        st.glued.push({ el: g.el, side: g.side, old: g.el.style.getPropertyValue(prop), how: g.el.style.getPropertyPriority(prop) });
+        return [g.el, prop, px(getComputedStyle(g.el)[g.side === 'top' ? 'marginTop' : 'marginBottom']) + ratio * give(g)];
+      });
+      for (const [el, prop, by] of set) el.style.setProperty(prop, by.toFixed(2) + 'px', 'important');
+    };
+    // Fills one column. Returns false when the rest of the page stays empty.
+    const fill = (col, floatsOnly) => {
+      feed();
+      const c = openColumn(col);
+      if (waiting.length) placeWaiting(c, floatsOnly || !textLeft());
+      c.used = col.offsetHeight;
+      if (floatsOnly || c.only) c.more = textLeft();
+      else takeText(c);
+      closeColumn(c);
+      return c.open;
+    };
+
+    // ── Page after page ──
+    let last = -1;
+    while (textLeft() || waiting.length || waitingWide.length || carried.length) {
+      save();
+      if (ms && st.sheets.length > first && performance.now() - began > ms) { st.unfinished = true; break; }
+      const left = carried.length * 1e-3 + rest.length + flow.childElementCount + waiting.length + waitingWide.length + st.tails.length * 1e4;
+      newSheet();
+      if (left === last || st.sheets.length > 1500) { // cannot happen; but never loop, and never lose anything
+        sheet.querySelector('.a4-top').append(...waitingWide.splice(0), ...waiting.splice(0), ...flow.children, ...rest.splice(0));
+        break;
+      }
+      last = left;
+      feed();
+      const front = () => flow.firstElementChild, waits = waiting.length + waitingWide.length > 0;
+      const floats = waits && (clear || !!(front() && turnOf(front())));
+      clear = floats;
+      // A break at the start of a page ends nothing; \onecolumn sets this one.
+      while (!waits && front() && front().matches('.latex-break')) {
+        const el = front(), turns = turnOf(el);
+        if (el.dataset.break === 'number') renumber(el); else el.remove();
+        if (turns) { two = turns === 2; for (const e of [sheet, flow]) e.classList.toggle('two', two); }
+        if (rest.length) feed();
+      }
+      if (!textLeft() && !waits && !carried.length && st.sheets.length > 1) { st.sheets.pop().remove(); break; }
+      placeWide(floats || !textLeft());
+      if (two) placeTitles();
+      sheet.querySelectorAll('.a4-top [id*="-fnref"]').forEach(e => { const n = noteOf.get(e.id); if (n) { carried.push(n); noteOf.delete(e.id); } });
+      if (room < 60) continue;
+      const cols = sheet.querySelector('.a4-cols');
+      for (let k = 0, open = true; k < (two ? 2 : 1); k++) {
+        const col = make('a4-col');
+        cols.append(col);
+        if (open) open = fill(col, floats);
+      }
+    }
+    if (!st.sheets.length) newSheet();
+    flow.hidden = true;
+    if (st.unfinished) { flow.append(...waiting, ...waitingWide, ...rest); st.from = st.sheets.length; }
+    print(st);
+    settleSheets(st, first, full);
+    box.setAttribute('data-hatex-pages', ''); // HaTeX.layout leaves them alone
+    fit(box);
+    st.heights.forEach((h, el) => st.watch.observe(el));
+    return true;
+  }
+
+  // Once measured, a formula keeps its size and the browser leaves out what is
+  // in it: a proof with a hundred of them moves on from page to page, and
+  // would be laid out again on each. `thaw` shows them.
+  function freeze(maths) {
+    maths.map(d => { const cs = getComputedStyle(d); return [d, `${cs.width} ${cs.height}`]; })
+      .forEach(([d, size]) => { d.classList.add('pg-still'); d.style.containIntrinsicSize = size; d.style.contentVisibility = 'hidden'; });
+  }
+  function thaw(root) {
+    root.querySelectorAll('.pg-still').forEach(d => { d.classList.remove('pg-still'); d.style.containIntrinsicSize = d.style.contentVisibility = ''; });
+  }
+  // Fonts have come: every line is set again.
+  function resetLines(st) {
+    thaw(st.flow);
+    hx.cuts.unrow(st.flow);
+    st.fitted = new WeakSet();
+    for (const part of [st.flow, ...st.notes.map(n => n.el), ...(st.low ? [st.low] : [])]) {
+      for (const e of [part, ...part.querySelectorAll('.pg-tex')]) if (e.classList.contains('pg-tex')) { hx.typeset.clear(e); delete e.dataset.wide; }
+      part.querySelectorAll(HEADING).forEach(h => { if (h.firstElementChild?.matches('.latex-secnum')) h.style.paddingLeft = h.style.textIndent = ''; });
+    }
+  }
+  // The lines of a numbered heading hang behind its number.
+  function hangHeadings(blocks) {
+    blocks.filter(b => b.matches(HEADING) && b.firstElementChild?.matches('.latex-secnum') && !b.style.textIndent && getComputedStyle(b).textAlign !== 'center')
+      .map(b => [b, rect(b.firstElementChild).width + px(getComputedStyle(b.firstElementChild).marginRight)])
+      .forEach(([b, w]) => { b.style.paddingLeft = w + 'px'; b.style.textIndent = -w + 'px'; });
+  }
+  function fitTables(blocks) {
+    const all = (sel) => blocks.flatMap(b => [...(b.matches(sel) ? [b] : []), ...b.querySelectorAll(sel)]);
+    // Paper has no scrollbars: a table wider than its column is scaled.
+    all('.latex-table-wrap').filter(t => !t.closest('.latex-fit') && t.firstElementChild)
+      .map(t => [t.firstElementChild, t.clientWidth / t.scrollWidth]).filter(([, z]) => z > 0 && z < 0.995)
+      .forEach(([t, z]) => zoom(t, Math.max(0.3, z - 0.004)));
+    // \resizebox and \scalebox make a table larger as well as smaller.
+    all('.latex-fit').filter(f => f.firstElementChild).map(f => {
+      const inner = f.firstElementChild, table = inner.querySelector('table');
+      inner.style.zoom = '';
+      const has = f.clientWidth, need = table && !(f.scrollWidth > has + 1) ? rect(table).width / rect(f).width * has : f.scrollWidth;
+      const z = f.dataset.scale ? Math.min(+f.dataset.scale, has / need) : f.dataset.width && table ? +f.dataset.width * has / need : Math.min(1, has / need);
+      return [inner, Math.max(0.25, Math.min(4, z)) - 0.003];
+    }).filter(([, z]) => Math.abs(z - 1) > 0.005).forEach(([t, z]) => { t.style.zoom = z.toFixed(3); });
+  }
+  // Sets the notes and measures them, once. Returns what the line above them
+  // and the white around it take.
+  function measureNotes(st) {
+    if (!st.notes.length) return 0;
+    if (st.noteSpace && st.notes.every(n => n.faces === st.faces)) return st.noteSpace;
+    for (const wide of [false, true]) {
+      const some = st.notes.filter(n => n.wide === wide);
+      if (!some.length) continue;
+      const list = make('a4-notes latex-footnotes'), col = make('a4-col');
+      list.style.position = 'static';
+      if (wide) col.style.width = 'var(--a4-tw)';
+      list.append(...some.map(n => n.el));
+      col.append(list);
+      st.stack.append(col);
+      typeset(some.map(n => n.el), st.page);
+      st.noteSpace = rect(some[0].el).top - rect(col).top + 12;
+      some.forEach(n => { n.h = heightOn(n.el); n.faces = st.faces; });
+      col.remove();
+    }
+    return st.noteSpace;
+  }
+  // Remembers how tall everything is, to notice when something changes.
+  function settleSheets(st, from, full) {
+    const size = (s) => [...s.querySelectorAll('.a4-top, .a4-col')].map(el => [el, el.offsetHeight]);
+    st.sheets.slice(from).map(s => [s, size(s)]).forEach(([s, all]) => {
+      let top = 0, most = 0;
+      for (const [el, h] of all) {
+        st.heights.set(el, h);
+        if (el.classList.contains('a4-top')) top = h; else most = Math.max(most, h);
+      }
+      // Something that could neither be cut nor made small enough: rather a
+      // longer sheet than lost lines. (A few pixels go into the margin.)
+      if (top + most > full + 28) s.querySelector('.a4-body').style.height = top + most + 'px';
+      thaw(s);
+      // Out of view a page is not laid out at all, unless a drawing on it may
+      // still change its size.
+      s.classList.toggle('a4-far', !st.whole);
+    });
+  }
+
+  // The running heads and the page numbers, as the class prints them.
+  const roman = (n) => [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].reduce((s, [v, t]) => { while (n >= v) { s += t; n -= v; } return s; }, '');
+  const DIGITS = { roman, Roman: (n) => roman(n).toUpperCase(), alph: (n) => String.fromCharCode(96 + n), Alph: (n) => String.fromCharCode(64 + n), gobble: () => '' };
+  function print(st) {
+    const { page } = st, run = page.running;
+    if (!run) { st.sheets.forEach(s => { s.querySelector('.a4-num').textContent = page.numbered ? s.number : ''; }); return; }
+    const marks = ['', ''];
+    st.sheets.forEach((s, i) => {
+      const side = i === 0 ? run.first : s.number % 2 ? run.odd : run.even, head = s.querySelector('.a4-head'), foot = s.querySelector('.a4-num');
+      // \\leftmark is the last section on a page, \\rightmark its first subsection.
+      const heads = [...s.querySelectorAll('.a4-body h2, .a4-body h3')];
+      const text = (h) => { const c = h.cloneNode(true); c.querySelectorAll('.latex-secnum, .katex-mathml, br').forEach(e => e.remove()); const n = h.querySelector('.latex-secnum'); return `${n ? n.textContent.trim() + '\u2002' : ''}${c.textContent.trim()}`; };
+      let sub = null;
+      heads.forEach(h => { if (h.nodeName === 'H2') { marks[0] = text(h); if (sub === null) marks[1] = ''; } else if (sub === null) marks[1] = sub = text(h); else sub = text(h); });
+      const put = (box, cells) => {
+        box.replaceChildren(...(cells.some(Boolean) ? cells.map(html => { const c = make('', 'span'); c.innerHTML = html; return c; }) : []));
+        box.classList.toggle('mid', !!cells[1]);
+        box.querySelectorAll('[data-page]').forEach(e => e.replaceWith((DIGITS[s.digits] || String)(s.number)));
+        box.querySelectorAll('[data-mark]').forEach(e => { const t = marks[e.dataset.mark - 1]; e.replaceWith(e.dataset.case ? t.toUpperCase() : t); });
+      };
+      put(head, side.head);
+      put(foot, side.foot);
+      if (sub !== null) marks[1] = sub;
+      if (side.font) head.style.fontSize = foot.style.fontSize = side.font[0] * 96 / 72.27 + 'px';
+      head.classList.toggle('ruled', !!run.rule && side.head.some(Boolean));
+    });
+  }
+
+  // The sheets fill the pane's width, up to their real size and a little more.
+  function fit(box) {
+    const st = states.get(box);
+    if (!st || !box.clientWidth) return;
+    const cs = getComputedStyle(box);
+    const scale = Math.min(1.25, (box.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)) / st.page.width);
+    st.scale = scale;
+    st.stack.style.transform = `scale(${scale})`;
+    st.host.style.width = st.page.width * scale + 'px';
+    st.host.style.height = st.stack.offsetHeight * scale + 'px';
+  }
+
+  const sheets = (box) => (states.get(box) || { sheets: [] }).sheets;
+  // The sheet that crosses the middle of what scrolls the box.
+  function page(box, scroller = box) {
+    const all = sheets(box), mid = (scroller === document.scrollingElement ? 0 : rect(scroller).top) + scroller.clientHeight / 2;
+    let lo = 0, hi = all.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (rect(all[m]).bottom < mid) lo = m + 1; else hi = m; }
+    return all.length ? lo + 1 : 0;
+  }
+  function leave(box) {
+    const st = states.get(box);
+    if (st) st.watch.disconnect();
+    states.delete(box);
+    box.classList.remove('a4');
+    box.removeAttribute('data-hatex-pages');
+  }
+
+  const unfinished = (box) => !!(states.get(box) || {}).unfinished;
+  const api = { fonts, faces, late, prepare, patch, paginate, unfinished, touched, fit, sheets, page, leave, onchange: null };
+  return api;
+})();
+
+// ── src/lazy.js ──
+// Lazy compiling: the text is set on pages first, and every figure joins when
+// it comes. A figure's size is known from the first bytes of its download; it
+// moves the pages from there on, and no others. Then it is drawn, away from
+// the page (src/embed.js), those in view first. Fonts and drawings that come
+// late do the same. The reader's place is kept throughout.
+//
+//   HaTeX.pages(target, source, options), paper.pages(target, source, options)
+//
+// give a view at once:
+//   { ready, done, count, setting, figures: { done, total }, sheets(), page(),
+//     reach(element), finish(), refresh(element), fit(), close() }
+//
+// hx.viewPages(box, content, options): `content` is a promise of
+//   { html, page (src/layout.js), enhance(box, options), files: { read, base, own } }
+(function () {
+  'use strict';
+
+  const STEP = 200, PAUSE = 30; // milliseconds: setting pages, and leaving the browser to the reader
+  const FONTS = 4000;           // the longest the text waits for its fonts
+  const FACES = 250;            // and for those used only here and there
+  const DOWNLOADS = 4;
+  const views = new WeakMap();  // element → its view
+  const pause = (ms) => new Promise(done => setTimeout(done, ms));
+  const frame = () => Promise.race([new Promise(done => requestAnimationFrame(done)), pause(100)]);
+  const idle = () => new Promise(done => (window.requestIdleCallback || setTimeout)(done, { timeout: 500 }));
+
+  // What scrolls this element.
+  function scrollerOf(box) {
+    for (let e = box; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      if (/auto|scroll|overlay/.test(getComputedStyle(e).overflowY)) return e;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+
+  function viewPages(box, content, options) {
+    const o = options || {}, engine = hx.paging, before = views.get(box);
+    if (before) before.retire();
+    const scroller = o.scroller || scrollerOf(box), topOf = () => (scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top);
+    const figures = { done: 0, total: 0 };
+    let closed = false, standing = false; // the first pages are there
+    let next = 0, soon = 0, cost = 0, moved = 0, width = 0, dirty = false, loaded = false, holding = null, patched = false;
+    let finished;
+    const done = new Promise(resolve => { finished = resolve; });
+    const setting = () => standing && (engine.unfinished(box) || dirty);
+    const tell = (what) => {
+      if (closed) return;
+      // An error in there is the app's; the pages go on.
+      if (o.onchange) try { o.onchange(view, what); } catch (error) { setTimeout(() => { throw error; }); }
+      if (loaded && !setting()) finished(true);
+    };
+
+    // ── The reader's place ──
+    // The first things in view, and how far below the top they stand. Pages
+    // are made of the same elements when they are set again; only the second
+    // part of one that was cut may be gone, so there are a few to choose from.
+    const place = () => {
+      if (!(scroller.scrollTop > 0)) return null;
+      const top = topOf(), all = engine.sheets(box), at = Math.max(0, engine.page(box, scroller) - 2), got = [];
+      for (const s of all.slice(at, at + 3)) {
+        for (const el of s.querySelectorAll('.a4-col > *, .a4-top > *, .a4-col > :is(ul, ol, .latex-bib) li')) {
+          const r = el.getBoundingClientRect();
+          if (r.bottom > top + 1 && r.height) got.push({ el, off: r.top - top });
+          if (got.length > 7) return got;
+        }
+      }
+      return got.length ? got : null;
+    };
+    const onSheet = (el) => el.isConnected && !!el.closest('.a4-sheet');
+    const back = (got) => {
+      const it = got && got.find(p => onSheet(p.el));
+      if (it) scroller.scrollTop += it.el.getBoundingClientRect().top - topOf() - it.off;
+    };
+
+    // ── Setting pages ──
+    // For a moment only, then the browser has a turn; `until` says when what
+    // is needed at once is there.
+    const lay = (until, from) => {
+      clearTimeout(soon);
+      clearTimeout(next);
+      if (closed || !standing) return;
+      const began = performance.now(), here = from || place(), host = box.querySelector('.a4-host');
+      const enough = until || (here ? () => here.some(p => onSheet(p.el)) : () => true);
+      if (host && !holding) holding = host.getBoundingClientRect().height; // or the scroll position would be cut off
+      dirty = false;
+      do {
+        if (!engine.paginate(box, until === whole ? 0 : o.step || (here ? STEP / 4 : STEP))) { dirty = true; return; } // it can't be seen now
+      } while (engine.unfinished(box) && !enough());
+      const more = engine.unfinished(box);
+      if (host) host.style.minHeight = more && here ? holding + 'px' : '';
+      if (!more) holding = null;
+      back(here);
+      cost = performance.now() - began;
+      if (more) next = setTimeout(() => lay(), o.pause === undefined ? PAUSE : o.pause);
+      tell('pages');
+    };
+    const whole = () => false;
+    // Something changed its size. Several changes are put right together, and a
+    // very long paper less often.
+    const changed = () => {
+      if (closed || !standing) return;
+      dirty = true;
+      clearTimeout(soon);
+      const now = performance.now(), wait = moved ? Math.max(120, 3 * cost) : 80;
+      soon = setTimeout(() => { moved = performance.now(); lay(); }, Math.max(0, moved && now - moved > 1000 ? 80 : wait));
+    };
+    const touch = (el) => { if (engine.touched(box, el)) changed(); };
+
+    // ── The figures ──
+    async function loadFigures(files, imgs) {
+      const jobs = new Map();
+      for (const img of imgs) { const src = hx.embed.srcOf(img); if (jobs.has(src)) jobs.get(src).push(img); else jobs.set(src, [img]); }
+      if (!jobs.size) return;
+      const queue = [...jobs].map(([src, imgs]) => ({ src, imgs })), drawn = [];
+      const inView = ({ imgs }) => imgs.some(img => {
+        if (!onSheet(img)) return false;
+        const r = img.getBoundingClientRect(), top = topOf();
+        return r.bottom > top - 200 && r.top < top + scroller.clientHeight + 200;
+      });
+      const draw = async (imgs, given, known) => {
+        await idle();
+        if (closed) return;
+        const homes = imgs.map(img => img.parentNode);
+        await hx.embed.embedInElement(box, Object.assign({}, files, { only: imgs, given })).catch(() => {});
+        // Its file did not say how large it is; now it shows.
+        if (!known) {
+          imgs.forEach(img => { img.style.aspectRatio = ''; });
+          await Promise.all(imgs.map(img => (img.isConnected ? img.decode().catch(() => {}) : null)));
+          imgs.forEach(touch);
+        }
+        if (closed) return;
+        imgs.forEach((img, i) => {
+          img.classList.remove('hatex-waiting');
+          if (!img.isConnected) touch(homes[i]); // it is missing, and says so
+        });
+        figures.done++;
+        tell('figures');
+      };
+      const load = async () => {
+        while (queue.length && !closed) {
+          const job = queue.splice(Math.max(0, queue.findIndex(inView)), 1)[0];
+          let known = false, file;
+          const sized = (size) => {
+            if (known || closed || !size) return;
+            known = true;
+            hx.embed.sizesFor(files).set(job.src, size);
+            job.imgs.filter(img => hx.embed.setSize(img, size)).forEach(touch);
+          };
+          try {
+            file = await hx.embed.readFile(job.src, files, sized);
+            if (!known) sized(await hx.embed.imageSize(file.bytes));
+          } catch (_) { /* embedInElement says what is wrong */ }
+          drawn.push(draw(job.imgs, file, known));
+        }
+      };
+      await Promise.all(Array.from({ length: DOWNLOADS }, load));
+      await Promise.all(drawn);
+    }
+
+    // ── From the start ──
+    const start = async () => {
+      const { html, page, enhance, files } = await content;
+      if (closed) return false;
+      // The stylesheet declares the fonts, so it comes before them, and both
+      // before the figures, whose megabytes would hold them up.
+      await Promise.race([engine.fonts(page, html.includes('class="katex')), pause(o.fontWait === undefined ? FONTS : o.fontWait)]);
+      if (closed || !box.isConnected) return false;
+      // The same paper again: the same place in it, and only what is different
+      // is set anew.
+      const again = !!before && box.classList.contains('a4'), at = scroller.scrollTop, here = again ? place() : null, tall = again ? box.firstElementChild.getBoundingClientRect().height : 0;
+      if (again) box.firstElementChild.style.minHeight = (holding = tall) + 'px';
+      patched = again && o.patch !== false && engine.patch(box, html, page, (img, asked) => hx.embed.isSame(img, asked, files));
+      if (!patched) {
+        engine.leave(box);
+        box.classList.add('hatex');
+        box.innerHTML = html;
+      }
+      if (o.onrender) o.onrender(view);
+      if (!patched) engine.prepare(box, page);
+      // Every figure has its place before the first page is set: those read
+      // before are there at once, for the others an empty one stands in.
+      const waiting = o.embedImages === false ? [] : hx.embed.holdImages(box, files);
+      figures.total = new Set(waiting.map(hx.embed.srcOf)).size;
+      enhance(box, Object.assign({}, o, { embedImages: false }));
+      if (patched) {
+        engine.faces(box); // they are the same, but for a word or two
+        standing = true;
+        if (patched === 'same') { box.querySelector('.a4-host').style.minHeight = ''; holding = null; tell('pages'); } else lay(here && here.some(p => box.contains(p.el)) ? () => here.some(p => onSheet(p.el)) : () => true, here);
+        loadFigures(files, waiting).then(() => { loaded = true; tell('figures'); });
+        return true;
+      }
+      await Promise.race([engine.faces(box), pause(FACES)]);
+      if (closed) return false;
+      // After HaTeX's own layout, in the same frame: nothing is painted before
+      // the pages are set.
+      await frame();
+      if (closed) return false;
+      // Drawings that are kept as SVG arrive in a moment; pages set without
+      // them would jump.
+      const drawing = () => box.querySelector('.latex-tikz[data-tikz-state="loading"]');
+      if (!again && drawing()) {
+        box.style.visibility = 'hidden';
+        for (let i = 0; i < 40 && drawing() && !closed; i++) await pause(20);
+        box.style.visibility = '';
+        if (closed) return false;
+      }
+      standing = true;
+      // The same place in a paper that is compiled again.
+      if (again && at > 0) {
+        const host = box.querySelector('.a4-host'), reach = at + scroller.clientHeight - (host.getBoundingClientRect().top - topOf() + scroller.scrollTop);
+        host.style.minHeight = (holding = tall) + 'px';
+        lay(() => box.querySelector('.a4-stack').getBoundingClientRect().height > reach);
+        if (engine.unfinished(box)) host.style.minHeight = tall + 'px';
+        scroller.scrollTop = at;
+      } else lay(() => true);
+      loadFigures(files, waiting).then(() => { loaded = true; tell('figures'); });
+      return true;
+    };
+
+    // ── What else may happen ──
+    const late = () => { if (engine.late(box)) changed(); };
+    const sized = new ResizeObserver(() => {
+      if (!standing || !box.clientWidth) return;
+      if (dirty || !engine.sheets(box).length) { lay(); return; }
+      if (box.clientWidth === width) return;
+      // The pane has another width: the sheets are scaled, nothing is set again.
+      const first = !width, at = scroller.scrollTop / Math.max(1, scroller.scrollHeight);
+      width = box.clientWidth;
+      if (first) return;
+      engine.fit(box);
+      scroller.scrollTop = at * scroller.scrollHeight;
+      tell('pages');
+    });
+    // A link may lead to a page that isn't set yet.
+    const follow = (e) => {
+      const a = e.target.closest && e.target.closest('a[href^="#"]');
+      if (!a || !engine.unfinished(box)) return;
+      let id = a.getAttribute('href').slice(1);
+      try { id = decodeURIComponent(id); } catch (_) { /* as it is */ }
+      const to = id && box.querySelector('#' + CSS.escape(id));
+      if (to) view.reach(to);
+    };
+    let paper = null;
+    const print = () => {
+      if (!standing || !box.clientWidth) return;
+      view.finish();
+      const s = engine.sheets(box)[0];
+      if (s) document.head.append(paper = Object.assign(document.createElement('style'), { textContent: `@page { size: ${s.offsetWidth}px ${s.offsetHeight}px; margin: 0; }` }));
+    };
+    const printed = () => { if (paper) paper.remove(); paper = null; };
+    const events = [[document.fonts, 'loadingdone', late], [box, 'click', follow, true], [window, 'beforeprint', print], [window, 'afterprint', printed]];
+    events.forEach(([on, ...rest]) => { if (on && on.addEventListener) on.addEventListener(...rest); });
+    sized.observe(box);
+
+    const view = {
+      done,
+      get count() { return engine.sheets(box).length; },
+      get setting() { return !closed && (!standing || setting()); },
+      figures,
+      sheets: () => [...engine.sheets(box)],
+      page: () => engine.page(box, scroller),
+      // Sets pages at once up to the one with this element, or all of them.
+      reach: (el) => { if (setting() && !(!dirty && onSheet(el))) lay(() => onSheet(el)); },
+      finish: () => { if (setting()) lay(whole); },
+      // Something in this element has another size now; without one, all pages
+      // are set anew.
+      refresh: (el) => { if (el) touch(el); else if (standing) { engine.touched(box, engine.sheets(box)[0]); lay(whole); } },
+      fit: () => engine.fit(box),
+      close() { if (closed && views.get(box) !== view) return; view.retire(); views.delete(box); engine.leave(box); },
+      retire() {
+        closed = true;
+        clearTimeout(next);
+        clearTimeout(soon);
+        sized.disconnect();
+        printed();
+        events.forEach(([on, ...rest]) => { if (on && on.removeEventListener) on.removeEventListener(...rest); });
+        finished(false);
+      },
+      changed,
+    };
+    Object.defineProperty(view, 'retire', { enumerable: false });
+    Object.defineProperty(view, 'changed', { enumerable: false });
+    views.set(box, view);
+    view.ready = start().catch(error => { view.retire(); throw error; });
+    view.ready.catch(() => {});
+    return view;
+  }
+
+  hx.paging.onchange = (box) => { const view = views.get(box); if (view) view.changed(); };
+  hx.viewPages = viewPages;
+})();
+
 // ── src/paper.js ──
 // HaTeX.create({ workdir }) → a paper: LaTeX in, HTML out, with every file the
 // source names (\input, \includegraphics, .bib, saved TikZ pictures) read
@@ -8603,17 +10946,17 @@ ${body}
     let candidates = hx.figureNames('');
     const lookIn = (source) => { candidates = hx.figureNames(source); };
     const found = new Map(); // path as written → name of the file
-    async function readAsset(path) {
+    async function readAsset(path, onsize) {
       if (defaults.read) {
-        const got = await defaults.read(path);
+        const got = await defaults.read(path, onsize);
         if (got != null) return got;
       }
       if (isUrlOrRoot(path)) return null;
-      if (found.has(path)) return store.bytes(found.get(path));
+      if (found.has(path)) return store.bytes(found.get(path), onsize);
       let first = null;
       for (const name of store.names ? await store.pick(candidates(path)) : candidates(path)) {
         try {
-          const bytes = await store.bytes(name);
+          const bytes = await store.bytes(name, onsize);
           found.set(path, name);
           return bytes;
         } catch (error) { first = first || error; }
@@ -8621,7 +10964,7 @@ ${body}
       throw first || new Error('not in the paper');
     }
     // On a page image paths may carry the workdir.
-    const readOnPage = (path) => readAsset(store.prefix && path.startsWith(store.prefix) ? path.slice(store.prefix.length) : path);
+    const readOnPage = (path, onsize) => readAsset(store.prefix && path.startsWith(store.prefix) ? path.slice(store.prefix.length) : path, onsize);
 
     function toHtml(got) {
       lookIn(got.source);
@@ -8669,6 +11012,27 @@ ${body}
       root.innerHTML = hx.embed.mapImages(toHtml(got), store.onPage);
       return api.enhance(root, pageOptions(got.o));
     }
+    // The page that the class and the styles of a source ask for (src/layout.js).
+    const styleOf = (name) => {
+      for (const file of [name + '.sty', name + '.cls']) {
+        if (!store.text) { if (files.get(file)) return files.get(file); continue; }
+        const own = store.lookup(file) || [...store.text].filter(([n]) => n.endsWith('/' + file)).map(([, t]) => t)[0];
+        if (own) return own;
+      }
+      return undefined;
+    };
+    // On printed pages, the text first and the figures as they come: a view, at
+    // once (src/lazy.js). options.html: to show in place of the source's own.
+    function pages(target, latex, options) {
+      const box = typeof target === 'string' ? document.querySelector(target) : target;
+      if (!box) throw hx.fail('no-target', `HaTeX: no element matches ${target}`);
+      const o = pageOptions(options);
+      const content = Promise.all([gather(latex, options), needKatex(o), needStyles(o)]).then(([got]) => {
+        const html = hx.embed.mapImages(o.html === undefined ? toHtml(got) : o.html, store.onPage);
+        return { html, page: hx.pageSetup(got.source, { style: styleOf, columns: html.includes('hatex-twocolumn') ? 2 : 1 }), enhance: api.enhance, files: { read: o.read, own: true, onError: o.onError } };
+      });
+      return hx.viewPages(box, content, o);
+    }
     function pageOptions(options) {
       const o = Object.assign({}, defaults, options);
       const tikz = o.tikzSvgBase === undefined ? 'tikz/' : o.tikzSvgBase;
@@ -8704,7 +11068,7 @@ ${body}
       return problems.map(p => { const { file, line } = lines[p.line - 1] || p; return Object.assign({}, p, { file, line }); });
     }
 
-    return { paper: { read: readFresh, parse, render, standalone, lint }, assemble, toHtml, pageOptions, readAsset, found, forget: () => { hx.embed.forget(readAsset); hx.embed.forget(readOnPage); } };
+    return { paper: { read: readFresh, parse, render, pages, standalone, lint }, styleOf, assemble, toHtml, pageOptions, readAsset, found, forget: () => { hx.embed.forget(readAsset); hx.embed.forget(readOnPage); } };
   }
 
   function librariesOf(defaults) {
@@ -8721,7 +11085,7 @@ ${body}
       where: workdir,
       prefix: workdir,
       onPage: (path) => (!workdir || !path || isUrlOrRoot(path) ? path : workdir + path),
-      bytes: (path) => hx.embed.readBytes(path, { base: workdir }),
+      bytes: (path, onsize) => hx.embed.readBytes(path, { base: workdir }, onsize),
       load: async (path) => {
         const text = await hx.embed.readText(path, { base: workdir, read: defaults.read });
         // Some servers answer a missing file with their front page.
@@ -8770,7 +11134,7 @@ ${body}
         return paths.map(p => (all.includes(p) ? p : low.get(p.toLowerCase()))).filter(Boolean);
       },
     };
-    const { paper, assemble, toHtml, pageOptions, readAsset, found, forget } = makePaper(defaults, store, api);
+    const { paper, styleOf, assemble, toHtml, pageOptions, readAsset, found, forget } = makePaper(defaults, store, api);
     const now = (opts, onProblem) => assemble(lookup(store.main) || '', store.main, opts, new Set(), onProblem || (() => {}));
 
     return Object.assign(paper, {
@@ -8783,8 +11147,7 @@ ${body}
       meta: () => metaOf(now().source, item),
       // Without waiting: the text is here already. For editors.
       source: (opts) => now(opts).source,
-      // The page its class and styles ask for (src/layout.js).
-      pageSetup: (opts) => hx.pageSetup(now(opts).source, { style: (name) => ['.sty', '.cls'].map(x => lookup(name + x) || [...store.text].filter(([n]) => n.endsWith('/' + name + x)).map(([, t]) => t)[0]).find(Boolean), ...opts }),
+      pageSetup: (opts) => hx.pageSetup(now(opts).source, { style: styleOf, ...opts }),
       html: (opts) => toHtml(now(opts)),
       // The size of every figure, written into the HTML (sizeInHtml), or into
       // an element while it is on the page (sizeInElement).
@@ -8827,7 +11190,7 @@ ${body}
 // live TikZJax), in-document links (\ref, \eqref, \cite, footnotes), copy
 // buttons on code and click-to-zoom figures.
 //
-// window.HaTeX = { version, toHTML, create, open, pack, use, parse, render, enhance, layout, lint,
+// window.HaTeX = { version, toHTML, create, open, pack, use, parse, render, pages, enhance, layout, lint,
 //                  images, embedImages, standalone, tikzSvgs, Bib }
 (function () {
   'use strict';
@@ -8914,16 +11277,9 @@ ${body}
 
   // embedImages: 'lazy' reads each image when the reader comes near it.
   function embedWhenSeen(root, opts) {
-    const imgs = [...root.querySelectorAll('img.latex-img')].filter(i => !/^data:/i.test(hx.embed.srcOf(i)) && !hx.embed.fromCache(i, opts));
-    if (!imgs.length) return;
     if (!window.IntersectionObserver) { embedImages(root, opts); return; }
-    // An empty picture of the same size holds the place.
-    imgs.forEach(img => {
-      const [w, h] = [img.getAttribute('width') || 320, img.getAttribute('height') || 180];
-      img.dataset.src = hx.embed.srcOf(img);
-      img.src = hx.embed.blankOf(w, h);
-      img.classList.add('hatex-waiting');
-    });
+    const imgs = hx.embed.holdImages(root, opts);
+    if (!imgs.length) return;
     const seen = new IntersectionObserver((entries) => {
       const only = entries.filter(e => e.isIntersecting).map(e => e.target);
       if (!only.length) return;
@@ -9867,10 +12223,21 @@ ${body}
     });
   }
 
+  // LaTeX as printed pages, the text first and the figures as they come
+  // (src/lazy.js). The page has HaTeX's and KaTeX's stylesheets already;
+  // paper.pages sees to them itself.
+  function pages(target, source, options) {
+    const box = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!box) throw hx.fail('no-target', `no element matches ${target}`);
+    const o = Object.assign({}, options), html = o.html || parse(source, o);
+    return hx.viewPages(box, Promise.resolve({ html, page: hx.pageSetup(source || '', { columns: html.includes('hatex-twocolumn') ? 2 : 1 }), enhance, files: o }), o);
+  }
+
+  hx.fitDisplays = fitDisplays;
   const HaTeX = {
-    version: '3.7.0',
+    version: '3.8.0',
     Error: hx.Error,
-    toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, enhance, layout, fitDisplays, lint, images, embedImages, standalone, tikzSvgs,
+    toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, pages, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;

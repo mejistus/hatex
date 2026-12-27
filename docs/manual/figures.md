@@ -22,6 +22,8 @@ Without options, an image is shown at its natural size, but never wider than its
 
 **The file extension** can be left out in a paper from [`HaTeX.create`](api.md#hatexcreate) or [`HaTeX.open`](api.md#hatexopen): the paper looks for `plot.pdf`, `plot.png` and so on, also in the folders of `\graphicspath`. With `HaTeX.render` alone, write it out.
 
+**On printed pages** ([`HaTeX.pages`](api.md#hatexpages)) the text doesn't wait for figures: each one joins the layout when it has been downloaded.
+
 **PDF figures** are drawn by [PDF.js](https://mozilla.github.io/pdf.js/), loaded from jsDelivr when a paper has one (option `pdfjsBase`). In Node, `pdftocairo` (Poppler) draws them. EPS figures need Ghostscript in Node and can't be shown in a browser.
 
 **A missing figure** leaves a placeholder with its name (class `latex-missing`), so the caption and the text keep their place.

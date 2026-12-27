@@ -104,3 +104,23 @@ test('\\allowdisplaybreaks', () => {
   assert.equal(rows('\\allowdisplaybreaks[1]'), 9999);
   assert.equal(rows('% \\allowdisplaybreaks'), undefined);
 });
+
+test('title blocks: acmart boxes, IEEE notes and abstract, a size in \\title', () => {
+  const doc = (cls, body) => HaTeX.toHTML(`\\documentclass${cls}\n\\begin{document}\n${body}\n\\maketitle\nText.\n\\end{document}`);
+  const acm = doc('[sigconf]{acmart}', '\\title{T}\n\\author{A}\\email{a_b@c.d}\n\\author{B}\\affiliation{\\institution{U}\\city{C}\n% \\state{Ohio}\n\\country{D}}\n\\author{E}\\affiliation{\\institution{V}}\n\\ccsdesc[500]{X~Y}\\ccsdesc[300]{X~Z}');
+  assert.match(acm, /hatex-authors-grid" style="--hx-row:2"/);
+  assert.match(acm, /U<br>C, D</);
+  assert.doesNotMatch(acm, /Ohio/);
+  assert.match(acm, /CCS Concepts/);
+  const cs = doc('[journal,compsoc]{IEEEtran}', '\\title{\\LARGE T}\n\\author{A, \\IEEEmembership{Member,~IEEE}\\IEEEcompsocitemizethanks{\\IEEEcompsocthanksitem One.\\IEEEcompsocthanksitem Two.}}\n\\IEEEtitleabstractindextext{\\begin{abstract}Abs.\\end{abstract}\\begin{IEEEkeywords}k\\end{IEEEkeywords}}');
+  assert.match(cs, /--hx-title:1\.7/);
+  assert.match(cs, /<em>Member,/);
+  assert.equal(cs.match(/hatex-dot/g).length, 2);
+  assert.ok(cs.indexOf('hatex-titleblock') < cs.indexOf('latex-abstract') && cs.indexOf('latex-abstract') < cs.indexOf('hatex-diamond'));
+});
+
+test('white at the rules of a table is booktabs\' own', () => {
+  const table = (rule) => HaTeX.toHTML(`\\begin{tabular}{l}\\${rule} a\\\\ \\end{tabular}`);
+  assert.match(table('toprule'), /latex-table booktabs/);
+  assert.doesNotMatch(table('hline'), /booktabs/);
+});

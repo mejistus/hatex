@@ -14,6 +14,10 @@ src/html.js       HaTeX.toHTML: files and options in, HTML out (the core)
 src/core.js       the API of dist/hatex.core.js
 src/archive.js    zip and tar.gz: HaTeX.open and HaTeX.pack
 src/paper.js      HaTeX.create: a paper and the files in its workdir
+src/cuts.js       where a block can be cut between two pages
+src/typeset.js    TeX's way of breaking a paragraph into lines
+src/pages.js      blocks → pages: columns, floats, footnotes; and what to keep when a document is compiled again
+src/lazy.js       HaTeX.pages: the text first, figures and fonts as they arrive
 src/runtime.js    the HaTeX API and page behaviour
 src/hatex.css     styles for the output
 dist/             built files, committed; dist/fonts/ comes from scripts/fonts.py
@@ -46,7 +50,7 @@ The build has no dependencies. `npm install` only installs KaTeX, for the preren
 
 ```
 src/tikz-nn.js → src/tex.js → src/packages.js → src/layout.js → src/running.js → src/latex.js → src/extend.js → src/bib.js → src/html.js
-  → src/lint.js → src/embed.js → src/archive.js → src/paper.js → src/runtime.js
+  → src/lint.js → src/embed.js → src/archive.js → src/cuts.js → src/typeset.js → src/pages.js → src/lazy.js → src/paper.js → src/runtime.js
 ```
 
 and writes:

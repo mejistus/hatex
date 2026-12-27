@@ -8,7 +8,7 @@
 | `require('hatex')` (CommonJS) | `HaTeX`, from `dist/hatex.js` |
 | `import HaTeX from 'hatex'` (ES module) | `HaTeX`, from `dist/hatex.mjs` |
 | `<script src="dist/hatex.core.js">`, `require('hatex/core')`, `import HaTeX from 'hatex/core'` | `HaTeX` with only `toHTML`, `use`, `Error` and `version` |
-| `import { render, toHTML } from 'hatex'` | The same functions as named exports: `toHTML`, `create`, `open`, `pack`, `use`, `parse`, `render`, `enhance`, `layout`, `pageSetup`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
+| `import { render, toHTML } from 'hatex'` | The same functions as named exports: `toHTML`, `create`, `open`, `pack`, `use`, `parse`, `render`, `pages`, `enhance`, `layout`, `pageSetup`, `lint`, `images`, `embedImages`, `standalone`, `tikzSvgs` and `Bib` |
 
 The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's exports.
 
@@ -23,6 +23,7 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.open(source, options?)`](#hatexopen) | Only for `paper.render` | A paper in one file: a zip or an arXiv source |
 | [`HaTeX.pack(files, options?)`](#hatexpack) | No | Files → one zip that `open` reads quickly |
 | [`HaTeX.render(target, source, options?)`](#hatexrender) | Yes | Parse into an element and enhance it |
+| [`HaTeX.pages(target, source, options?)`](#hatexpages) | Yes | Set on printed pages: the text first, the figures as they arrive |
 | [`HaTeX.parse(source, options?)`](#hatextohtml) | No | Another name of `toHTML` |
 | [`HaTeX.enhance(root, options?)`](#hatexenhance) | Yes | Page behaviour for HTML already on the page |
 | [`HaTeX.layout(root)`](#hatexlayout) | Yes | Redo the width-dependent layout |
@@ -35,7 +36,7 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
 | [`HaTeX.Error`](#errors) | No | What HaTeX throws when there is nothing to render |
-| `HaTeX.version` | No | The version string, e.g. `"3.7.0"` |
+| `HaTeX.version` | No | The version string, e.g. `"3.8.0"` |
 
 ---
 
@@ -70,6 +71,7 @@ Every method returns a promise, since the files have to be fetched. `latex` is a
 | `paper.read(name)` | The text of a file in the workdir. Rejected if it can't be read. |
 | `paper.parse(latex, options?)` | The HTML, with the images inside as base64. Show it in an element with the class `hatex`, with KaTeX's stylesheet and `hatex.css`. |
 | `paper.render(target, latex, options?)` | The element, once the text is on the page. Images and TikZ pictures follow; [`HaTeX.embedImages(el)`](#hatexembedimages) waits for the images. If calls overlap, the last one wins. |
+| `paper.pages(target, latex, options?)` | At once a view, not a promise: printed pages, the text first and the figures as they arrive. See [`HaTeX.pages`](#hatexpages). |
 | `paper.standalone(latex, options?)` | One HTML file as text; see [`HaTeX.standalone`](#hatexstandalone). |
 | `paper.lint(latex, options?)` | The problems as from [`HaTeX.lint`](#hatexlint), with `file` too: the `\input` file each is in, or `null` for a source that didn't come from `read`. |
 
@@ -180,6 +182,63 @@ Calling `render` again on the same element replaces the document and is cheap: a
 ```js
 const el = HaTeX.render('#post', tex, { zoom: false });
 ```
+
+## `HaTeX.pages`
+
+```ts
+HaTeX.pages(target: string | Element, source: string, options?: PagesOptions): View
+paper.pages(target: string | Element, latex: string, options?: PagesOptions): View
+```
+
+Sets a document on printed pages and compiles it lazily. The text is laid out first. Figures are downloaded meanwhile, and each joins the layout when it arrives.
+
+```js
+const paper = HaTeX.create({ workdir: 'paper/' });
+const view = paper.pages('#paper', 'main.tex', {
+  onchange: (view) => { count.textContent = `${view.count} pages`; },
+});
+await view.ready;   // the first pages can be read
+await view.done;    // the last figure is in
+```
+
+What happens, in order:
+
+1. The first pages are set and shown, then the rest in short steps, so the page stays responsive. Each figure has a stand-in.
+2. Up to four figures are downloaded at once, those in view first. The first bytes of a file already tell its size. The pages are then set again from that figure on; those before it are not touched.
+3. The figure is drawn into its place. PDF figures are drawn in workers, away from the page.
+
+What the reader is looking at stays where it is while pages change. Fonts that arrive late are handled the same way.
+
+Calling `pages` again on the same element compiles again, but only what changed: equal paragraphs keep their lines, and the pages before the first change stay as they are. An editor can call it after every edit. Documents with TikZ pictures or vertical text are set again as a whole.
+
+The view:
+
+| Member | Description |
+|---|---|
+| `ready` | Promise: the first pages are there |
+| `done` | Promise: every page is set and every figure is in. `false` if the view was closed or replaced first |
+| `count`, `setting` | How many pages there are so far; whether more are being set |
+| `figures` | `{ done, total }` |
+| `sheets()`, `page()` | The elements of the pages; the number of the one in view |
+| `reach(element)` | Sets the pages up to this element, to scroll to it. Links inside the document do this themselves |
+| `finish()` | Sets all remaining pages now |
+| `refresh(element?)` | Sets the pages again, from this element on |
+| `fit()` | Fits the pages to the width of the target |
+| `close()` | Ends the view and empties the target's pages |
+
+Its options, besides those of [`create`](#hatexcreate) and the [options](#options) below:
+
+| Option | Default | Description |
+|---|---|---|
+| `onchange(view, what)` | | Called when pages (`'pages'`) or figures (`'figures'`) changed |
+| `onrender(view)` | | Called when the HTML is in the target, before the first page is set |
+| `scroller` | found | The element that scrolls the pages |
+| `html` | | HTML to show in place of the source's own |
+| `patch` | `true` | `false` compiles everything again |
+| `step`, `pause` | `200`, `30` | How long pages are set at a time, and how long the browser then has for itself, in ms |
+| `fontWait` | `4000` | The longest the text waits for its fonts, in ms |
+
+`paper.pages` finds files, styles and KaTeX itself. `HaTeX.pages` takes a source as text and expects KaTeX, its stylesheet and `hatex.css` on the page. Printing the browser page prints the document's pages.
 
 ## `HaTeX.toHTML`
 
@@ -481,7 +540,7 @@ Options are passed to `render` and `enhance`, and apply to that root.
 | `tikzjaxBase` | `'https://cdn.jsdelivr.net/npm/@drgrice1/tikzjax@1.0.0-beta24/dist/'` | Where `tikzjax.js` and `fonts.css` come from, for self-hosting. Keep the trailing slash. |
 | `embedImages` | `true` | Put the files of `\includegraphics` into the page as base64. `'lazy'` does it for each image when it comes near the screen. `false` leaves ordinary links that load lazily. |
 | `base`, `read`, `onError` | none | How images are read; see [`HaTeX.embedImages`](#hatexembedimages). |
-| `pdfjsBase` | PDF.js 4.10.38 on jsDelivr | The folder `pdf.min.mjs` comes from; it is loaded for PDF figures only. |
+| `pdfjsBase` | PDF.js 4.10.38 on jsDelivr | The folder `pdf.min.mjs` comes from; it is loaded for PDF figures only, on the page and in the workers that draw them. |
 | `tikzRead` | none | `(hash) => svg`, or a promise of it: supplies the pre-rendered TikZ pictures instead of `tikzSvgBase`. |
 | `copyButtons` | `true` | Add a "copy" button to each code block. |
 | `deckBar` | `true` | Show the bar above a slide deck (slide count, "double-click one to present from it", **Present** button). With `false` the deck starts with its first slide; a double-click on a slide still presents from it. |

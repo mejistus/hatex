@@ -3,7 +3,7 @@
 // live TikZJax), in-document links (\ref, \eqref, \cite, footnotes), copy
 // buttons on code and click-to-zoom figures.
 //
-// window.HaTeX = { version, toHTML, create, open, pack, use, parse, render, enhance, layout, lint,
+// window.HaTeX = { version, toHTML, create, open, pack, use, parse, render, pages, enhance, layout, lint,
 //                  images, embedImages, standalone, tikzSvgs, Bib }
 (function () {
   'use strict';
@@ -90,16 +90,9 @@
 
   // embedImages: 'lazy' reads each image when the reader comes near it.
   function embedWhenSeen(root, opts) {
-    const imgs = [...root.querySelectorAll('img.latex-img')].filter(i => !/^data:/i.test(hx.embed.srcOf(i)) && !hx.embed.fromCache(i, opts));
-    if (!imgs.length) return;
     if (!window.IntersectionObserver) { embedImages(root, opts); return; }
-    // An empty picture of the same size holds the place.
-    imgs.forEach(img => {
-      const [w, h] = [img.getAttribute('width') || 320, img.getAttribute('height') || 180];
-      img.dataset.src = hx.embed.srcOf(img);
-      img.src = hx.embed.blankOf(w, h);
-      img.classList.add('hatex-waiting');
-    });
+    const imgs = hx.embed.holdImages(root, opts);
+    if (!imgs.length) return;
     const seen = new IntersectionObserver((entries) => {
       const only = entries.filter(e => e.isIntersecting).map(e => e.target);
       if (!only.length) return;
@@ -1043,10 +1036,21 @@
     });
   }
 
+  // LaTeX as printed pages, the text first and the figures as they come
+  // (src/lazy.js). The page has HaTeX's and KaTeX's stylesheets already;
+  // paper.pages sees to them itself.
+  function pages(target, source, options) {
+    const box = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!box) throw hx.fail('no-target', `no element matches ${target}`);
+    const o = Object.assign({}, options), html = o.html || parse(source, o);
+    return hx.viewPages(box, Promise.resolve({ html, page: hx.pageSetup(source || '', { columns: html.includes('hatex-twocolumn') ? 2 : 1 }), enhance, files: o }), o);
+  }
+
+  hx.fitDisplays = fitDisplays;
   const HaTeX = {
     version: '__VERSION__',
     Error: hx.Error,
-    toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, enhance, layout, fitDisplays, lint, images, embedImages, standalone, tikzSvgs,
+    toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, pages, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;

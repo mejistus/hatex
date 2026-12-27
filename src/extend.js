@@ -273,6 +273,7 @@
     });
     p.affil = affil;
     const authors = []; // every \author, for ACM's one-per-author style
+    const acm = p.acm = /\\documentclass[^\n{]*\{(?:acmart|sig-alternate)/.test(m);
     each(/\\(title|author|date|affiliations)(?![a-zA-Z])/g, (x) => {
       const g = arg(x); if (!g) return;
       const o = x[1] === 'author' && bracket(m, src, x.index + x[0].length, '[', ']');
@@ -289,15 +290,31 @@
       const g = group(m, src, x.index + x[0].length); if (!g) return;
       const owner = authors.filter(a => a.at < x.index).pop();
       if (owner && x[1] !== 'orcid') {
-        const parts = [];
-        g.text.replace(/\\(institution|department|city|state|country)\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, (all, k, v) => { parts.push(v.trim()); return ''; });
-        owner.lines.push(x[1] === 'email' ? `\\texttt{${g.text.trim()}}` : parts.length ? parts.join(', ') : g.text.trim());
+        if (x[1] !== 'email') owner.placed = true;
+        // acmart: the institution and the department on lines of their own,
+        // then city, state and country together.
+        const text = g.text.replace(/(^|[^\\])%[^\n]*/g, '$1'), own = [], place = [];
+        text.replace(/\\(institution|department|city|state|country)\s*(?:\[[^\]]*\]\s*)?\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, (all, k, v) => { if (v.trim()) (/^[id]/.test(k) ? own : place).push(...(/^[id]/.test(k) ? v.split(/\\\\/) : [v]).map(t => t.trim()).filter(Boolean)); return ''; });
+        if (x[1] === 'email') owner.lines.push(acm ? text.trim().replace(/(^|[^\\])_/g, '$1\\_') : `\\texttt{${text.trim()}}`);
+        else if (own.length || place.length) owner.lines.push(...own, ...(place.length ? [place.join(', ')] : []));
+        else owner.lines.push(text.trim());
       }
       edit(x.index, g.end, '');
     });
     if (authors.length > 1 || authors.some(a => a.lines.length)) p.authors = authors;
     each(/\\begin\{CCSXML\}[\s\S]*?\\end\{CCSXML\}/g, (x) => edit(x.index, x.index + x[0].length, ''));
-    each(/\\(ccsdesc|acmBooktitle|acmConference|acmDOI|acmISBN|acmPrice|acmYear|copyrightyear|setcopyright|received|settopmatter|shortauthors)(?![a-zA-Z])\*?/g, (x) => {
+    // acmart prints the concepts under a heading: 500 bold, 300 italic.
+    const concepts = [];
+    each(/\\ccsdesc(?![a-zA-Z])/g, (x) => {
+      const o = bracket(m, src, x.index + x[0].length, '[', ']'), g = group(m, src, o ? o.end : x.index + x[0].length); if (!g) return;
+      const [area, ...rest] = g.text.replace(/\s*\n\s*/g, ' ').split('~'), weight = o ? +o.text : 100;
+      const set = (t) => (weight >= 500 ? `\\textbf{${t}}` : weight >= 300 ? `\\textit{${t}}` : t), last = concepts[concepts.length - 1];
+      const topic = rest.map(set).join(' $\\rightarrow$ ');
+      if (last && last.area === area) last.topics.push(topic); else concepts.push({ area, topics: [topic], at: x.index, name: set(area) });
+      if (concepts.length > 1 || concepts[0].topics.length > 1) edit(x.index, g.end, ''); else concepts.end = g.end;
+    });
+    if (concepts.length) edit(concepts[0].at, concepts.end, acm ? `\\section*{CCS Concepts}\\noindent ${concepts.map(c => `• ${c.name}${c.topics[0] ? ` $\\rightarrow$ ${c.topics.join('; ')}` : ''}`).join('; ')}.\\par` : '');
+    each(/\\(acmBooktitle|acmConference|acmDOI|acmISBN|acmPrice|acmYear|copyrightyear|setcopyright|received|settopmatter|shortauthors)(?![a-zA-Z])\*?/g, (x) => {
       let i = x.index + x[0].length;
       for (let n = 0; n < 4; n++) {
         const o = bracket(m, src, i, '[', ']'); if (o) { i = o.end; continue; }
@@ -308,6 +325,7 @@
     });
     each(/\\keywords(?![a-zA-Z])/g, (x) => {
       const g = group(m, src, x.index + x[0].length); if (!g) return;
+      if (acm) { edit(x.index, g.end, `\\section*{Keywords}\\noindent ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`); return; }
       edit(x.index, g.end, `\\par\\noindent\\textbf{Keywords:} ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`);
     });
     // ICML
@@ -344,6 +362,15 @@
     });
     each(/\\(begin|end)\{icmlauthorlist\}/g, (x) => edit(x.index, x.index + x[0].length, ''));
     if (icml.authors.length) p.icml = icml;
+    // IEEE's Computer Society: the abstract and the index terms belong to the
+    // title, as wide as the page, with a line and a diamond under them.
+    if (/\\documentclass[^\n{]*compsoc[^\n{]*\{IEEEtran/i.test(m)) each(/\\IEEEtitleabstractindextext(?=\s*\{)/g, (x) => {
+      const g = group(m, src, x.index + x[0].length); if (!g || p.at >= 0) return;
+      p.at = x.index;
+      p.abstract = true;
+      edit(x.index, src.indexOf('{', x.index) + 1, mark('SPAN'));
+      edit(g.end - 1, g.end, `${mark('DIAMOND')}${mark('SPANEND')}`);
+    });
     each(/\\maketitle(?![a-zA-Z])/g, (x) => {
       if (p.at < 0) {
         // ACM writes the abstract before \maketitle; the title still comes first.
@@ -392,7 +419,7 @@
   const SYM = ['*', '†', '‡', '§', '¶', '‖'];
   function titleBlock(p, inline) {
     // JMLR's \name, \email and \addr, and IEEE's lists inside \thanks.
-    const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|IEEEcompsoc(?:itemizethanks|thanksitem))(?![a-zA-Z])/g, ' ').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
+    const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|hfil|break)(?![a-zA-Z])/g, ' ').replace(/\\IEEEcompsocitemizethanks(?![a-zA-Z])/g, '\\thanks').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
     // As \maketitle does: a control space at the end of a line is a space, and
     // \footnotemark[1] is the first of the symbols. In front of \thanks both
     // marks are set in one place.
@@ -401,13 +428,21 @@
       .replace(/\\footnotemark\s*\[(\d+)\](?!\s*\\thanks(?![a-zA-Z]))/g, (m, n) => `\\textsuperscript{${markOf(+n)}}`)
       .replace(/\\footnotemark\s*\[\d+\]/g, '');
     p = Object.assign({}, p, { author: marks(plain(p.author)), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: marks(plain(a.name)) })) });
-    const notes = [];
+    const notes = [], ieeeLook = /^ieee/.test(hx.venueOf(hx.printing) || '') || /\\IEEEcompsoc/.test(p.author || '');
     // \thanks{…} becomes a symbol, and its text a note under the authors.
     const thanks = (t) => {
       let out = '', i = 0;
       for (let k; (k = t.indexOf('\\thanks', i)) >= 0;) {
         const g = braced(t, k + 7 + (/^\s*/.exec(t.slice(k + 7))[0].length));
         if (!g) break;
+        const items = g.text.split(/\\IEEEcompsocthanksitem(?![a-zA-Z])/);
+        if (ieeeLook) { // without marks; or a list
+          if (items[0].trim()) notes.push(inline(items[0].trim()));
+          items.slice(1).forEach(t => notes.push(`<span class="hatex-dot">•</span>${inline(t.trim())}`));
+          out += t.slice(i, k);
+          i = g.end;
+          continue;
+        }
         const sym = SYM[notes.length % SYM.length];
         notes.push(`<span class="hatex-sym">${sym}</span>${inline(g.text)}`);
         out += t.slice(i, k) + `\\textsuperscript{${sym}}`;
@@ -436,7 +471,12 @@
       }
       if (p.icml.corr.length) notes.push('Correspondence to: ' + p.icml.corr.map(c => inline(c)).join(', ') + '.');
     } else if (p.authors) {
-      authors = '<div class="hatex-authors">' + p.authors.map(a =>
+      // acmart: authors that share an affiliation share a box; one, two or
+      // three boxes in a row, four in two rows.
+      const boxes = [];
+      p.authors.forEach(a => { const last = boxes[boxes.length - 1]; if (p.acm && last && !last.placed) { last.name += ' \\\\ ' + a.name; last.lines = [...last.lines, ...a.lines]; last.placed = a.placed; } else boxes.push(Object.assign({}, a)); });
+      const row = boxes.length === 4 ? 2 : Math.min(3, boxes.length);
+      authors = `<div class="hatex-authors${p.acm ? ` hatex-authors-grid" style="--hx-row:${row}` : ''}">` + boxes.map(a =>
         `<div class="hatex-author"><div class="hatex-author-name">${inline(thanks(a.name))}</div>` +
         (a.lines.length ? `<div class="hatex-author-affil">${a.lines.map(l => inline(l)).join('<br>')}</div>` : '') + '</div>').join('') + '</div>';
     } else if (p.author && /\\affiliations(?![a-zA-Z{])/.test(p.author)) {
@@ -457,11 +497,15 @@
     }
     if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
     if (p.boxed) notes.length = 0;
-    const title = p.title ? `<div class="hatex-title" role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
+    // \title{\LARGE \bf …}: a size of its own.
+    const sized = /^\s*\\(small|normalsize|large|Large|LARGE|huge|Huge)(?![a-zA-Z])/.exec(p.title || '');
+    if (sized) p.title = p.title.slice(sized[0].length);
+    const own = sized ? ` style="--hx-title:${{ small: 0.9, normalsize: 1, large: 1.2, Large: 1.4, LARGE: 1.7, huge: 2, Huge: 2.4 }[sized[1]]}"` : '';
+    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(thanks(p.title).replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
     // Without a \date LaTeX's own classes print today's, on a printed page only.
     const today = !p.icml && (p.date == null ? !hx.venueOf(hx.printing) : /^\\today\s*$/.test(p.date.trim()));
     const date = today ? `<div class="hatex-date hatex-today">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>` : p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
-    return `<div class="hatex-span hatex-titleblock">${title}${authors}` +
+    return `<div class="hatex-span hatex-titleblock${p.abstract ? ' with-abstract' : ''}">${title}${authors}` +
       (affils ? `<div class="hatex-affiliations">${affils}</div>` : '') + date +
       (notes.length ? `<div class="hatex-title-notes">${notes.map(n => `<div>${n}</div>`).join('')}</div>` : '') + '</div>';
   }
@@ -605,6 +649,7 @@
         case 'COLBREAK': return '<div class="hatex-colbreak"></div>';
         case 'SPAN': return '<div class="hatex-span">';
         case 'SPANEND': return '</div>';
+        case 'DIAMOND': return '<div class="hatex-diamond"><span>◆</span></div>';
         case 'BLOCK': return `<div class="hatex-block ${arg}">` + (text.trim() ? `<div class="hatex-block-title">${text}</div>` : '') + '<div class="hatex-block-body">';
         case 'BLOCKEND': return '</div></div>';
         case 'COLUMNS': return `<div class="hatex-columns${arg ? ' ' + arg : ''}">`;

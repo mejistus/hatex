@@ -24,7 +24,7 @@ const html = HaTeX.toHTML(null, {               // null: find the main .tex file
 });
 ```
 
-If this is all you need, load `dist/hatex.core.js` (about 380 KB instead of 490), which has only `toHTML` and `use`. `dist/hatex.js` adds two layers: finding a paper's files (`create`, `open`) and page behaviour (`enhance`, `render`).
+If this is all you need, load `dist/hatex.core.js` (about 480 KB instead of 750), which has only `toHTML` and `use`. `dist/hatex.js` adds two layers: finding a paper's files (`create`, `open`) and page behaviour (`enhance`, `render`).
 
 ## Quick start
 
@@ -62,6 +62,15 @@ A paper can also be **one file**, a zip with the text and the figures ([an item]
 const paper = await HaTeX.open('paper.zip', { embedImages: 'lazy' });
 await paper.render('#post');
 ```
+
+On printed pages, as the PDF has them, with the text first and each figure joining the layout when it arrives:
+
+```js
+const view = paper.pages('#post');
+await view.ready;   // readable; view.done: the last figure is in
+```
+
+See [`HaTeX.pages`](docs/manual/api.md#hatexpages).
 
 If a file is missing, HaTeX goes on: an `\input` is skipped, a figure leaves a placeholder, and `onError` hears of it. Only when there is nothing to show does a call throw, a [`HaTeX.Error`](docs/manual/api.md#errors).
 

@@ -152,17 +152,17 @@
     let candidates = hx.figureNames('');
     const lookIn = (source) => { candidates = hx.figureNames(source); };
     const found = new Map(); // path as written → name of the file
-    async function readAsset(path) {
+    async function readAsset(path, onsize) {
       if (defaults.read) {
-        const got = await defaults.read(path);
+        const got = await defaults.read(path, onsize);
         if (got != null) return got;
       }
       if (isUrlOrRoot(path)) return null;
-      if (found.has(path)) return store.bytes(found.get(path));
+      if (found.has(path)) return store.bytes(found.get(path), onsize);
       let first = null;
       for (const name of store.names ? await store.pick(candidates(path)) : candidates(path)) {
         try {
-          const bytes = await store.bytes(name);
+          const bytes = await store.bytes(name, onsize);
           found.set(path, name);
           return bytes;
         } catch (error) { first = first || error; }
@@ -170,7 +170,7 @@
       throw first || new Error('not in the paper');
     }
     // On a page image paths may carry the workdir.
-    const readOnPage = (path) => readAsset(store.prefix && path.startsWith(store.prefix) ? path.slice(store.prefix.length) : path);
+    const readOnPage = (path, onsize) => readAsset(store.prefix && path.startsWith(store.prefix) ? path.slice(store.prefix.length) : path, onsize);
 
     function toHtml(got) {
       lookIn(got.source);
@@ -218,6 +218,27 @@
       root.innerHTML = hx.embed.mapImages(toHtml(got), store.onPage);
       return api.enhance(root, pageOptions(got.o));
     }
+    // The page that the class and the styles of a source ask for (src/layout.js).
+    const styleOf = (name) => {
+      for (const file of [name + '.sty', name + '.cls']) {
+        if (!store.text) { if (files.get(file)) return files.get(file); continue; }
+        const own = store.lookup(file) || [...store.text].filter(([n]) => n.endsWith('/' + file)).map(([, t]) => t)[0];
+        if (own) return own;
+      }
+      return undefined;
+    };
+    // On printed pages, the text first and the figures as they come: a view, at
+    // once (src/lazy.js). options.html: to show in place of the source's own.
+    function pages(target, latex, options) {
+      const box = typeof target === 'string' ? document.querySelector(target) : target;
+      if (!box) throw hx.fail('no-target', `HaTeX: no element matches ${target}`);
+      const o = pageOptions(options);
+      const content = Promise.all([gather(latex, options), needKatex(o), needStyles(o)]).then(([got]) => {
+        const html = hx.embed.mapImages(o.html === undefined ? toHtml(got) : o.html, store.onPage);
+        return { html, page: hx.pageSetup(got.source, { style: styleOf, columns: html.includes('hatex-twocolumn') ? 2 : 1 }), enhance: api.enhance, files: { read: o.read, own: true, onError: o.onError } };
+      });
+      return hx.viewPages(box, content, o);
+    }
     function pageOptions(options) {
       const o = Object.assign({}, defaults, options);
       const tikz = o.tikzSvgBase === undefined ? 'tikz/' : o.tikzSvgBase;
@@ -253,7 +274,7 @@
       return problems.map(p => { const { file, line } = lines[p.line - 1] || p; return Object.assign({}, p, { file, line }); });
     }
 
-    return { paper: { read: readFresh, parse, render, standalone, lint }, assemble, toHtml, pageOptions, readAsset, found, forget: () => { hx.embed.forget(readAsset); hx.embed.forget(readOnPage); } };
+    return { paper: { read: readFresh, parse, render, pages, standalone, lint }, styleOf, assemble, toHtml, pageOptions, readAsset, found, forget: () => { hx.embed.forget(readAsset); hx.embed.forget(readOnPage); } };
   }
 
   function librariesOf(defaults) {
@@ -270,7 +291,7 @@
       where: workdir,
       prefix: workdir,
       onPage: (path) => (!workdir || !path || isUrlOrRoot(path) ? path : workdir + path),
-      bytes: (path) => hx.embed.readBytes(path, { base: workdir }),
+      bytes: (path, onsize) => hx.embed.readBytes(path, { base: workdir }, onsize),
       load: async (path) => {
         const text = await hx.embed.readText(path, { base: workdir, read: defaults.read });
         // Some servers answer a missing file with their front page.
@@ -319,7 +340,7 @@
         return paths.map(p => (all.includes(p) ? p : low.get(p.toLowerCase()))).filter(Boolean);
       },
     };
-    const { paper, assemble, toHtml, pageOptions, readAsset, found, forget } = makePaper(defaults, store, api);
+    const { paper, styleOf, assemble, toHtml, pageOptions, readAsset, found, forget } = makePaper(defaults, store, api);
     const now = (opts, onProblem) => assemble(lookup(store.main) || '', store.main, opts, new Set(), onProblem || (() => {}));
 
     return Object.assign(paper, {
@@ -332,8 +353,7 @@
       meta: () => metaOf(now().source, item),
       // Without waiting: the text is here already. For editors.
       source: (opts) => now(opts).source,
-      // The page its class and styles ask for (src/layout.js).
-      pageSetup: (opts) => hx.pageSetup(now(opts).source, { style: (name) => ['.sty', '.cls'].map(x => lookup(name + x) || [...store.text].filter(([n]) => n.endsWith('/' + name + x)).map(([, t]) => t)[0]).find(Boolean), ...opts }),
+      pageSetup: (opts) => hx.pageSetup(now(opts).source, { style: styleOf, ...opts }),
       html: (opts) => toHtml(now(opts)),
       // The size of every figure, written into the HTML (sizeInHtml), or into
       // an element while it is on the page (sizeInElement).

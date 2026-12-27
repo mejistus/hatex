@@ -28,27 +28,45 @@
     return nodeModule('node:path').resolve(base || '.', path);
   }
 
-  async function fromResponse(resp) {
+  // onsize({ w, h }): told as soon as enough of a picture is there to say how
+  // large it will be, while the rest is still on its way.
+  async function fromResponse(resp, onsize) {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    if (onsize && resp.body && typeof TransformStream === 'function') {
+      let head = new Uint8Array(0), size = null;
+      const watch = new TransformStream({
+        async transform(chunk, out) {
+          out.enqueue(chunk);
+          if (size || head.length > 262144) return;
+          const more = new Uint8Array(head.length + chunk.length);
+          more.set(head);
+          more.set(chunk, head.length);
+          head = more;
+          size = head[0] === 0x25 ? null : await imageSize(head, true).catch(() => null);
+          if (size) onsize(size);
+        },
+      });
+      resp = new Response(resp.body.pipeThrough(watch), { headers: resp.headers });
+    }
     return { bytes: new Uint8Array(await resp.arrayBuffer()), type: resp.headers.get('content-type') || '' };
   }
 
-  async function toFile(got) {
+  async function toFile(got, onsize) {
     if (typeof got === 'string') return { bytes: new TextEncoder().encode(got), type: '' };
-    if (typeof Response !== 'undefined' && got instanceof Response) return fromResponse(got);
+    if (typeof Response !== 'undefined' && got instanceof Response) return fromResponse(got, onsize);
     if (typeof Blob !== 'undefined' && got instanceof Blob) return { bytes: new Uint8Array(await got.arrayBuffer()), type: got.type };
     if (ArrayBuffer.isView(got)) return { bytes: new Uint8Array(got.buffer, got.byteOffset, got.byteLength), type: '' };
     return { bytes: new Uint8Array(got), type: '' };
   }
 
-  async function readFile(path, options) {
+  async function readFile(path, options, onsize) {
     const { base, read } = options || {};
     if (read) {
-      const got = await read(path);
-      if (got != null) return toFile(got);
+      const got = await read(path, onsize);
+      if (got != null) return toFile(got, onsize);
     }
     const at = resolvePath(path, base);
-    if (inBrowser || /^(?:https?|data|blob):/i.test(at)) return fromResponse(await fetch(at));
+    if (inBrowser || /^(?:https?|data|blob):/i.test(at)) return fromResponse(await fetch(at), onsize);
     const fs = nodeModule('node:fs/promises');
     const file = /^file:/i.test(at) ? new URL(at) : at;
     try {
@@ -59,7 +77,7 @@
       return toFile(await fs.readFile(resolvePath(decodeURI(path), base)));
     }
   }
-  const readBytes = async (path, options) => (await readFile(path, options)).bytes;
+  const readBytes = async (path, options, onsize) => (await readFile(path, options, onsize)).bytes;
   const toBytes = async (got) => (await toFile(got)).bytes;
   const readText = async (path, options) => new TextDecoder().decode((await readFile(path, options)).bytes);
 
@@ -101,7 +119,7 @@
   // page; in Node the usual command-line tools do, if they are installed.
   const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
   let pdfjs = null;
-  async function drawPdf(bytes, options) {
+  async function drawPdf(bytes, options, onpart) {
     if (!inBrowser) {
       const run = (cmd, args) => new Promise((resolve, reject) => {
         const child = nodeModule('node:child_process').execFile(cmd, args, { encoding: 'buffer', maxBuffer: 1 << 28 },
@@ -120,33 +138,155 @@
       }
     }
     if (bytes[1] !== 0x50 || bytes[2] !== 0x44) throw new Error('browsers can\'t show EPS figures; convert it to PDF, SVG or PNG');
-    const base = (options && options.pdfjsBase) || PDFJS;
+    const base = new URL((options && options.pdfjsBase) || PDFJS, document.baseURI).href;
+    let got = await inWorker(bytes, base, onpart);
+    if (!got) got = await onPage(bytes, base);
+    naturalWidth.set(got.uri, got.width);
+    return got.uri;
+  }
+  const helpers = (base) => ({ isEvalSupported: false, cMapUrl: base.replace(/legacy\/build\/$/, 'cmaps/'), cMapPacked: true, standardFontDataUrl: base.replace(/legacy\/build\/$/, 'standard_fonts/') });
+  // 1600 pixels across, or all there are; never more than a canvas can hold.
+  const sizeOf = (page) => {
+    const { width, height } = page.getViewport({ scale: 1 }), scale = Math.min(4, Math.max(Math.min(1, 2000 / width), 1600 / width), Math.sqrt(16e6 / (width * height)));
+    return { width, viewport: page.getViewport({ scale }), small: page.getViewport({ scale: scale * Math.min(0.5, 480 / (width * scale)) }) };
+  };
+
+  // On the page itself, where there are no canvases for workers.
+  async function onPage(bytes, base) {
     pdfjs = pdfjs || import(/* @vite-ignore */ /* webpackIgnore: true */ base + 'pdf.min.mjs').then(lib => {
       lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
       return lib;
     });
     pdfjs.catch(() => { pdfjs = null; });
     // PDF.js takes the bytes over, so it gets a copy.
-    const task = (await pdfjs).getDocument({ data: bytes.slice(), isEvalSupported: false, cMapUrl: base.replace(/legacy\/build\/$/, 'cmaps/'), cMapPacked: true, standardFontDataUrl: base.replace(/legacy\/build\/$/, 'standard_fonts/') });
+    const task = (await pdfjs).getDocument({ data: bytes.slice(), ...helpers(base) });
     try {
-      const page = await (await task.promise).getPage(1);
-      const natural = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(4, Math.max(1, 1600 / natural.width)) });
+      const page = await (await task.promise).getPage(1), { width, viewport } = sizeOf(page);
       const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) });
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      const uri = canvas.toDataURL('image/png');
-      naturalWidth.set(uri, natural.width);
-      return uri;
+      return { uri: canvas.toDataURL('image/png'), width };
     } finally { task.destroy(); }
+  }
+
+  // In a worker, so that the page never waits for a figure: some have
+  // thousands of transparent layers and take a minute. One that takes long is
+  // shown small first; onpart(uri) gets that. null: the worker can't do it.
+  const PDF_SLOW = 2500, PDF_LIMIT = 180000;
+  function pdfWorker(base, config, sizeOf, slow) {
+    let mask = null; // how the next picture drawn is to become a mask
+    const draw = OffscreenCanvasRenderingContext2D.prototype.drawImage;
+    OffscreenCanvasRenderingContext2D.prototype.drawImage = function (...args) {
+      if (!mask) return draw.apply(this, args);
+      // What PDF.js does with an SVG filter, which a worker doesn't have.
+      const [image, x, y, w, h, ...to] = args, { map, light } = mask, copy = new OffscreenCanvas(w, h), pen = copy.getContext('2d', { willReadFrequently: true });
+      mask = null;
+      draw.call(pen, image, x, y, w, h, 0, 0, w, h);
+      const pixels = pen.getImageData(0, 0, w, h), d = pixels.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = light ? Math.round(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) : d[i + 3];
+        d[i + 3] = map ? map[v] : v;
+      }
+      pen.putImageData(pixels, 0, 0);
+      return draw.call(this, copy, 0, 0, w, h, ...to);
+    };
+    class Canvases {
+      create(w, h) { const canvas = new OffscreenCanvas(w, h); return { canvas, context: canvas.getContext('2d') }; }
+      reset(c, w, h) { c.canvas.width = w; c.canvas.height = h; }
+      destroy(c) { c.canvas.width = c.canvas.height = 0; c.canvas = c.context = null; }
+    }
+    class Filters {
+      addFilter(map) { if (map) throw new Error('needs the page'); return 'none'; }
+      addHCMFilter() { return 'none'; }
+      addHighlightHCMFilter() { return 'none'; }
+      addAlphaFilter(map) { mask = { map }; return 'none'; }
+      addLuminosityFilter(map) { mask = { map, light: true }; return 'none'; }
+      destroy() {}
+    }
+    const ownerDocument = { fonts: self.fonts, baseURI: base, createElement: () => new OffscreenCanvas(1, 1) };
+    const say = (message) => postMessage(Object.assign({ hatex: true }, message));
+    const ready = Promise.all([import(base + 'pdf.min.mjs'), import(base + 'pdf.worker.min.mjs')]);
+    const uriOf = async (canvas) => new FileReaderSync().readAsDataURL(await canvas.convertToBlob({ type: 'image/png' }));
+    addEventListener('message', async ({ data }) => {
+      if (!data || !data.pdf) return;
+      let lib, task;
+      try { [lib] = await ready; } catch (_) { say({ cannot: true }); return; }
+      try {
+        task = lib.getDocument(Object.assign({ data: data.pdf, ownerDocument, CanvasFactory: Canvases, FilterFactory: Filters, disableFontFace: true, useWorkerFetch: true, verbosity: 0 }, config));
+        const page = await (await task.promise).getPage(1), { width, viewport, small } = sizeOf(page), began = performance.now();
+        const paint = (viewport, pause) => {
+          const canvas = new OffscreenCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)), job = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+          if (pause) job.onContinue = pause;
+          return job.promise.then(() => canvas);
+        };
+        let shown = false;
+        const canvas = await paint(viewport, (go) => {
+          if (shown || performance.now() - began < slow) { go(); return; }
+          shown = true;
+          paint(small).then(uriOf).then(uri => { say({ part: uri, width }); go(); }, go);
+        });
+        say({ uri: await uriOf(canvas), width });
+      } catch (error) { say(/needs the page/.test(error.message) ? { cannot: true } : { error: error.message || String(error) }); }
+      if (task) task.destroy();
+    });
+  }
+  // A few workers, kept for a while; each draws one figure at a time.
+  const pool = { idle: [], count: 0, queue: [], broken: false };
+  const mostWorkers = () => Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1));
+  function inWorker(bytes, base, onpart) {
+    if (pool.broken || typeof OffscreenCanvas !== 'function' || typeof Worker !== 'function' || !OffscreenCanvas.prototype.convertToBlob) return Promise.resolve(null);
+    return new Promise((resolve, reject) => { pool.queue.push({ bytes, base, onpart, resolve, reject }); nextPdf(); });
+  }
+  function nextPdf() {
+    if (!pool.queue.length) return;
+    const { base } = pool.queue[0];
+    let at = pool.idle.findIndex(w => w.base === base);
+    if (at < 0) {
+      if (pool.count >= mostWorkers()) return;
+      const code = `const config = ${JSON.stringify(helpers(base))}, sizeOf = ${sizeOf};\n(${pdfWorker})(${JSON.stringify(base)}, config, sizeOf, ${PDF_SLOW});`;
+      const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      try { pool.idle.push(Object.assign(new Worker(url, { type: 'module' }), { base })); } catch (_) { pool.broken = true; pool.queue.splice(0).forEach(j => j.resolve(null)); return; }
+      pool.count++;
+      at = pool.idle.length - 1;
+    }
+    const worker = pool.idle.splice(at, 1)[0], job = pool.queue.shift();
+    clearTimeout(worker.rest);
+    const end = (drop) => {
+      clearTimeout(limit);
+      worker.onmessage = worker.onerror = null;
+      const stop = () => { worker.terminate(); pool.count--; };
+      if (drop) stop(); else {
+        pool.idle.push(worker);
+        worker.rest = setTimeout(() => { pool.idle.splice(pool.idle.indexOf(worker), 1); stop(); }, 10000);
+      }
+      nextPdf();
+    };
+    let part = null;
+    const limit = setTimeout(() => { end(true); if (part) job.resolve(part); else job.reject(new Error('drawing it takes too long')); }, PDF_LIMIT);
+    worker.onmessage = ({ data }) => {
+      if (!data || !data.hatex) return; // PDF.js talks to itself
+      if (data.part) {
+        part = { uri: data.part, width: data.width };
+        naturalWidth.set(part.uri, part.width);
+        if (job.onpart) job.onpart(part.uri);
+        return;
+      }
+      end(false);
+      if (data.uri) job.resolve(data); else if (data.cannot) job.resolve(null); else job.reject(new Error(data.error));
+    };
+    // It could not start: no workers from here, or an old browser.
+    worker.onerror = () => { pool.broken = true; end(true); job.resolve(null); pool.queue.splice(0).forEach(j => j.resolve(null)); };
+    const copy = job.bytes.slice();
+    worker.postMessage({ pdf: copy }, [copy.buffer]);
+    nextPdf();
   }
   const isPdfOrEps = (b) => /^(?:%PDF|%!PS|\xc5\xd0\xd3\xc6)/.test(String.fromCharCode(...b.subarray(0, 4)));
 
   const naturalWidth = new Map(); // drawn PDF → its width in points
 
-  async function imageUri(path, options) {
-    const file = await readFile(path, options);
+  async function imageUri(path, options, onpart) {
+    const file = (options && options.given) || await readFile(path, options);
     if (!file.bytes.length) throw new Error('the file is empty');
-    if (isPdfOrEps(file.bytes)) return drawPdf(file.bytes, options);
+    if (isPdfOrEps(file.bytes)) return drawPdf(file.bytes, options, onpart);
     return dataUri(file.bytes, imageType(path, file));
   }
 
@@ -181,13 +321,27 @@
   }
 
   // For files that change while the page is open.
-  const forget = (read) => caches.delete(read);
+  const forget = (read) => { caches.delete(read); sizes.delete(read); };
+  // How large the files are, kept in the same way: path → { w, h }.
+  const sizes = new WeakMap();
+  const sizesFor = (options) => { const key = (options && options.read) || caches; if (!sizes.has(key)) sizes.set(key, new Map()); return sizes.get(key); };
   // Puts an image that was read before in at once; false when it wasn't.
   function fromCache(img, options) {
     let hit;
     try { hit = cacheFor(options).get(resolvePath(srcOf(img), options && options.base)); } catch (_) { /* not a path */ }
+    const size = sizesFor(options).get(srcOf(img));
+    if (hit && hit.uri && size) setSize(img, size);
     if (hit && hit.uri) setUri(img, hit.uri);
     return !!(hit && hit.uri);
+  }
+
+  // Whether an image on the page still shows what this one asks for: its file
+  // may have been written anew.
+  function isSame(img, asked, options) {
+    if (img.classList.contains('hatex-waiting')) return srcOf(img) === srcOf(asked);
+    let hit;
+    try { hit = cacheFor(options).get(resolvePath(srcOf(asked), options && options.base)); } catch (_) { /* not a path */ }
+    return !!hit && !!hit.uri && hit.uri === img.src;
   }
 
   // Nothing is left to load later, and a lazy image could print as a blank.
@@ -195,13 +349,21 @@
   const srcOf = (img) => img.dataset.src || img.getAttribute('src') || '';
   function setUri(img, uri) {
     delete img.dataset.src;
-    img.removeAttribute('loading');
     // scale=0.3 of a page 468 points wide, as in most papers.
     if (img.dataset.scale && !img.hasAttribute('width') && naturalWidth.has(uri)) img.style.width = `${Math.min(100, Math.round(naturalWidth.get(uri) * img.dataset.scale / 4.68))}%`;
+    img.src = uri; // before the next line, or the browser goes for the path
+    img.removeAttribute('loading');
+  }
+
+  // A small version stands there while the figure is still being drawn.
+  function showPart(img, src, uri) {
+    if (srcOf(img) !== src) return;
+    img.dataset.src = src;
     img.src = uri;
   }
 
-  // options.only: just these images, for loading them as they come into view.
+  // options.only: just these images, for loading them as they come into view;
+  // options.given: their file, when it has been read already.
   async function embedInElement(root, options) {
     const cache = cacheFor(options);
     const jobs = new Map();
@@ -214,9 +376,9 @@
       const hit = cache.get(key);
       if (hit && hit.uri) { setUri(img, hit.uri); return; }
       if (!hit) {
-        const entry = {};
+        const entry = { imgs: [] };
         cache.set(key, entry);
-        entry.ready = imageUri(src, options).then(uri => (entry.uri = uri), error => {
+        entry.ready = imageUri(src, options, uri => { entry.part = uri; entry.imgs.forEach(img => showPart(img, src, uri)); }).then(uri => (entry.uri = uri), error => {
           cache.delete(key); // it may exist next time
           report(options, src, error);
           return null;
@@ -224,6 +386,8 @@
       }
       const job = jobs.get(key) || { src, ready: cache.get(key).ready, imgs: [] };
       job.imgs.push(img);
+      cache.get(key).imgs.push(img);
+      if (cache.get(key).part) showPart(img, src, cache.get(key).part);
       jobs.set(key, job);
     });
     await Promise.all([...jobs.values()].map(async ({ src, ready, imgs }) => {
@@ -264,19 +428,20 @@
   // ── How large a picture is before it is drawn ──
   // In CSS pixels, as pdfLaTeX counts: a PDF by its CropBox, a bitmap by the
   // resolution it names, or 72 dots per inch. null when the file doesn't say.
-  async function imageSize(bytes) {
+  // `begun`: only its beginning is there.
+  async function imageSize(bytes, begun) {
     const at = (i) => (bytes[i] << 8) | bytes[i + 1], long = (i) => at(i) * 65536 + at(i + 2);
     const latin = (b) => { let t = ''; for (let i = 0; i < b.length; i += 0x8000) t += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return t; };
     const sized = (w, h, x, y) => (w > 0 && h > 0 ? { w: w * 96 / (x || 72), h: h * 96 / (y || x || 72) } : null);
     if (bytes[0] === 0x89 && bytes[1] === 0x50) {
-      let x = 0, y = 0;
+      let x = 0, y = 0, known = !begun;
       for (let i = 8; i + 12 < bytes.length;) {
         const type = latin(bytes.subarray(i + 4, i + 8));
         if (type === 'pHYs' && bytes[i + 16] === 1) { x = Math.round(long(i + 8) * 0.0254); y = Math.round(long(i + 12) * 0.0254); }
-        if (type === 'IDAT') break;
+        if (type === 'IDAT') { known = true; break; }
         i += 12 + long(i);
       }
-      return sized(long(16), long(20), x, y);
+      return known ? sized(long(16), long(20), x, y) : null;
     }
     if (bytes[0] === 0xff && bytes[1] === 0xd8) {
       let x = 0, y = 0;
@@ -305,11 +470,14 @@
       for (const m of text.matchAll(/\/Type\s*\/ObjStm\b[^]{0,400}?stream\r?\n/g)) {
         const from = m.index + m[0].length, to = text.indexOf('endstream', from);
         if (to < 0) break;
-        const inner = new DecompressionStream('deflate'), out = new Response(inner.readable).arrayBuffer().catch(() => null), pen = inner.writable.getWriter();
+        const inner = new DecompressionStream('deflate'), out = inner.readable.getReader(), pen = inner.writable.getWriter();
         pen.write(bytes.slice(from, to)).catch(() => {});
         pen.close().catch(() => {});
-        // Bytes after the end of the data are an error to some browsers.
-        const plain = await out, size = plain && box(latin(new Uint8Array(plain)));
+        // Bytes after the end of the data are an error, but what came before
+        // them is good.
+        let plain = '';
+        try { for (let part; !(part = await out.read()).done;) plain += latin(part.value); } catch (_) { /* its end */ }
+        const size = plain && box(plain);
         if (size) return size;
       }
       return null;
@@ -354,6 +522,34 @@
   // The same for pictures on a page: each gets its size as soon as it is known,
   // in the order of the text, and onsize(images) is told. A few at a time, so
   // that the first figures don't wait for the last ones.
+  // Its shape is that of the file, as in TeX: the pixels it is drawn with are
+  // whole numbers, and a line may break elsewhere for less than one.
+  const keepShape = (img, w, h) => { if (w > 0 && h > 0) img.style.aspectRatio = `${+(w / h).toFixed(5)}`; };
+  function setSize(img, size) {
+    const was = img.outerHTML, w = +size.w.toFixed(1), h = +size.h.toFixed(1);
+    img.setAttribute('width', w);
+    img.setAttribute('height', h);
+    keepShape(img, size.w, size.h);
+    if (img.dataset.scale && /%$/.test(img.style.width)) img.style.width = `${+(size.w * img.dataset.scale).toFixed(1)}px`;
+    else if (img.style.height && !img.style.width) img.style.width = 'auto';
+    if (img.classList.contains('hatex-waiting')) img.src = blankOf(w, h);
+    return img.outerHTML !== was;
+  }
+  // The pictures that are still to be read, each with an empty one of its size
+  // in its place, and class hatex-waiting.
+  function holdImages(root, options) {
+    const all = [...root.querySelectorAll('img.latex-img')];
+    all.forEach(i => keepShape(i, i.getAttribute('width'), i.getAttribute('height')));
+    const imgs = all.filter(i => srcOf(i) && !isData(srcOf(i)) && !fromCache(i, options));
+    imgs.forEach(img => {
+      img.dataset.src = srcOf(img);
+      const w = img.getAttribute('width') || 320, h = img.getAttribute('height') || 180;
+      keepShape(img, w, h);
+      img.src = blankOf(w, h);
+      img.classList.add('hatex-waiting');
+    });
+    return imgs;
+  }
   const blankOf = (w, h) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`;
   async function sizeInElement(root, options, onsize) {
     const jobs = new Map();
@@ -365,14 +561,7 @@
         let size = null;
         try { size = await imageSize((await readFile(src, options)).bytes); } catch (_) { /* shown as missing later */ }
         if (!size) continue;
-        const w = +size.w.toFixed(1), h = +size.h.toFixed(1);
-        for (const img of imgs) {
-          img.setAttribute('width', w);
-          img.setAttribute('height', h);
-          if (img.dataset.scale && /%$/.test(img.style.width)) img.style.width = `${+(size.w * img.dataset.scale).toFixed(1)}px`;
-          else if (img.style.height && !img.style.width) img.style.width = 'auto';
-          if (img.classList.contains('hatex-waiting')) img.src = blankOf(w, h);
-        }
+        imgs.forEach(img => setSize(img, size));
         if (onsize) onsize(imgs);
       }
     };
@@ -489,5 +678,5 @@ ${body}
   // Every image path in an HTML string through `fn`.
   const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
 
-  hx.embed = { imageSize, blankOf, sizeInHtml, sizeInElement, forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
+  hx.embed = { imageSize, blankOf, sizeInHtml, sizeInElement, setSize, sizesFor, holdImages, isSame, readFile, forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
 })();

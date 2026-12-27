@@ -14,7 +14,7 @@ const { version } = JSON.parse(read('package.json'));
 // matters only for the runtime, which picks up hx.Bib when it loads.
 // CORE is LaTeX → HTML by itself; the rest finds files and works on pages.
 const CORE = ['src/tikz-nn.js', 'src/gullet.js', 'src/tex.js', 'src/packages.js', 'src/layout.js', 'src/running.js', 'src/latex.js', 'src/extend.js', 'src/bib.js', 'src/html.js'];
-const MODULES = [...CORE, 'src/lint.js', 'src/embed.js', 'src/archive.js', 'src/paper.js', 'src/runtime.js'];
+const MODULES = [...CORE, 'src/lint.js', 'src/embed.js', 'src/archive.js', 'src/cuts.js', 'src/typeset.js', 'src/pages.js', 'src/lazy.js', 'src/paper.js', 'src/runtime.js'];
 const banner = `/*! hatex v${version} — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */\n`;
 const bundle = (list) => list.map(p => `// ── ${p} ──\n${read(p).trim()}\n`).join('\n').replace('__VERSION__', version);
 const body = bundle(MODULES), core = bundle([...CORE, 'src/core.js']);
@@ -25,7 +25,7 @@ const host = `typeof window !== 'undefined' ? window : globalThis`;
 const here = `typeof document !== 'undefined' ? (document.currentScript ? document.currentScript.src : '') : typeof __filename === 'string' ? __filename : ''`;
 const script = `${banner}(function (window, hatexUrl) {\nconst hx = {};\n${body}}).call(this, ${host}, ${here});\n`;
 const esm = `${banner}const HaTeX = (function (window, hatexUrl) {\nconst hx = {};\n${body}return window.HaTeX;\n}).call(undefined, ${host}, import.meta.url);\n` +
-  `export default HaTeX;\nexport const { toHTML, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs, Bib } = HaTeX;\n`;
+  `export default HaTeX;\nexport const { toHTML, create, open, pack, use, parse, render, pages, enhance, layout, lint, images, embedImages, standalone, tikzSvgs, Bib } = HaTeX;\n`;
 
 const coreScript = `${banner}(function (window) {\nconst hx = {};\n${core}}).call(this, ${host});\n`;
 const coreEsm = `${banner}const HaTeX = (function (window) {\nconst hx = {};\n${core}return hx.core;\n}).call(undefined, ${host});\nexport default HaTeX;\nexport const { toHTML, use } = HaTeX;\n`;
