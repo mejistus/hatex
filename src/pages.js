@@ -43,7 +43,7 @@ hx.paging = (() => {
   // The blocks of rendered HTML, as pages are made of them. cols: it has two
   // columns, at least somewhere. sigs: what each of them was rendered as,
   // without the lines of the source it came from.
-  function blocksOf(box) {
+  function blocksOf(box, page) {
     const isDoc = (n) => n.nodeType === 1 && n.matches('.hatex-twocolumn'), cols = [...box.childNodes].some(isDoc);
     const nodes = [...box.childNodes].flatMap(n => (isDoc(n) ? [...n.childNodes].flatMap(f => (f.nodeType === 1 && f.matches('.hatex-cols-flow') ? [...f.childNodes] : [f])) : [n]));
     // Loose text between blocks gets a block of its own.
@@ -56,6 +56,14 @@ hx.paging = (() => {
         run.appendChild(n);
       } else { run = null; blocks.push(n); }
     });
+    // A heading that runs in with the text is the first of its words.
+    if (page.classes.includes('h3-run')) for (let i = blocks.length - 2; i >= 0; i--) {
+      const h = blocks[i], p = blocks[i + 1];
+      if (h.nodeName !== 'H4' || p.nodeName !== 'P' || p.matches('.latex-runin, .pg-runin')) continue;
+      p.prepend(h, ' ');
+      p.classList.add('pg-runin');
+      blocks.splice(i, 1);
+    }
     const sigs = blocks.map(b => b.outerHTML.replace(/ data-line="\d+"/g, ''));
     blocks.forEach(b => b.nodeType === 1 && b.querySelectorAll('p').forEach(p => { if (!p.textContent.trim() && p.querySelector('.latex-img') && !p.querySelector(NOT_PICTURES)) p.classList.add('pg-pics'); }));
     return { blocks, cols, sigs };
@@ -65,7 +73,7 @@ hx.paging = (() => {
   const markOf = (html) => (/\bid="(tex[a-z0-9]{6,})-/.exec(html) || [])[1];
 
   function prepare(box, setup) {
-    const page = setup, mark = markOf(box.innerHTML), { blocks, cols, sigs } = blocksOf(box);
+    const page = setup, mark = markOf(box.innerHTML), { blocks, cols, sigs } = blocksOf(box, setup);
     const old = states.get(box);
     if (old) old.watch.disconnect();
     const host = make('a4-host'), stack = make(`a4-stack latex-page ${page.classes.filter(c => c !== 'two').join(' ')}`), flow = make('a4-flow'), bench = make('a4-bench'), store = make('a4-flow');
@@ -139,7 +147,7 @@ hx.paging = (() => {
     halt(st);
     const mark = markOf(html), fresh = make('');
     fresh.innerHTML = mark && st.mark ? html.split(mark + '-').join(st.mark + '-') : html;
-    const next = blocksOf(fresh), all = (b, sel) => (b.nodeType === 1 ? [...(b.matches(sel) ? [b] : []), ...b.querySelectorAll(sel)] : []);
+    const next = blocksOf(fresh, setup), all = (b, sel) => (b.nodeType === 1 ? [...(b.matches(sel) ? [b] : []), ...b.querySelectorAll(sel)] : []);
     const own = (b) => all(b, '.latex-footnotes, .hatex-title-notes, .hatex-affiliations').length > 0;
     if (next.cols !== st.cols || next.blocks.some(b => all(b, WHOLE).length)) return false;
     // Equal blocks, whichever place they have.
@@ -232,8 +240,10 @@ hx.paging = (() => {
     last.style.marginBottom = px(space + skip + first);
   }
   function typeset(blocks, page, between) {
+    // The figure beside these lines may have come since, and be of another height.
+    blocks.forEach(b => { if (b.beside && b.classList.contains('pg-tex')) { hx.typeset.clear(b); delete b.dataset.wide; } });
     const all = blocks.flatMap(b => [...(b.matches(TEXT) ? [b] : []), ...b.querySelectorAll(TEXT)])
-      .filter(e => !e.closest(NOT) && !e.classList.contains('pg-tex') && [...e.childNodes].some(n => n.nodeType === 3 ? n.data.trim() : INLINE.test(n.nodeName)));
+      .filter(e => !e.closest(NOT) && !e.matches('.pg-runin > h4') && !e.classList.contains('pg-tex') && [...e.childNodes].some(n => n.nodeType === 3 ? n.data.trim() : INLINE.test(n.nodeName)));
     const bib = [], text = [];
     all.forEach(e => (e.closest('.latex-bib') ? bib : text).push(e));
     hx.typeset.lines(text, page.tex, between);

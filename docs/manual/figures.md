@@ -59,7 +59,8 @@ You write an ordinary `\includegraphics`; `HaTeX.render` and `HaTeX.enhance` rea
 - As in LaTeX, a caption that fits on one line is centred, and a longer one fills the width and is justified. `\captionsetup{justification=centering}`, or `\centering` at the start of the caption, centres all of its lines.
 - `\label` inside the float, before or after the caption, makes the float the target of `\ref`.
 - The placement (`[htbp]`, `[H]`) changes nothing in the normal view. Floats stay where they are in the source, unless an app lays the paper out in pages: the placement is kept as `data-place` for that ([`HaTeX.pageSetup`](api.md#hatexpagesetup)).
-- `wrapfigure` and `wraptable` stand at the side they ask for (`{r}{0.4\textwidth}`), and the text flows around them. On a narrow screen, in columns and in slides they are ordinary figures.
+- `wrapfigure` and `wraptable` stand at the side they ask for (`{r}{0.4\textwidth}`), and the text flows around them. On a narrow screen, in columns and in slides they are ordinary figures. `\textwidth` and `\columnwidth` in there are the page's, `\linewidth` is the box's, as in LaTeX.
+- A float with more than one `\caption` has a number for each, and a `\label` names the caption before it.
 - `overpic` puts its `\put(x,y){…}` texts over the picture.
 - `figure*` is the same as `figure`, except that in a [two-column layout](columns.md) it spans both columns.
 

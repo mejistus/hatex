@@ -1,4 +1,4 @@
-/*! hatex v3.9.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.9.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -302,10 +302,16 @@
   overflow-wrap: anywhere;
   margin: 1.5rem 0;
 }
-.hatex pre code {
+/* Said again for the code: a page may have a theme of Prism's, which has the
+   text pale and does not wrap it. */
+.hatex pre, .hatex pre[class] { color: var(--hx-ink); }
+.hatex pre code, .hatex pre code[class] {
   background: transparent;
   padding: 0;
-  color: var(--hx-ink);
+  color: inherit;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  text-shadow: none;
 }
 /* One block per line (HaTeX.enhance): a wrapped part hangs under the line's
    own indentation, two characters further in. */
@@ -1216,9 +1222,12 @@
 .hatex .latex-page :is(h1, h2, .latex-bib h2) { font: var(--pg-h1-font); text-align: var(--pg-h1-align); text-transform: var(--pg-h1-case); margin: var(--pg-h1-above) 0 var(--pg-h1-below); }
 .hatex .latex-page h3 { font: var(--pg-h2-font); text-align: var(--pg-h2-align); text-transform: var(--pg-h2-case); margin: var(--pg-h2-above) 0 var(--pg-h2-below); }
 .hatex .latex-page h4 { font: var(--pg-h3-font); text-align: var(--pg-h3-align); text-transform: var(--pg-h3-case); margin: var(--pg-h3-above) 0 var(--pg-h3-below) var(--pg-h3-indent); }
-.hatex .latex-page.h3-run h4 { float: left; margin-right: 0.6em; }
+/* No deeper than its line, or the second line would be set beside it too. */
+.hatex .latex-page.h3-run h4 { float: left; margin-right: 0.6em; margin-bottom: -0.5lh; }
 .hatex .latex-page.h3-run h4 + p { clear: none; margin-top: var(--pg-h3-above); text-indent: 0; }
-.hatex .latex-page :is(h1, h2, h3, h4) + :is(h2, h3, h4, h5, p.latex-runin) { margin-top: 0; }
+.hatex .latex-page p.pg-runin { margin-top: var(--pg-h3-above); text-indent: var(--pg-h3-indent); }
+.hatex .latex-page.h3-run p.pg-runin > h4 { display: inline; float: none; margin: 0 0.35em 0 0; line-height: inherit; }
+.hatex .latex-page :is(h1, h2, h3, h4) + :is(h2, h3, h4, h5, p.latex-runin, p.pg-runin) { margin-top: 0; }
 .hatex .latex-page.h3-run :is(h1, h2, h3) + h4 + p { margin-top: 0; }
 .hatex .latex-page .latex-secnum { color: inherit; margin-right: 1em; font-variant-numeric: normal; }
 .hatex .latex-page:is(.latex-look-cvpr, .latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf, .latex-look-icml, .latex-look-interspeech) .latex-secnum { margin-right: 0.35em; }
@@ -1306,6 +1315,8 @@
 .hatex .latex-page .latex-thm-note { font-weight: 400; }
 .hatex .latex-page code { font-size: 0.92em; padding: 0; background: none; color: inherit; border-radius: 0; }
 .hatex .latex-page pre { margin: 0.8em 0; padding: 0; background: none; border: 0; border-radius: 0; font-size: 1em; line-height: inherit; text-align: left; hyphens: none; }
+/* The size a listing asks for (basicstyle, fontsize), of the text's. */
+.hatex .latex-page pre[style*="--hx-code"] { font-size: calc(var(--hx-code) * 1em); line-height: 1.17; }
 .hatex .latex-page .latex-alg { margin: 0; padding: 0.25em 0; border-width: 0.8px; font-size: 1em; line-height: inherit; hyphens: none; }
 .hatex .latex-page .latex-alg-kw { font-weight: 700; }
 .hatex .latex-page .latex-alg-num { color: inherit; font-size: 0.8em; }
@@ -1316,6 +1327,8 @@
 
 /* Figures, tables, captions */
 .hatex .latex-page :is(.latex-float, .hatex-span) { margin-block: var(--pg-float-in); display: flow-root; }
+.hatex .latex-page .latex-float.latex-wrap-r { float: right; margin-inline: 10pt 0; }
+.hatex .latex-page .latex-float.latex-wrap-l { float: left; margin-inline: 0 10pt; }
 .hatex .latex-page .hatex-span.hatex-titleblock { margin: 0 0 var(--pg-abs-gap); }
 .hatex .latex-page .hatex-span > .latex-float { margin-block: 0; }
 .hatex .latex-page .latex-float { text-indent: 0; }

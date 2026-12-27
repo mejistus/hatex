@@ -1,4 +1,4 @@
-/*! hatex v3.9.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.9.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -3257,27 +3257,50 @@ const hx = {};
     if (cjk && cjk * 40 > (words.match(/[a-zA-Z]/g) || []).length) { ctx.names = NAMES.zh; ctx.zh = true; }
     s = s.split('\n').map((line, i) => line.trim() ? line.replace(/^[ \t]*/, (ws) => `${ws}\u0005${i + 1}\u0005`) : line).join('\n');
 
+    // How large code is, of the text: \lstset{basicstyle=\scriptsize}, a style
+    // of \lstdefinestyle, \setminted{fontsize=\small}, or its own option.
+    const styles = {}, general = { listing: '', minted: '' };
+    for (let m, re = /\\(lstdefinestyle|lstset|setminted|fvset)(?![a-zA-Z])\s*(?:\[[^\]]*\])?\s*(?=\{)/g; (m = re.exec(s));) {
+      let g = readGroup(s, re.lastIndex);
+      if (!g) continue;
+      if (m[1] === 'lstdefinestyle') { const b = readGroup(s, g.end); if (b) styles[stripMarks(g.content).trim()] = stripMarks(b.content); }
+      else general[m[1] === 'lstset' ? 'listing' : 'minted'] += ',' + stripMarks(g.content);
+    }
+    const codeSize = (env, opts) => {
+      const listing = env === 'lstlisting', sizeIn = (t) => {
+        let size = 0;
+        for (const [, key, v] of t.matchAll(/(?:^|,)\s*(basicstyle|fontsize|style)\s*=\s*((?:\{(?:[^{}]|\{[^{}]*\})*\}|[^,{}]|\{[^{}]*\})*)/g)) {
+          if (key === 'style') { const own = styles[v.replace(/[{}]/g, '').trim()]; size = own && sizeIn(own.replace(/(^|,)\s*style\s*=[^,]*/g, '$1')) || size; continue; }
+          const w = /\\(tiny|scriptsize|footnotesize|small|normalsize|large)(?![a-zA-Z])/.exec(v);
+          size = w ? { tiny: 0.5, scriptsize: 0.7, footnotesize: 0.8, small: 0.9, normalsize: 1, large: 1.2 }[w[1]] : key === 'basicstyle' ? 1 : size;
+        }
+        return size;
+      };
+      return sizeIn(stripMarks(opts)) || (/^verb/.test(env) ? 0 : sizeIn(general[listing ? 'listing' : 'minted']));
+    };
+
     // 1. Verbatim-like content first, before comments or math touch it.
     s = s.replace(/\\begin\{([vV]erbatim\*?|lstlisting|minted)\}([\s\S]*?)\\end\{\1\}/g, (m, env, body) => {
-      let lang = '', caption = '', label = '', place = '';
+      let lang = '', caption = '', label = '', place = '', size = codeSize(env, '');
       if (env === 'lstlisting') {
         const opt = readOptional(body, 0);
         if (opt) {
           body = body.slice(opt.end);
           const l = /language\s*=\s*(?:\[[^\]]*\])?\s*\{?([\w+#-]+)/i.exec(opt.content);
           if (l) lang = l[1];
+          size = codeSize(env, opt.content);
           caption = optionOf(opt.content, 'caption');
           label = optionOf(opt.content, 'label');
           const f = /(?:^|,)\s*float(\*)?\s*(?:=\s*\{?\s*(\*)?\s*([!htbpH]*)\s*\}?\s*)?(?=,|$)/.exec(opt.content);
           if (f) place = (f[1] || f[2] || '') + (f[3] || 'tbp');
         }
-      } else if (/^V/.test(env)) body = body.replace(/^\s*\[[^\]]*\]/, '');
+      } else if (/^V/.test(env)) body = body.replace(/^\s*\[([^\]]*)\]/, (o, x) => { size = codeSize(env, x); return ''; });
       else if (env === 'minted') {
         const opt = /^\s*(\[[^\]]*\])?\s*\{([^}]*)\}/.exec(body);
-        if (opt) { body = body.slice(opt[0].length); lang = opt[2]; }
+        if (opt) { body = body.slice(opt[0].length); lang = opt[2]; size = codeSize(env, (opt[1] || '').slice(1, -1)); }
       }
       body = stripMarks(body);
-      const code = slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang), true);
+      const code = slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang, size), true);
       if (!caption && !label && !place) return code;
       // A listing with a caption: numbered like a figure, once macros are known.
       return `\\begin{hxlisting}{${stripMarks(caption)}}{${stripMarks(label)}}{${place}}${code}\\end{hxlisting}`;
@@ -3517,8 +3540,8 @@ const hx = {};
     const list = ctx.toc.filter(e => e.level <= ctx.counters.tocdepth);
     if (!list.length) return '';
     const least = Math.min(...list.map(e => e.level));
-    return `<nav class="latex-toc"><p class="latex-toc-title">${esc(ctx.names.contents)}</p>` + list.map(e =>
-      `<p class="latex-toc-entry latex-toc-${Math.min(4, e.level - least + 1)}"><a href="#${esc(e.id)}">${e.num ? `<span class="latex-toc-num">${esc(e.num)}</span>` : ''}${e.html}</a></p>`).join('') + '</nav>';
+    return `<div class="latex-toc" role="navigation"><p class="latex-toc-title">${esc(ctx.names.contents)}</p>` + list.map(e =>
+      `<p class="latex-toc-entry latex-toc-${Math.min(4, e.level - least + 1)}"><a href="#${esc(e.id)}">${e.num ? `<span class="latex-toc-num">${esc(e.num)}</span>` : ''}${e.html}</a></p>`).join('') + '</div>';
   }
 
   // ── Counters ──
@@ -3758,13 +3781,13 @@ const hx = {};
     return SLOT + (ctx.slots.length - 1) + SLOT;
   }
 
-  function codeBlock(code, lang) {
+  function codeBlock(code, lang, size) {
     lang = String(lang || '').toLowerCase();
     const P = window.Prism;
     const grammar = P && P.languages[lang];
     const body = grammar ? P.highlight(code, grammar, lang) : esc(code);
     const cls = 'language-' + (grammar ? lang : 'plaintext');
-    return `<pre class="${cls}"><code class="${cls}">${body}</code></pre>`;
+    return `<pre class="${cls}"${size && size !== 1 ? ` style="--hx-code:${size}"` : ''}><code class="${cls}">${body}</code></pre>`;
   }
 
   const joined = (tokens) => tokens.map(t => (/^\\[a-zA-Z]+$/.test(t.text) ? t.text + ' ' : t.text)).join('');
@@ -4385,6 +4408,8 @@ const hx = {};
     return { html, rest: text.slice(end) };
   }
 
+  // What sets nothing yet: a \vspace after it is still above the text.
+  const BEFORE_TEXT = /\\(?:centering|raggedright|raggedleft|noindent|tiny|scriptsize|footnotesize|small|normalsize|large)(?![a-zA-Z])/g;
   const FULL_PICTURE = /\\includegraphics\s*\[(?:[^\]]*,)?\s*width\s*=\s*(?:1(?:\.0*)?)?\s*\\(?:linewidth|textwidth|columnwidth|hsize)\s*(?:,[^\]]*)?\]\s*\{[^{}]*\}\s+$/;
   const FULL_BOX = /^\s*(?:\[w=1(?:\.0*)?\]|\{\s*width\s*=\s*(?:1(?:\.0*)?)?\s*\\(?:linewidth|textwidth|columnwidth)\s*\})/;
 
@@ -4520,7 +4545,7 @@ const hx = {};
         flush();
         if (joined === 'noindent') joined = '';
       } else if (/^\\(?:vspace|(?:small|med|big)skip)/.test(tok)) {
-        const text = stripMarks(para).trim(), v = (!/1lh/.test(later) && emptyLine(para, s.slice(re.lastIndex)) ? '<div class="latex-vskip latex-vskip-down" style="--v:1lh"></div>' : '') + vskip(tok);
+        const text = stripMarks(para).replace(BEFORE_TEXT, '').trim(), v = (!/1lh/.test(later) && emptyLine(para, s.slice(re.lastIndex)) ? '<div class="latex-vskip latex-vskip-down" style="--v:1lh"></div>' : '') + vskip(tok);
         if (v && text) later += v; // under the line it stands in
         else out += v;
         if (line) para += `\u0005${line}\u0005`;
@@ -4967,6 +4992,8 @@ const hx = {};
       const w = side && readGroup(body, j); if (w) j = w.end;
       body = body.slice(j);
       const width = w ? cssWidth(w.content) : '';
+      // \\textwidth and \\columnwidth are still the page's in there.
+      if (/%$/.test(width) && parseFloat(width) > 0) body = body.replace(/(?<=(?:width\s*=|\\resizebox\s*\{|\\begin\{(?:minipage|subfigure|subtable)\}(?:\s*\[[^\]]*\])*\s*\{)\s*)([\d.]*)\s*\\(?:textwidth|columnwidth)(?![a-zA-Z])/g, (m, x) => `${+Math.min(1, parseFloat(x || '1') * 100 / parseFloat(width)).toFixed(4)}\\linewidth`);
       wrap = side ? ` latex-wrap latex-wrap-${/^[lLiI]/.test(side.content.trim()) ? 'l' : 'r'}` : '';
       wide = parseFloat(width) > 0 ? ` style="width:${width}"` : '';
     } else if (env === 'SCfigure') body = body.slice(afterOptions(body, 0));
@@ -5011,7 +5038,28 @@ const hx = {};
       return slot(ctx, renderSubfloat(ctx, e === 'subtable' ? 'table' : kind, n || upcoming(), b), true);
     });
 
+    // More than one \caption: each has its number, and the \label after it.
+    const more = [...top.matchAll(/\\caption(?!\*|setup|of\*)(?:of\s*\{\s*(\w+)\s*\})?(?![a-zA-Z])/g)].slice(1);
+    let rest = '';
+    if (n && more.length) {
+      const first = ctx.currentRef, state = { ...ctx.captions };
+      const parts = more.map((m, k) => {
+        return { own: ctx.names[m[1]] && ctx.counters[m[1]] !== undefined ? m[1] : kind, from: m.index, end: more[k + 1] ? more[k + 1].index : top.length };
+      });
+      const whole = top;
+      top = whole.slice(0, more[0].index);
+      const head = parts.map(p => () => {
+        step(ctx, p.own);
+        const num = theOf(ctx, p.own);
+        ctx.currentRef = { num, type: p.own };
+        const l = takeLabels(ctx, replaceCaptions(ctx, whole.slice(p.from, p.end), capLabel(ctx, p.own, num), p.own), num, p.own);
+        return (l.id ? `\n\n${slot(ctx, `<span id="${esc(l.id)}"></span>`, true)}` : '') + l.body;
+      });
+      rest = () => { const x = head.map(f => f()).join(''); ctx.currentRef = first; ctx.captions = state; return x; };
+    }
+
     const lab = takeLabels(ctx, n || /\\caption(?:of)?\*/.test(top) ? replaceCaptions(ctx, top, n ? capLabel(ctx, kind, n) : '', kind) : top, n, kind);
+    if (rest) lab.body += rest();
     const html = kind === 'algorithm' && ALG2E.test(lab.body) && !/\\begin\{algorithmic/.test(lab.body)
       ? renderAlgorithm2e(ctx, lab.body) : renderBlocks(ctx, lab.body);
     ctx.currentRef = prev;
@@ -7617,7 +7665,7 @@ const hx = {};
 (function () {
   'use strict';
   const HaTeX = {
-    version: '3.9.1',
+    version: '3.9.2',
     Error: hx.Error,
     toHTML: hx.toHTML,
     pageSetup: hx.pageSetup,

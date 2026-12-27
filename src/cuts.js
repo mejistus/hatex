@@ -63,7 +63,7 @@ hx.cuts = (() => {
     };
     blocks.forEach((b, i) => {
       if (i > 0 && !b.classList.contains('hatex-split-after')) {
-        const h = { H1: 0, H2: 0, H3: 2, H4: 4, H5: 6 }[b.nodeName];
+        const h = { H1: 0, H2: 0, H3: 2, H4: 4, H5: 6 }[b.classList.contains('pg-runin') ? 'H4' : b.nodeName];
         if (blocks[i - 1].matches(HEADING) && (h !== undefined || b.classList.contains('latex-runin'))) add(b, 'top', heads[{ H1: 1, H2: 1, H3: 3, H4: 5, H5: 5 }[blocks[i - 1].nodeName]] || [0, 0]);
         else if (h !== undefined) add(b, 'top', heads[h]);
         else if (b.classList.contains('latex-runin')) add(b, 'top', heads[6]);

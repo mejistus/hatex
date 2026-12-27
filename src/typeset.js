@@ -420,8 +420,25 @@ hx.typeset = (() => {
     if (!/px$/.test(cs.width) || !el.clientWidth) return el.clientWidth - pad;
     return cs.boxSizing === 'border-box' ? w - pad - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) : w;
   }
-  function plan(el, tex) {
-    const cs = getComputedStyle(el), wide = contentWidth(el, cs);
+  // What stands beside el in the text: the wrapfigures before it that reach
+  // down to its lines. How much one of them takes from a line at height y.
+  function besides(el) {
+    const own = el.getBoundingClientRect(), z = own.width && el.offsetWidth && Math.abs(own.width / el.offsetWidth - 1) > 0.01 ? own.width / el.offsetWidth : 1;
+    const cs = getComputedStyle(el), px = (v) => parseFloat(v) || 0, left = own.left / z + px(cs.paddingLeft), right = own.right / z - px(cs.paddingRight), top = own.top / z + px(cs.paddingTop);
+    const list = [];
+    for (let p = el.previousElementSibling, n = 0; p && n < 24; p = p.previousElementSibling, n++) {
+      if (!p.classList.contains('latex-wrap')) continue;
+      const s = getComputedStyle(p), r = p.getBoundingClientRect();
+      if (s.float === 'none' || !r.height) continue;
+      list.push({ from: r.top / z - px(s.marginTop) - top, to: r.bottom / z + px(s.marginBottom) - top, takes: Math.max(0, s.float === 'left' ? r.right / z + px(s.marginRight) - left : right - r.left / z + px(s.marginLeft)) });
+    }
+    return list.some(f => f.to > 0.5) ? (y, line) => list.reduce((n, f) => (y + line > f.from + 0.5 && y < f.to - 0.5 ? n + f.takes : n), 0) : null;
+  }
+  function plan(el, tex, taken) {
+    const cs = getComputedStyle(el);
+    let wide = contentWidth(el, cs);
+    // A caption as wide as its one line: a hair more or it breaks.
+    if (el.nodeName === 'FIGCAPTION' && el.clientHeight < 1.6 * (parseFloat(cs.lineHeight) || 1e9)) wide += 1;
     if (!(wide > 40) || el.querySelector('br.pg-br')) return null;
     const align = cs.textAlign, fil = /center|left|right|start|end/.test(align) && align !== 'justify';
     let indent = parseFloat(cs.textIndent) || 0;
@@ -431,14 +448,16 @@ hx.typeset = (() => {
     const own = fontOf(cs), line = parseFloat(cs.lineHeight) || own.size * 1.2;
     // A large first letter: the lines beside it are shorter.
     const letter = el.querySelector(':scope > .latex-drop'), beside = letter ? letter.getBoundingClientRect().width + parseFloat(getComputedStyle(letter).marginRight) : 0, deep = letter ? +letter.style.getPropertyValue('--n') : 0;
+    let down = 0; // where the lines of a run begin
     runsOf(el).forEach((run, k) => {
       const shown = run.stop && run.stop.nodeType === 1 && run.stop.classList.contains('katex-display') ? run.stop : null;
       if (shown) displays.push({ el: shown, wide, run: null });
       if (!run.nodes.length) return;
       const { items, text } = itemsOf(run.nodes, tex);
       if (!items.length || !text && !items.some(i => i.fill)) return;
-      const widths = (n) => wide - (k ? 0 : (n ? 0 : indent) + (n < deep ? beside : 0)), got = breaks(items, widths, tex, fil);
+      const at = down, widths = (n) => wide - (k ? 0 : (n ? 0 : indent) + (n < deep ? beside : 0)) - (taken ? taken(at + n * line, line) : 0), got = breaks(items, widths, tex, fil);
       if (!got) return;
+      if (taken) down += got.at.length * line + (run.stop && run.stop.nodeType === 1 ? run.stop.getBoundingClientRect().height : 0);
       out.push({ ...got, widths, wide, fil, last: run.nodes[run.nodes.length - 1] });
       if (shown) displays[displays.length - 1].run = out[out.length - 1];
     });
@@ -528,7 +547,9 @@ hx.typeset = (() => {
         if (hy) w += brk.w;
         let room = widths(k) - w;
         if (fills.length && room > 0) room -= share(fills, room, fil ? 2 : tail ? 1 : 0);
-        if (room < 0 && spaces) slack = Math.max(slack, -room / spaces);
+        // No further than this: a line that does not fit sticks out, and the
+        // words of the others stay apart.
+        if (room < 0 && spaces) slack = Math.max(slack, Math.min(-room / spaces, own.space[0] * 0.6));
         // Wider after a full stop: the browser gives all spaces the same.
         // microtype: what is missing or too much is first shared by the letters,
         // up to 2% of their width.
@@ -604,13 +625,45 @@ hx.typeset = (() => {
     };
     walk(el);
   }
+  // Lines with formulas are taller than others: where the lines came to stand
+  // is looked at afterwards, and if another one is beside the figure, once more.
+  function beside(el, tex) {
+    const taken = besides(el);
+    let p = plan(el, tex, taken);
+    if (!p) return [];
+    apply(p, tex);
+    for (let turn = 0; taken && turn < 2 && p.out.length === 1; turn++) {
+      const box = el.getBoundingClientRect(), z = p.out[0].wide / contentWidth(el, getComputedStyle(el)) || 1, top = box.top + (parseFloat(getComputedStyle(el).paddingTop) || 0);
+      const ends = [...el.querySelectorAll('br.pg-br')].map(b => { const q = b.getBoundingClientRect(); return ((q.top + q.bottom) / 2 - top) / z + p.line / 2; });
+      const real = (y) => { const n = Math.round(y / p.line); return n ? (n <= ends.length ? ends[n - 1] : (ends[ends.length - 1] || 0) + (n - ends.length) * p.line) : 0; };
+      if (!ends.some((_, n) => Math.abs(taken(real((n + 1) * p.line), p.line) - taken((n + 1) * p.line, p.line)) > 1)) break;
+      const same = turn && ends.length;
+      clear(el);
+      const q = plan(el, tex, (y, line) => taken(real(y), line));
+      if (!q) break;
+      apply(p = q, tex);
+      if (same) break;
+    }
+    return [p];
+  }
   // between: called when all is measured and nothing changed yet.
   function lines(elements, tex, between) {
     if ((tex.space || null) !== spacing) { spacing = tex.space || null; fonts.clear(); }
-    const all = [];
-    for (const el of elements) { const p = plan(el, tex); if (p) all.push(p); }
+    const all = [], homes = new Map(), wrapped = (el) => {
+      const home = el.parentNode;
+      if (!homes.has(home)) homes.set(home, !!home && [...home.children].some(c => c.classList.contains('latex-wrap')));
+      return homes.get(home) && !el.classList.contains('latex-wrap');
+    };
+    // Beside a wrapfigure one paragraph moves the next: they come one by one.
+    const later = elements.filter(wrapped);
+    for (const el of later.length ? elements.filter(e => !wrapped(e)) : elements) { const p = plan(el, tex); if (p) all.push(p); }
     if (between) between();
     all.forEach(p => apply(p, tex));
+    // Figures that go to the top or the foot of a page are not in between.
+    const away = [...new Set(later.map(e => e.parentNode))].flatMap(h => [...h.children]).filter(e => e.matches('.latex-float:not(.latex-wrap, .latex-listing), .hatex-span:not(.hatex-titleblock)') && !/h/i.test((e.matches('.hatex-span') ? e.querySelector('[data-place]') || e : e).dataset.place || '')).map(e => [e, e.style.display]);
+    away.forEach(([e]) => { e.style.display = 'none'; });
+    for (const el of later) { el.beside = true; all.push(...beside(el, tex)); }
+    away.forEach(([e, was]) => { e.style.display = was; });
     // What does not fit after all (an unknown font, say) is left to the browser.
     all.filter(p => p.out.length && p.el.scrollWidth > p.el.clientWidth + p.own.size).forEach(p => { p.el.dataset.wide = ''; });
     return all.length;

@@ -193,3 +193,22 @@ test('a full-width picture, a space and \\vspace: TeX leaves one empty line', ()
   assert.equal(lines('\\resizebox{\\linewidth}{!}{\\begin{tabular}{c}x\\end{tabular}}\n\\vspace{-10pt}'), 1);
   assert.equal(lines('\\resizebox{\\linewidth}{!}{\\begin{tabular}{c}x\\end{tabular}}\n\n\\vspace{-10pt}'), 0);
 });
+
+test('wrapfigure: widths of the page, two captions, \\vspace above the picture', () => {
+  const html = toHTML('\\begin{wrapfigure}[9]{r}{0.5\\textwidth}\\centering\n\\vspace{-9pt}\n\\includegraphics[width=0.4\\columnwidth]{a.png}\n\\caption{A}\\label{a}\n\\includegraphics[width=.5\\textwidth]{b.png}\n\\caption{B}\\label{b}\\end{wrapfigure}\nSee \\ref{a}, \\ref{b}.');
+  assert.match(html, /latex-wrap-r[^]*--v:-9pt[^]*a\.png[^]*width:80%[^]*Figure 1:[^]*b\.png[^]*width:100%[^]*Figure 2:/);
+  assert.match(textOf(html), /See 1, 2\./);
+  assert.match(html, /<span id="[^"]*-b"><\/span>/);
+});
+
+test('listings have the size of their basicstyle', () => {
+  const pre = '\\lstdefinestyle{my}{commentstyle=\\color{green},basicstyle=\\ttfamily\\scriptsize,numbers=left}\n';
+  const code = (o = '') => `\\begin{lstlisting}${o}\nx = 1\n\\end{lstlisting}`;
+  const size = (x) => (/--hx-code:([\d.]+)/.exec(toHTML(x)) || [])[1];
+  assert.equal(size(code()), undefined);
+  assert.equal(size(`${pre}\\lstset{style=my}\n${code()}`), '0.7');
+  assert.equal(size(`${pre}\\lstset{basicstyle={\\footnotesize\\ttfamily}}\n${code()}`), '0.8');
+  assert.equal(size(`${pre}${code('[style=my,language=Python]')}`), '0.7');
+  assert.equal(size(`${pre}\\lstset{style=my}${code('[basicstyle=\\tiny]')}`), '0.5');
+  assert.equal(size('\\begin{minted}[fontsize=\\small]{python}\nx\n\\end{minted}'), '0.9');
+});
