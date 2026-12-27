@@ -59,7 +59,7 @@ A `\label` inside `\[…\]`, `$$…$$` or a starred environment is removed, beca
 $\E\norm{x}^2$ and $\argmin_\theta L(\theta)$
 ```
 
-They can be defined in the preamble or anywhere in the body, and they apply to the whole document. See [Macros](documents.md#macros) for the details and restrictions.
+They can be defined in the preamble or anywhere in the body. A macro that is redefined on the way, or that [programs TeX](documents.md#macros-that-program-tex), is written out by HaTeX before KaTeX sees the formula. See [Macros](documents.md#macros) for the details and restrictions.
 
 ## Packages
 

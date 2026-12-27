@@ -33,6 +33,7 @@
     const used = [...src.matchAll(/\\definecolor\s*\{([^{}]*)\}\s*\{[^{}]*\}\s*\{[^{}]*\}/g)].filter(m => set.some(s => s.includes(m[1]))).map(m => m[0]);
     return used.join(' ') + set.map(s => `\\hypersetup{${s}}`).join('');
   }
+  const base = (n) => n.replace(/^.*\//, ''); // ext/icml/icml2026 → icml2026
   const slash = (p) => p.replace(/\\/g, '/').split('/').reduce((out, part) => {
     if (part === '..' && out.length && out[out.length - 1] !== '..') out.pop();
     else if (part !== '.' && (part || !out.length)) out.push(part);
@@ -45,6 +46,7 @@
     const src = sty.replace(/\r\n?/g, '\n').replace(/\\make@?at(?:letter|other)/g, '');
     const m = hx.mask(src);
     const out = [];
+    const own = (t) => (/@/.test(t) ? `\\makeatletter ${t}\\makeatother ` : t);
     const group = (i) => {
       while (/\s/.test(m[i] || '')) i++;
       if (m[i] !== '{') return -1;
@@ -55,14 +57,20 @@
       }
       return -1;
     };
-    const re = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|def|newtheorem|definecolor|colorlet|DeclarePairedDelimiter)\*?(?![a-zA-Z@])/g;
+    const re = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|[gex]?def|let|newif|newcounter|newcommandx|(?:New|Renew|Provide|Declare)DocumentCommand|(?:New|Renew|Provide|Declare)DocumentEnvironment|(?:re)?newenvironment|newtheorem|definecolor|colorlet|DeclarePairedDelimiter|titleformat|titlespacing)\*?(?![a-zA-Z@])/g;
     for (let x; (x = re.exec(m));) {
       let i = re.lastIndex;
-      const groups = { definecolor: 3, DeclarePairedDelimiter: 2 }[x[1]] || (x[1] === 'def' ? 1 : 2);
+      const def = /def$/.test(x[1]), one = /^(?:let|newif)/.exec(x[1]);
+      if (one) { // no braces: up to the end of what it names
+        const h = (x[1] === 'let' ? /^\s*\\[a-zA-Z@]+\s*=?\s*\\(?:[a-zA-Z@]+|[^a-zA-Z])/ : /^\s*\\if[a-zA-Z@]+/).exec(m.slice(i));
+        if (h) { out.push(own(`\\${x[1]}${h[0]} `)); re.lastIndex = i + h[0].length; }
+        continue;
+      }
+      const groups = { definecolor: 3, DeclarePairedDelimiter: 2, newcounter: 1, titleformat: /\*$/.test(x[0]) ? 2 : 5, titlespacing: 4 }[x[1]] || (/Environment$/.test(x[1]) ? 4 : /environment$|DocumentCommand$/.test(x[1]) ? 3 : def ? 1 : 2);
       let n = 0;
       const name = /^\s*\\[a-zA-Z@]+/.exec(m.slice(i));
-      if (name) { i += name[0].length; if (x[1] !== 'def') n++; }
-      if (x[1] === 'def') i += /^[^{]*/.exec(m.slice(i))[0].length;
+      if (name) { i += name[0].length; if (!def) n++; }
+      if (def) i += /^[^{]*/.exec(m.slice(i))[0].length;
       while (n < groups && i > 0) {
         const opt = /^\s*\[[^\]]*\]/.exec(m.slice(i));
         if (opt) { i += opt[0].length; continue; }
@@ -71,7 +79,7 @@
       if (i < 0) continue;
       const text = src.slice(x.index, i);
       re.lastIndex = i;
-      if (!/\\[a-zA-Z]*@/.test(text)) out.push(text.replace(/%[^\n]*\n\s*/g, '').replace(/\n+/g, ' '));
+      if (!/\\@(?:startsection|maketitle|oddhead|evenhead|oddfoot|evenfoot|outputpage)/.test(text) || /^\\renewcommand\s*\{?\\(?:sub)*section/.test(text)) out.push(own(text.replace(/%[^\n]*\n\s*/g, '').replace(/\n+/g, ' ')));
     }
     return out.join(' ');
   }
@@ -122,8 +130,8 @@
             : [`\\begin{lstlisting}${src.slice(m.index, m.index + m[0].length).match(/\[[^\]]*\]/) || ''}`, '\\end{lstlisting}'];
         replace(m, [{ text: `${open_}\n${text.replace(/\s+$/, '')}\n${close}`, file, line, still: true }]);
       } else {
-        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && (!LAYOUT_STYLE.test(n) || VENUE_STYLE.test(n)));
-        const defs = own.map(n => [n, get(n + '.sty', file, true)]).filter(x => x[1]).map(([n, t]) => (LAYOUT_STYLE.test(n) ? linkColoursOf(t) : definitionsOf(t))).filter(Boolean);
+        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && (!LAYOUT_STYLE.test(base(n)) || VENUE_STYLE.test(base(n))));
+        const defs = own.map(n => [n, get(n + '.sty', file, true)]).filter(x => x[1]).map(([n, t]) => (LAYOUT_STYLE.test(base(n)) ? linkColoursOf(t) : definitionsOf(t))).filter(Boolean);
         if (defs.length) {
           out.push(piece(at, m.index), { text: defs.join(' '), file, line, still: true });
           at = m.index;

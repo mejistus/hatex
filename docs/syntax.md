@@ -12,6 +12,7 @@ Anything not listed here is either ignored (layout commands, see the end of this
 | `% comments` | Removed. A `% ---` front-matter block (`% title: …`) is ignored by the renderer; read it yourself if you want it. |
 | `\section{…}` `\subsection` `\subsubsection` | `<h2>` `<h3>` `<h4>`, numbered 1, 1.1, 1.1.1. Starred forms aren't numbered. |
 | `\paragraph{Title}` | A bold run-in heading. |
+| `\titleformat` `\titlespacing` `\@startsection` | How the headings look. |
 | `\begin{abstract}` | A centred abstract block with a title. |
 | `\label{key}` after a heading, float, equation, theorem or item | A target for `\ref`. |
 | Blank line, `\par` | A new paragraph. |
@@ -48,8 +49,9 @@ Anything not listed here is either ignored (layout commands, see the end of this
 | `equation` `align` `gather` `multline` `alignat` `flalign` `eqnarray` | Numbered: every row of `align`/`gather` gets its own number. The `*` forms and `\nonumber`/`\notag` turn numbering off. |
 | `\label{eq:x}` + `\eqref{eq:x}` | `(3)`, which links to the equation. |
 | `\newcommand{\R}{\mathbb{R}}` `\DeclareMathOperator{\tr}{tr}` `\def` | Work in maths and in text. Arguments `[n]` with an optional default `[n][d]` are supported, and so is `\newenvironment`. |
+| `\def\f(#1,#2){…}` `\csname` `\expandafter` `\ifnum` `\loop` `\foreach` `\NewDocumentCommand` … | [Macros that program TeX](manual/documents.md#macros-that-program-tex) are run as TeX runs them. |
 
-Whatever KaTeX supports works, including `cases`, `pmatrix`, `\boldsymbol` and `\operatorname`. Packages KaTeX doesn't have, such as `siunitx`, don't.
+Whatever KaTeX supports works, including `cases`, `pmatrix`, `\boldsymbol` and `\operatorname`. The common packages KaTeX doesn't have, such as `siunitx`, are translated.
 
 ## Tables
 

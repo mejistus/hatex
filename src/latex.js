@@ -123,7 +123,7 @@
     fontsize: 2, fontseries: 1, fontfamily: 1, fontshape: 1, fontencoding: 1, usefont: 4, vphantom: 1, markboth: 2, markright: 1,
     authorrunning: 1, titlerunning: 1, orcidlink: 1, orcidID: 1, orcid: 1, institute: 1, affil: 1, arrayrulecolor: 1,
     addtocontents: 2, etocsettocstyle: 4, phantomsection: 0, enlargethispage: 1, looseness: 0, noalign: 1, vadjust: 1,
-    theoremstyle: 1, titleformat: 5, titlespacing: 4, sisetup: 1, tcbset: 1, tcbuselibrary: 1, urlstyle: 1, algsetup: 1, setlist: 1,
+    theoremstyle: 1, sisetup: 1, tcbset: 1, tcbuselibrary: 1, urlstyle: 1, algsetup: 1, setlist: 1,
     newlength: 1, DeclareGraphicsExtensions: 1, DeclareUnicodeCharacter: 2, hyphenation: 1, bibliographyunit: 0, minitoc: 0,
     printacronyms: 0, printglossary: 0, acresetall: 0, balance: 0, lstdefinestyle: 2, lstdefinelanguage: 3, setcitestyle: 1, bibpunct: 6, etoctocstyle: 2, tag: 1,
   };
@@ -290,6 +290,8 @@
       tab: { size: 1, sep: 6, stretch: 1 }, // font size, \tabcolsep in pt, \arraystretch
       tabs: [],
       crefNames: {},
+      titles: {}, // section → { shape, format, label, sep, before, after, space }, from titlesec
+      autoNames: {}, // \sectionautorefname and its kin
       toc: [],
       theorems: {
         theorem: { name: 'theorem', counter: 'theorem' }, lemma: { name: 'lemma', counter: 'lemma' },
@@ -300,6 +302,7 @@
       counters: { part: 0, chapter: 0, section: 0, subsection: 0, subsubsection: 0, paragraph: 0, figure: 0, table: 0, equation: 0, algorithm: 0, listing: 0, footnote: 0, page: 1,
         enumi: 0, enumii: 0, enumiii: 0, enumiv: 0, secnumdepth: 3, tocdepth: 3 },
       bib: {},
+      bibText: {}, // key → the label of \bibitem[label]{key}, where natbib isn't loaded
       bibNames: {}, // key → { short, year }, for \citet in numbered papers too
       quote: '&quot;',
       bibAY: {},  // key → { short, year } for natbib author-year entries
@@ -433,6 +436,8 @@
       s = out + s.slice(i);
     }
 
+    s = collectTitles(ctx, s);
+
     // Bibliography numbers are needed before any \cite is rendered. A natbib
     // label, \bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, …]{key} (as in a
     // .bbl file, sometimes wrapped in braces), makes the entry author-year.
@@ -442,10 +447,11 @@
       if (ctx.bib[key]) continue;
       ctx.bib[key] = Object.keys(ctx.bib).length + 1;
       const ay = natbibLabel(b[1]);
-      if (ay) ctx.bibNames[key] = ay;
+      if (ay) ctx.bibNames[key] = ay; else if (b[1]) ctx.bibText[key] = b[1];
     }
     // Author and year only if the document cites by them, and all entries can.
     ctx.citing = hx.citeStyle(hx.printing || s);
+    if (ctx.citing.nat) ctx.bibText = {};
     // The " of plain TeX's fonts is a closing quote; T1's and other engines' is straight.
     if (/\\documentclass/.test(hx.printing || s) && !/\\documentclass[^{}]*\{acmart\}|\\usepackage\s*\[[^\]]*T1[^\]]*\]\s*\{fontenc\}|\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:[^{}]*,)?\s*(?:fontspec|ctex|xeCJK|CJKutf8)/.test((hx.printing || s).replace(/(^|[^\\])%.*/g, '$1'))) ctx.quote = '”';
     if (ctx.citing.mode !== 'numbers' && (ctx.citing.mode !== 'authoryear' || Object.keys(ctx.bibNames).length === Object.keys(ctx.bib).length)) { ctx.bibAY = ctx.bibNames; if (!ctx.citing.mode) Object.assign(ctx.citing, { open: '(', close: ')' }); }
@@ -463,6 +469,7 @@
       const docEnd = s.indexOf('\\end{document}', bodyStart);
       s = s.slice(bodyStart, docEnd < 0 ? s.length : docEnd);
     }
+    s = s.replace(/\\hxauto\{(\w+)\}\{([^{}]*)\}/g, (m, k, v) => { ctx.autoNames[k] = v; return ''; });
     s = collectDefinitions(ctx, s);
 
     // TikZ is compiled by real TeX (TikZJax), so it leaves before math does.
@@ -557,6 +564,11 @@
         const cut = how === 'cref' && !ctx.cleveref.full && { figure: 'fig.', equation: 'eq.' }[l.type];
         if (cut) { const w = many ? cut.replace('.', 's.') : cut; return ctx.cleveref.capital ? w[0].toUpperCase() + w.slice(1) : w; }
         if (how === 'cref' && !ctx.cleveref.capital) one = one[0].toLowerCase() + one.slice(1);
+      }
+      if (how === 'auto' && !ctx.zh) { // hyperref's words, or what \sectionautorefname says
+        const given = ctx.autoNames[l.type];
+        if (given !== undefined) return plainText(ctx, given);
+        if (/^(?:sub)*section$|^(?:sub)?paragraph$|^item$|^footnote$|^part$/.test(l.type) && one) return one.toLowerCase();
       }
       if (!one || !many || ctx.zh) return one || '';
       return /y$/.test(one) ? one.slice(0, -1) + 'ies' : /ma$|x$/.test(one) ? one + (/x$/.test(one) ? 'es' : 's') : one + 's';
@@ -708,6 +720,7 @@
       for (let k = 0; k < skip[m[1]]; k++) { const g = readGroup(s, i); if (!g) break; i = g.end; }
       const body = readGroup(s, i);
       if (!body) continue;
+      if (/^(?:rotatebox|scalebox)$/.test(m[1]) && !/\\(?:includegraphics|begin|input|item)(?![a-zA-Z])/.test(body.content)) continue; // words: renderCommand
       const fit = m[1].startsWith('resizebox') || m[1] === 'adjustbox';
       // What the scaling comes to, for a printed page: w=0.9 of the line, s=0.8.
       const arg = readGroup(s, m.index + m[0].length), said = arg ? arg.content : '';
@@ -1140,6 +1153,7 @@
       const g = readGroup(tex, at);
       tex = tex.slice(0, x.index) + (g ? g.content.replace(/^\s*\$+|\$+\s*$/g, '').replace(/^\s*\\displaystyle/, '') + tex.slice(g.end) : tex.slice(at));
     }
+    tex = plainTeX(tex);
     tex = tex.replace(/\\(begin|end)\{flalign(\*?)\}/g, '\\$1{align$2}').replace(/\\qedhere(?![a-zA-Z])/g, '');
     tex = tex.replace(/\\(begin|end)\{([pbBvV])smallmatrix\*?\}(?:\[[^\]]*\])?/g, (m, be, k) => {
       const [l, r] = { p: '()', b: '[]', B: ['\\{', '\\}'], v: '||', V: ['\\|', '\\|'] }[k];
@@ -1180,6 +1194,22 @@
     } catch (e) {
       return '<code>' + esc(tex) + '</code>';
     }
+  }
+
+  // \pmatrix{a&b\cr c&d\cr} and \cases{…} of plain TeX.
+  function plainTeX(tex) {
+    if (!/\\(?:cr|cases|p?matrix|eqalign(?:no)?|displaylines)(?![a-zA-Z])/.test(tex)) return tex;
+    const ENV = { cases: 'cases', matrix: 'matrix', pmatrix: 'pmatrix', eqalign: 'aligned', eqalignno: 'aligned', displaylines: 'gathered' };
+    for (let x, k = 0, re = /\\(cases|p?matrix|eqalign(?:no)?|displaylines)\s*(?=\{)/g; k < 200 && (x = re.exec(tex)); k++) {
+      const g = readGroup(tex, x.index + x[0].length);
+      if (!g) break;
+      const rows = splitTopLevel(g.content, (s, i) => (/^\\cr(?![a-zA-Z])/.test(s.slice(i, i + 4)) ? 3 : 0)).map(r => r.trim());
+      if (!rows[rows.length - 1]) rows.pop();
+      const at = x[1] === 'eqalignno' ? rows.map(r => { const c = r.split('&'); return c.length > 2 ? `${c.slice(0, 2).join('&')}\\quad ${c.slice(2).join('')}` : r; }) : rows;
+      tex = `${tex.slice(0, x.index)}\\begin{${ENV[x[1]]}}${at.join('\\\\ ')}\\end{${ENV[x[1]]}}${tex.slice(g.end)}`;
+      re.lastIndex = x.index;
+    }
+    return tex.replace(/\\cr(?![a-zA-Z])/g, '\\\\ ');
   }
 
   // KaTeX's array knows l, c, r and rules: the hooks of the array package go,
@@ -1460,7 +1490,9 @@
           flush();
           joined = 'runin';
           if (line) para += `\u0005${line}\u0005`;
-          para += slot(ctx, '<strong class="latex-paragraph">' + renderInline(ctx, title.content) + '</strong> ', false);
+          const own = ctx.titles[m[2]];
+          para += slot(ctx, own && own.format !== undefined ? `<span class="latex-paragraph" style="font-weight:inherit">${titled(ctx, m[2], '', title.content).html}</span> `
+            : '<strong class="latex-paragraph">' + renderInline(ctx, title.content) + '</strong> ', false);
           continue;
         }
         flush();
@@ -1518,6 +1550,64 @@
   const plainText = (ctx, tex) => renderInline(ctx, tex).replace(/<[^>]*>|[\u0001\u0002\u0005][^\u0001\u0002\u0005]*[\u0001\u0002\u0005]/g, '')
     .replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" })[k]).trim();
 
+  // ── titlesec ──
+  // \titleformat{\section}[block]{format}{label}{sep}{before}[after],
+  // \titleformat*, \titlespacing, \titlelabel; sectsty's \sectionfont.
+  const TITLE_FONT = { part: '\\huge\\bfseries', chapter: '\\huge\\bfseries', section: '\\Large\\bfseries', subsection: '\\large\\bfseries' };
+  function collectTitles(ctx, s) {
+    if (!/\\(?:title(?:format|spacing|label)|(?:(?:sub)*section|allsections|paragraph|chapter)font)(?![a-zA-Z])/.test(s)) return s;
+    const re = /\\(titleformat|titlespacing|titlelabel|((?:sub)*section|allsections|paragraph|chapter)font)(?![a-zA-Z])\s*(\*?)/g, clean = (g) => stripMarks(g.content).trim();
+    let out = '', last = 0;
+    for (let m; (m = re.exec(s));) {
+      let i = m.index + m[0].length;
+      const need = m[1] === 'titleformat' ? (m[3] ? 2 : 5) : m[1] === 'titlespacing' ? 4 : 1, args = [], opts = {};
+      while (args.length <= need) { // an optional argument may stand before each, and after the last
+        const o = readOptional(s, i);
+        if (o && args.length) { opts[args.length] = clean(o); i = o.end; }
+        if (args.length === need) break;
+        const g = readArg(s, i);
+        if (!g || g.end <= i) break;
+        args.push(clean(g)); i = g.end;
+      }
+      if (args.length < need) continue;
+      const kinds = m[2] ? [m[2]] : [args[0].replace(/^\\/, '')], at = (k) => ctx.titles[k] || (ctx.titles[k] = {});
+      if (m[1] === 'titlelabel') ctx.titles.label = args[0];
+      else if (m[2]) for (const k of m[2] === 'allsections' ? ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph'] : kinds) at(k).format = (TITLE_FONT[k] || '\\bfseries') + args[0];
+      else if (m[1] === 'titlespacing') at(kinds[0]).space = args.slice(1);
+      else if (m[3]) at(kinds[0]).format = args[1];
+      else Object.assign(at(kinds[0].split(/[,\s]/)[0]), { shape: opts[1] || 'hang', format: args[1], label: args[2], sep: args[3], before: args[4], after: opts[5] || '' });
+      out += s.slice(last, m.index);
+      last = re.lastIndex = i;
+    }
+    return out + s.slice(last);
+  }
+  // A heading (or the title of a paragraph) in the format it was given.
+  function titled(ctx, kind, num, title) {
+    const t = ctx.titles[kind], RULE = /\\titlerule\*?(?:\s*\[[^\]]*\])?/g;
+    const label = t.label !== undefined ? t.label : ctx.titles.label !== undefined ? ctx.titles.label : '\\thetitle';
+    const before = t.before || '', after = t.after || '', format = t.format || '';
+    const align = /\\(?:centering|filcenter|center)(?![a-zA-Z])/.test(format) ? 'center' : /\\(?:raggedleft|filleft)(?![a-zA-Z])/.test(format) ? 'right' : 'left';
+    const bare = (x) => x.replace(RULE, '').replace(/\\(?:centering|raggedright|raggedleft|fil(?:center|left|right|last|inner)|vspace\*?\s*\{[^{}]*\})(?![a-zA-Z])/g, '');
+    const sep = t.sep === undefined ? (ctx.titles.label !== undefined ? '0pt' : '1em') : cssWidth(t.sep.replace(/\s*(?:plus|minus)[^]*/, '')) || '0pt';
+    const own = t.shape === 'display';
+    const words = /#1/.test(before) ? bare(before).replace(/#1/g, () => title) : `${bare(before)}{${title}}`;
+    const mark = num && t.label === undefined && ctx.titles.label === undefined ? numberAs(ctx, kind, num) : num && label.trim() ? renderInline(ctx, bare(label).replace(/\\thetitle(?![a-zA-Z])/g, `\\the${kind}`)) : '';
+    const inner = (mark ? `<span class="latex-secnum" style="${own ? `display:block;margin:0 0 ${sep}` : `margin-right:${sep}`}">${mark}</span>` : '') + renderInline(ctx, words) + (bare(after).trim() ? renderInline(ctx, bare(after)) : '');
+    const rule = (x) => ((x.match(RULE) || []).length ? '<span class="latex-title-rule"></span>' : '');
+    const html = rule(format) + rule(before + label) + renderInline(ctx, `${bare(format)}\uE000`).replace('\uE000', () => inner) + rule(after);
+    let style = t.format === undefined ? '' : `font:inherit;line-height:1.25;text-transform:none;text-align:${align}`;
+    if (t.space && kind !== 'paragraph') {
+      const len = (x) => { const star = /^\*\s*([\d.]+)/.exec(x || ''); return star ? `${star[1]}ex` : signedWidth((x || '').replace(/\s*(?:plus|minus|\\@?plus|\\@?minus)[^]*/, '')); };
+      const [left, above, below] = t.space.map(len);
+      if (above) style += `;margin-top:${above}`;
+      if (below) style += `;margin-bottom:${below}`;
+      if (left && parseFloat(left)) style += `;margin-left:${left}`;
+    }
+    return { html, style: style.replace(/^;/, '') };
+  }
+
+  // The number of a heading as the paper's class writes it.
+  const numberAs = (ctx, kind, num) => (ctx.dialect.number && !(ctx.appendix && ctx.dialect.formats && kind === 'section') ? ctx.dialect.number(num, kind, ctx.counters[kind]) : num);
   function renderHeading(ctx, kind, starred, title, rest) {
     const deep = ctx.chapters ? 1 : 0;
     const level = { part: 2, chapter: 2, section: 2 + deep, subsection: 3 + deep, subsubsection: 4 + deep }[kind];
@@ -1534,8 +1624,15 @@
     // Without a number, a reference to it shows its title.
     if (lbl) ctx.labels[lbl[1].trim()] = num ? { num, type, title: words } : { num: plainText(ctx, title), type: 'title', title: words };
     ctx.currentRef = num ? { num, type, title: words } : null;
-    return `<h${level}${id ? ` id="${esc(id)}"` : ''}>` +
-      (num ? `<span class="latex-secnum">${ctx.dialect.number && !(ctx.appendix && ctx.dialect.formats && kind === 'section') ? ctx.dialect.number(num, kind, ctx.counters[kind]) : num}</span>` : '') +
+    let space = '';
+    if (ctx.titles[kind] || (ctx.titles.label !== undefined && num)) {
+      if (!ctx.titles[kind]) ctx.titles[kind] = { format: TITLE_FONT[kind] || '\\bfseries' };
+      const t = titled(ctx, kind, num, title);
+      if (ctx.titles[kind].format !== undefined) return `<h${level}${id ? ` id="${esc(id)}"` : ''} class="latex-titled" style="${t.style}">${t.html}</h${level}>`;
+      space = t.style ? ` style="${t.style}"` : '';
+    }
+    return `<h${level}${id ? ` id="${esc(id)}"` : ''}${space}>` +
+      (num ? `<span class="latex-secnum">${numberAs(ctx, kind, num)}</span>` : '') +
       words + `</h${level}>`;
   }
 
@@ -1960,8 +2057,25 @@
   function cssWidth(w) {
     const rel = /^\s*([\d.]*)\s*\\(linewidth|textwidth|columnwidth|hsize)/.exec(w);
     if (rel) return Math.floor(parseFloat(rel[1] || '1') * 1000 + 1e-6) / 10 + '%';
-    const abs = /^\s*([\d.]+)\s*(cm|mm|in|pt|em|px)\s*$/.exec(w);
+    const abs = /^\s*([\d.]+)\s*(cm|mm|in|pt|em|ex|pc|px)\s*$/.exec(w);
     return abs ? abs[1] + abs[2] : '';
+  }
+
+  const signedWidth = (w) => { const m = /^\s*-/.test(w), v = cssWidth(w.replace(/^\s*[-+]/, '')); return v && !/%/.test(v) ? (m ? '-' : '') + v : ''; };
+  // \makebox[w][l]{…} and its kin around words.
+  function boxed(name, dim, opts, inner) {
+    const span = (cls, style, x) => `<span class="${cls}"${style ? ` style="${style}"` : ''}>${x}</span>`;
+    if (name === 'raisebox') { const up = signedWidth(dim); return up && parseFloat(up) ? span('latex-raise', `bottom:${up}`, inner) : inner; }
+    if (name === 'reflectbox') return span('latex-reflect', '', inner);
+    if (name === 'scalebox') { const by = parseFloat(dim); return by > 0 && by !== 1 ? span('latex-scale', `font-size:${by}em`, inner) : inner; }
+    if (name === 'rotatebox') {
+      const by = ((Math.round(parseFloat(dim)) || 0) % 360 + 360) % 360;
+      return by === 90 ? span('latex-turn latex-turn-up', '', inner) : by === 270 ? span('latex-turn', '', inner) : by ? span('latex-reflect', `transform:rotate(${-by}deg)`, inner) : inner;
+    }
+    if (name === 'parbox') return inner;
+    const w = opts[0] ? cssWidth(opts[0]) : '', cls = name === 'framebox' ? 'latex-fbox' : '';
+    if (!w) return cls ? span(cls, '', inner) : inner;
+    return span(`latex-mbox${{ l: ' latex-mbox-l', r: ' latex-mbox-r' }[opts[1]] || ''}${cls && ' ' + cls}`, `width:${w}`, inner);
   }
 
   // algorithmicx / algpseudocode: \State, \If{…}, \For{…}, \Function{…}{…} …
@@ -2161,7 +2275,7 @@
       const key = readGroup(raw, o ? o.end : 0);
       if (!key) return '';
       const k = key.content.trim();
-      const num = ctx.bibAY[k] ? (ctx.citing.mode === 'named' ? `[${renderInline(ctx, ctx.bibAY[k].short)}, ${renderInline(ctx, ctx.bibAY[k].year)}] ` : '') : `<span class="latex-bib-num">[${ctx.bib[k]}]</span>`;
+      const num = ctx.bibAY[k] ? (ctx.citing.mode === 'named' ? `[${renderInline(ctx, ctx.bibAY[k].short)}, ${renderInline(ctx, ctx.bibAY[k].year)}] ` : '') : `<span class="latex-bib-num">[${ctx.bibText[k] ? renderInline(ctx, ctx.bibText[k]) : ctx.bib[k]}]</span>`;
       return `<li id="${esc(ctx.uid + '-bib-' + k)}"${lines[n] ? ` data-line="${lines[n]}"` : ''}>${num}` +
         renderInline(ctx, raw.slice(key.end).trim()) + '</li>';
     }).join('');
@@ -2820,7 +2934,9 @@
       }
       case 'rule': {
         const o = readOptional(s, end), a = readGroup(s, o ? o.end : end), b = a && readGroup(s, a.end); if (!b) break;
-        return { html: '', end: b.end };
+        const w = cssWidth(a.content), h = cssWidth(b.content), up = o ? signedWidth(o.content) : '';
+        if (!parseFloat(w) || !parseFloat(h) || /%/.test(h)) return { html: '', end: b.end }; // a strut
+        return { html: `<span class="latex-rulebox" style="width:${w};height:${h}${up ? `;vertical-align:${up}` : ''}"></span>`, end: b.end };
       }
       case 'doi': case 'Url': {
         const g = readGroup(s, end); if (!g) break;
@@ -2834,14 +2950,20 @@
         const at = n >= 182 && n <= 191 ? 0x2776 + n - 182 : n >= 172 && n <= 181 ? 0x2460 + n - 172 : n >= 192 && n <= 201 ? 0x2780 + n - 192 : n >= 33 && n <= 126 ? 0x2701 + n - 33 : 0;
         return { html: at ? String.fromCodePoint(at) : '', end: g.end };
       }
-      case 'raisebox': case 'parbox': case 'makebox': case 'framebox': case 'rotatebox': case 'scalebox': {
-        const dims = { raisebox: 1, parbox: 1, rotatebox: 1, scalebox: 1 }[name] || 0;
-        const skipOpts = () => { for (let o; (o = readOptional(s, end));) end = o.end; };
-        skipOpts();
-        for (let k = 0; k < dims; k++) { const g = readGroup(s, end); if (!g) break; end = g.end; }
-        skipOpts();
+      case 'raisebox': case 'parbox': case 'makebox': case 'framebox': case 'rotatebox': case 'scalebox': case 'reflectbox': {
+        const opts = [];
+        const options = () => { for (let o; (o = readOptional(s, end));) { opts.push(o.content.trim()); end = o.end; } };
+        options();
+        let dim = '';
+        if (/^(?:raise|par|rotate|scale)box$/.test(name)) { const g = readGroup(s, end); if (!g) break; dim = g.content.trim(); end = g.end; }
+        options();
         const g = readGroup(s, end); if (!g) return { html: '', end };
-        return { html: renderInline(ctx, g.content), end: g.end };
+        const inner = renderInline(ctx, g.content);
+        return { html: boxed(name, dim, opts, inner), end: g.end };
+      }
+      case 'marginpar': case 'marginnote': {
+        const o = readOptional(s, end), g = readGroup(s, o ? o.end : end); if (!g) break;
+        return { html: `<span class="latex-marginpar">${renderInline(ctx, g.content)}</span>`, end: g.end };
       }
       case 'footnotemark': {
         const o = readOptional(s, end);
@@ -2964,14 +3086,14 @@
           else html = `${open}${pre}${keys.map(k => L(k, yearOf(k))).join(sep)}${N}${close}`; // citeyearpar
           return { html: `<span class="latex-cite latex-cite-ay">${html}</span>`, end: a.end };
         }
-        const link = (k) => `<a class="latex-cite-link" href="#${href(k)}">${ctx.bib[k] || esc(k)}</a>`;
+        const link = (k) => `<a class="latex-cite-link" href="#${href(k)}">${ctx.bibText[k] ? renderInline(ctx, ctx.bibText[k]) : ctx.bib[k] || esc(k)}</a>`;
         const note = post ? ', ' + post : '', before = o2 && how.nat && o.content.trim() ? renderInline(ctx, o.content) + ' ' : '';
         const known = how.sort ? keys.filter(k => ctx.bib[k]).sort((x, y) => ctx.bib[x] - ctx.bib[y]).concat(keys.filter(k => !ctx.bib[k])) : keys;
         // Three numbers in a row or more are a range.
         const parts = [];
         for (let i = 0; i < known.length;) {
           let j = i;
-          while (how.compress && ctx.bib[known[j + 1]] === ctx.bib[known[j]] + 1) j++;
+          while (how.compress && !ctx.bibText[known[j]] && ctx.bib[known[j + 1]] === ctx.bib[known[j]] + 1) j++;
           if (j - i > 1) { parts.push([link(known[i]), link(known[j])]); i = j + 1; } else parts.push([link(known[i++])]);
         }
         // \citet and its kind name the authors in numbered papers too.
@@ -3007,10 +3129,12 @@
       let body = macro.body;
       for (let k = 1; k <= macro.nargs; k++) {
         const a = readArg(s, end);
-        body = body.split('#' + k).join(a.content);
+        if (body.length + a.content.length < 1e5) body = body.split('#' + k).join(a.content);
         end = a.end;
       }
-      return { html: renderInline(ctx, body), end };
+      if (ctx.nested > 60 || (ctx.ran = (ctx.ran || 0) + 1) > 20000) return { html: '', end }; // it calls itself
+      ctx.nested = (ctx.nested || 0) + 1;
+      try { return { html: renderInline(ctx, body), end }; } finally { ctx.nested--; }
     }
 
     if (DROP_ARGS[name] != null) {

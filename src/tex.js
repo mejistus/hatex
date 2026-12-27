@@ -40,7 +40,7 @@
   const PICTURE = /^(?:tikzpicture|tikzcd)$/;
   const MATH = /^(?:equation|align|gather|multline|eqnarray|alignat|flalign|displaymath|math)\*?$/;
   // Redefining these changes TeX's page, not the text.
-  const KEEP = /^(?:the[a-zA-Z]+|(?:sub)*(?:section|paragraph)|cite[a-z]*|(?:eq|auto|c|C|page)?ref|label|caption|footnote|includegraphics|item|begin|end|maketitle|title|author|date|and|thanks|(?:abstract|ref|bib|figure|table|contents|appendix|algorithm|proof|section|equation)name|arraystretch|baselinestretch|(?:top|bottom|text|floatpage|dbltop)fraction|(?:head|foot)rulewidth|qedsymbol|label(?:item|enum)[iv]+|input|include|bibliography|url|href|algorithmic[a-z]+|bibfont|topfraction|UrlFont|do|par|footnoterule|normalsize|small|footnotesize|vec|\W)$/;
+  const KEEP = /^(?:the[a-zA-Z]+|(?:sub)*(?:section|paragraph)|cite[a-z]*|(?:eq|auto|c|C|page)?ref|label|caption|footnote|includegraphics|item|begin|end|maketitle|title|author|date|and|thanks|(?:abstract|ref|bib|figure|table|contents|appendix|algorithm|proof|section|equation)name|arraystretch|baselinestretch|(?:top|bottom|text|floatpage|dbltop)fraction|(?:head|foot)rulewidth|qedsymbol|label(?:item|enum)[iv]+|input|include|bibliography|url|href|algorithmic[a-z]+|bibfont|topfraction|UrlFont|do|par|footnoterule|normalsize|small|footnotesize|\W)$/;
   // Commands the macro engine knows too, that the renderer reads itself.
   const NATIVE = /^(?:begin|end|relax|ignorespaces|unskip|begingroup|endgroup|empty|space)$/;
   const lines = (s) => (s.match(/\n/g) || []).length;
@@ -147,7 +147,7 @@
     // Notes a macro. Says whether KaTeX may read the definition too: it takes
     // the last one for the whole paper, so only a macro's first will do.
     function define(name, nargs, dflt, body, renew) {
-      if (renew && KEEP.test(name)) return true;
+      if (renew && KEEP.test(name)) return !/\\@startsection(?![a-zA-Z])/.test(body);
       const flatBody = flat(body), was = macros[name];
       if (was && !was.g && was.body === flatBody && was.nargs === nargs) return false;
       const made = { nargs, dflt, body: flatBody };
@@ -161,6 +161,15 @@
       return !again;
     }
     const seen = new Set();
+    // \renewcommand\section{\@startsection{section}{1}{indent}{above}{below}{style}},
+    // as classes write it: the same as titlesec's way of saying it.
+    function heading(name, body) {
+      const at = body.search(/\\@startsection/), g = [];
+      if (at < 0 || !/^(?:sub)*(?:section|paragraph)$/.test(name)) return '';
+      for (let e = at + 14, k = 0; k < 6; k++) { const a = argAt(body, e); if (!a) return ''; g.push(a.text.trim()); e = a.end; }
+      const len = (t) => t.replace(/^\\z@.*/, '0pt').replace(/\s*\\?@?(?:plus|minus)[^]*$/, '').replace(/\\p@/, 'pt').replace(/^-/, '');
+      return `\\titleformat*{\\${name}}{${flat(g[5])}}\\titlespacing*{\\${name}}{${len(g[2])}}{${len(g[3])}}{${/^-/.test(g[4]) ? '0pt' : len(g[4])}}`;
+    }
 
     // The branch of \if… … \else … \fi to keep, from just after the condition.
     function branches(s, i) {
@@ -196,6 +205,17 @@
         re.lastIndex = x.index;
       }
       return t;
+    }
+    // A picture is left to TeX, which gets the definitions the paper shows.
+    // Macros made on the way (\edef, \let, \foreach, a second \renewcommand)
+    // go into the picture that uses them.
+    function picture(t) {
+      const defs = [...new Set((t.match(/\\[a-zA-Z]+/g) || []).map(x => x.slice(1)))].filter(k => macros[k] && xmath.has(k) && !G.isIf(k)).map(k => {
+        const d = macros[k], body = d.toks ? G.join(d.toks) : d.body;
+        return d.prim ? `\\let\\${k}\\${d.prim} ` : d.list || d.params || d.reg || d.chr || d.dflt || /@/.test(body) ? '' : `\\def\\${k}${Array.from({ length: d.nargs || 0 }, (x, n) => '#' + (n + 1)).join('')}{${body}}`;
+      }).join('');
+      const head = defs && /^\\begin\s*\{tikzpicture\}\s*(?:\[(?:[^\[\]]|\[[^\]]*\])*\])?/.exec(t);
+      return head ? head[0] + defs + t.slice(head[0].length) : t;
     }
     // \if… … \else … \fi from `from` on: what is kept of it.
     function conditional(s, from, name, at, inner) {
@@ -259,6 +279,12 @@
           return true;
         };
         if (name.startsWith('hxo')) { copy(at); continue; }
+        if (name === 'ExplSyntaxOn') { // all of it is run
+          const stop = /\\ExplSyntaxOff(?![a-zA-Z])/.exec(s.slice(at)), end = stop ? at + stop.index + 14 : s.length;
+          try { put(G.all(s.slice(at, end)).text, end); } catch (error) { broken(name, error); put('', end); }
+          G.letters = false;
+          continue;
+        }
         if (name === 'makeatletter' || name === 'makeatother') { G.letters = name === 'makeatletter'; put('', at); continue; }
 
         if (name === '(' || name === '[') {
@@ -275,7 +301,7 @@
           if (name === 'begin' && (VERBATIM.test(env) || PICTURE.test(env) || MATH.test(env))) {
             const close = s.indexOf(`\\end{${env}}`, g.end);
             // The end may be a macro: \newcommand{\ee}{\end{equation}}.
-            if (close >= 0) { const stop = close + env.length + 6; if (MATH.test(env)) put(formula(s.slice(from, stop)), stop); else copy(stop); }
+            if (close >= 0) { const stop = close + env.length + 6; if (MATH.test(env)) put(formula(s.slice(from, stop)), stop); else if (PICTURE.test(env)) put(picture(s.slice(from, stop)), stop); else copy(stop); }
             else {
               const by = Object.keys(macros).find(k => /^[a-zA-Z]+$/.test(k) && macros[k].body && macros[k].body.includes(`\\end{${env}}`) && new RegExp(`\\\\${k}(?![a-zA-Z])`).test(s.slice(g.end)));
               copy(by ? g.end + new RegExp(`\\\\${by}(?![a-zA-Z])`).exec(s.slice(g.end)).index : g.end);
@@ -329,7 +355,7 @@
           const id = n.text.trim().replace(/^\\/, '');
           if (name === 'providecommand' && G.known(id)) { put('', body.end); continue; }
           const both = /^[a-zA-Z]+$/.test(id) ? define(id, count ? parseInt(count.text, 10) || 0 : 0, dflt ? dflt.text : null, body.text, name === 'renewcommand' || name === 'providecommand') : !/@/.test(id) || (define(id, count ? parseInt(count.text, 10) || 0 : 0, dflt ? dflt.text : null, body.text), false);
-          if (both) copy(body.end); else put('', body.end);
+          if (both) copy(body.end); else put(heading(id, body.text), body.end);
           continue;
         }
         if (/^(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand$/.test(name)) {
@@ -378,7 +404,7 @@
           const h = /^\s*\\([a-zA-Z]+)((?:#\d)*)\s*(?=\{)/.exec(s.slice(at, at + 200));
           const body = h && groupAt(s, at + h[0].length);
           if (body && !(h[1] in macros && macros[h[1]].g)) {
-            if (define(h[1], h[2].length / 2, null, body.text, true)) copy(body.end); else put('', body.end);
+            if (define(h[1], h[2].length / 2, null, body.text, true)) copy(body.end); else put(heading(h[1], body.text), body.end);
             continue;
           }
         }
@@ -566,9 +592,34 @@
           const a = groupAt(s, at), b = a && groupAt(s, a.end);
           if (b && /^\s*(?:https?:|www\.)/.test(b.text)) { put(`\\par\\textbf{${a.text}} --- \\url{${b.text.trim()}}\\par `, b.end); continue; }
         }
-        if (name === 'centerline') {
-          const g = groupAt(s, at);
-          if (g) { again(`\\begin{center}${g.text}\\end{center}`, g.end); continue; }
+        if (/^(?:center|left|right)line$/.test(name)) {
+          const g = groupAt(s, at), as = { centerline: 'center', leftline: 'flushleft', rightline: 'flushright' }[name];
+          if (g) { again(`\\begin{${as}}${g.text}\\end{${as}}`, g.end); continue; }
+        }
+        // ── Plain TeX's boxes and tables ──
+        if (/^(?:hbox|vbox|vtop|raise|lower)$/.test(name)) {
+          const dim = /^\s*(to|spread)?\s*(-?[\d.]*\s*(?:true)?\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp|\\[a-zA-Z]+))\s*/.exec(s.slice(at, at + 60));
+          if (/box|vtop/.test(name)) {
+            const g = dim && dim[1] ? groupAt(s, at + dim[0].length) : name === 'hbox' ? null : groupAt(s, at);
+            if (g) {
+              const l = /\\h(?:fil+|ss)(?![a-zA-Z])/.test(g.text.trim().slice(0, 8)), r = /\\h(?:fil+|ss)\s*$/.test(g.text);
+              const text = g.text.replace(/^\s*\\h(?:fil+|ss)(?![a-zA-Z])|\\h(?:fil+|ss)\s*$/g, '');
+              again(name === 'hbox' ? (dim[1] === 'to' ? `\\makebox[${dim[2]}][${l && r ? 'c' : l ? 'r' : 'l'}]{${text}}` : `\\mbox{${text}}`) : `{${g.text}}`, g.end);
+              continue;
+            }
+          } else if (dim && !dim[1]) {
+            const box = /^\\[hv]box\s*(?=\{)/.exec(s.slice(at + dim[0].length)), g = box && groupAt(s, at + dim[0].length + box[0].length);
+            const by = name === 'raise' ? dim[2] : /^-/.test(dim[2]) ? dim[2].slice(1) : '-' + dim[2];
+            if (g) { again(`\\raisebox{${by}}{${g.text}}`, g.end); continue; }
+          }
+        }
+        if (name === 'halign') {
+          const to = /^\s*to\s*[\d.]*\s*(?:[a-z]{2}|\\[a-zA-Z]+)\s*/.exec(s.slice(at, at + 60)), g = groupAt(s, at + (to ? to[0].length : 0));
+          if (g) {
+            const rows = g.text.split(/\\cr(?:cr)?(?![a-zA-Z])/), cols = rows.shift().split('&').map(c => { const [a, b] = c.split('#'); return /\\hfil/.test(a) ? (/\\hfil/.test(b || '') ? 'c' : 'r') : 'l'; });
+            again(`\\begin{tabular}{${cols.join('')}}${rows.map(r => r.replace(/\\noalign\s*\{\s*\\hrule[^{}]*\}/g, '\\hline ')).join('\\\\')}\\end{tabular}`, g.end);
+            continue;
+          }
         }
         if (name === 'verb' || name === 'lstinline') {
           const h = /^\*?(?:\[[^\]]*\])?([^a-zA-Z\s])/.exec(s.slice(at));
@@ -641,7 +692,11 @@
       return [args, at];
     }
 
-    return settle(run(src, 0));
+    const made = run(src, 0);
+    // \autoref's words, however they were set.
+    const auto = Object.keys(macros).map(k => [/^([a-zA-Z]+)autorefname$/.exec(k), macros[k]]).filter(([k, d]) => k && d && !d.nargs)
+      .map(([k, d]) => { const t = d.prim ? (macros[d.prim] || {}).body : d.body || (d.toks || []).join(''); return t && !/[{}]/.test(t) ? `\\hxauto{${k[1]}}{${t}}` : ''; }).join('');
+    return settle(auto ? made.replace(/\\begin\s*\{document\}|$/, (m) => m + auto) : made);
   }
 
   const XSPACE = '\u0006';

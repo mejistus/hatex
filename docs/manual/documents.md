@@ -198,6 +198,18 @@ As in TeX, the spaces after a control word are dropped: `\ldots and` gives "…a
 | `flushright` | Right-aligned content (in [vertical text](vertical-chinese.md), the foot of the column) |
 | `flushleft` | Content as usual |
 
+## How headings look
+
+`\titleformat`, `\titleformat*`, `\titlespacing` and `\titlelabel` of titlesec, `\sectionfont` and its kin of sectsty, and `\renewcommand{\section}{\@startsection…}` set the headings:
+
+```latex
+\titleformat{\section}[block]{\normalfont\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\centering\scshape}{\Roman{subsection}.}{.5em}{}[\titlerule]
+\titlespacing*{\section}{0pt}{3ex}{1ex}
+```
+
+They hold for the whole document.
+
 ## Macros
 
 ```latex
@@ -211,10 +223,25 @@ As in TeX, the spaces after a control word are dropped: `\ldots and` gives "…a
 
 - Macros work in text and in maths. In maths they are handed to KaTeX as macros; in text they are expanded, and the expansion is rendered.
 - Up to 9 arguments, `#1` … `#9`. The first may have a default, `\newcommand{\x}[2][0]{…}`.
-- `\def` works for macros without parameters (`\def\eps{\varepsilon}`). A `\def` with a parameter text (`\def\f#1{…}`) is not supported.
-- `\newcommand`, `\renewcommand` and `\providecommand` are handled alike: the last definition wins.
+- `\def` takes any parameter text TeX does: `\def\f#1{…}`, `\def\pair(#1,#2){…}`, `\def\until#1\stop{…}`.
+- A definition holds from where it stands to the end of its group, as in TeX, and `\providecommand` leaves a command that exists alone.
 - Macros that a TikZ picture uses are passed into the picture; see [TikZ](tikz.md#what-a-picture-can-see).
 - `\newenvironment` and `\newtcolorbox` define environments, `\iffalse … \fi`, `\newif` and `\newtoggle` choose what is shown, and `\newacronym` and `\DeclareAcronym` work with `\ac` and `\gls`.
+
+### Macros that program TeX
+
+HaTeX has a macro engine of its own (`src/gullet.js`), which works on tokens as TeX's does. It runs:
+
+| | |
+|---|---|
+| TeX | `\def`, `\edef`, `\gdef`, `\xdef`, `\let`, `\futurelet`, `\csname`, `\expandafter`, `\noexpand`, `\the`, `\string`, `\romannumeral`, `\uppercase`, `\aftergroup`, every `\if…` with `\else`, `\or`, `\unless`, `\loop … \repeat`, `\count`, `\dimen` and `\toks` registers with `\advance`, `\multiply`, `\divide`, `\numexpr`, `\dimexpr` |
+| LaTeX's own | names with `@` after `\makeatletter`, `\@ifnextchar`, `\@ifstar`, `\@for`, `\@tfor`, `\@namedef`, `\@nameuse`, `\@ifundefined`, `\g@addto@macro`, `\@startsection`, saved boxes |
+| xparse | every argument type, `\SplitList`, `\SplitArgument`, `\IfNoValueTF`, `\IfBooleanTF`, `\IfBlankTF` |
+| etoolbox, ifthen | tests, toggles, booleans, lists, `\csdef`, `\appto`, `\patchcmd`, `\ifthenelse`, `\whiledo` |
+| pgffor, pgfmath | `\foreach` with `...`, pairs, `count`, `evaluate`, `remember`; `\pgfmathsetmacro`, `\pgfmathparse` |
+| others | xstring, keyval (`\define@key`, `\setkeys`), xargs, environ, multido, and the common functions of expl3 between `\ExplSyntaxOn` and `\ExplSyntaxOff` |
+
+What each prints is tested against pdfLaTeX. A macro that never ends is given up after a while and reported to `onError`.
 
 ### Definitions of other packages
 

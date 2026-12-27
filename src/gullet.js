@@ -33,7 +33,7 @@
     'sum int frac sqrt left right mathbf mathrm mathcal mathit text par relax hbox vbox centering tiny scriptsize footnotesize small normalsize large Large LARGE huge Huge LaTeX TeX ldots dots cdot times quad qquad hfill vfill newpage clearpage ' +
     'tabcolsep textwidth linewidth columnwidth bibliography url href footnotemark footnotetext space protect appendix abstractname figurename tablename refname thesection thepage hline multicolumn verb S P bar hat vec tilde').split(' '));
 
-  const isWord = (t) => t.length > 1 && t[0] === '\\' && /[a-zA-Z@]/.test(t[1]);
+  const isWord = (t) => t.length > 1 && t[0] === '\\' && /[a-zA-Z@_]/.test(t[1]) && t !== '\\_';
   const isCs = (t) => t !== undefined && t.length > 1 && t[0] === '\\';
   const NOVALUE = '\\-NoValue-';
   const roman = (n) => hx.packages.countAs('roman', n);
@@ -52,8 +52,12 @@
   // One token of s from i: [token, next i]. After a control word its spaces go.
   function read(s, i, letters) {
     const c = s[i];
+    if (letters === 'expl') {
+      if (c === ' ' || c === '\t' || c === '\n') { let k = i; while (/\s/.test(s[k] || '')) k++; return [null, k]; }
+      if (c === '~') return [' ', i + 1];
+    }
     if (c === '\\') {
-      const re = letters ? /[a-zA-Z@]+/y : /[a-zA-Z]+/y;
+      const re = letters === 'expl' ? /[a-zA-Z@_:]+/y : letters ? /[a-zA-Z@]+/y : /[a-zA-Z]+/y;
       re.lastIndex = i + 1;
       const m = re.exec(s);
       if (!m) {
@@ -187,6 +191,8 @@
         const [t, i] = read(src.s, at, letters || atWord(src.s, at));
         src.i = i;
         if (t === null) continue;
+        // Not as TeX does it, but \makeatletter in an argument is meant.
+        if (t === '\\makeatletter') letters = true; else if (t === '\\makeatother') letters = false;
         if (isUrl(t)) { src.url = true; src.deep = 0; }
         else if (src.url) { if (t === '{') src.deep++; else if (t === '}' && --src.deep <= 0 && !/^\s*\{/.test(src.s.slice(i, i + 9))) src.url = false; }
         last = { t, at };
@@ -195,6 +201,97 @@
       return undefined;
     }
     // \foo@bar without \makeatletter is one name when the paper made it.
+    // The rest of an \ExplSyntaxOn … \ExplSyntaxOff: l3 by its own names.
+    function expl(key) {
+      const m = /^(.+?):(\w*)$/.exec(key);
+      if (!m) return false;
+      let base = m[1].replace(/_protected|_nopar/g, ''), sig = m[2];
+      const V = (t) => { const d = isCs(t[0]) && macros[t[0].slice(1)]; return d ? (d.reg ? [...String(d.v)] : bodyOf(d).slice()) : t; };
+      // The arguments, each as its letter says.
+      const take = (n = sig.replace(/[TFpw]/g, '').length) => Array.from({ length: n }, (x, k) => { const c = sig[k], a = c === 'c' ? ['\\' + words(arg())] : arg(); return c === 'V' || c === 'o' ? V(a) : c === 'x' || c === 'e' || c === 'f' ? expanded(a) : c === 'v' ? V(['\\' + join(a)]) : a; });
+      const branch = (v) => { if (/TF$/.test(sig)) either(v); else { const a = arg(); if (/T$/.test(sig) ? v : !v) push(a); } return true; };
+      const at = (t) => t[0].slice(1), glob = /_g(?:set|put|clear|zero|incr|decr|add|sub|concat|remove|pop|reverse)/.test(base);
+      base = base.replace(/_g(set|put|clear|zero|incr|decr|add|sub|concat|remove|pop|reverse)/, '_$1');
+      const store = (t, toks, more) => set(macros, at(t), { nargs: 0, dflt: null, toks, body: join(toks), g: true, ...more }, glob);
+      const count = (t, v) => set(macros, at(t), { reg: 'count', v, g: true }, glob), now = (t) => (macros[at(t)] || {}).v || 0;
+      const value2 = (t) => within(t, () => expression(int, true));
+      const itemsOf = (t) => (isCs(t[0]) && t.length === 1 ? (macros[at(t)] || {}).items || [] : commas(t));
+      const list = (t, items) => store(t, items.flatMap((x, k) => (k ? [',', ...x] : x)), { items });
+      const each = (items, f) => { push(items.flatMap((x, k) => fill(f, [x, [...String(k + 1)]]))); return true; };
+      if (/^cs_(?:new|set|gset|generate_from_arg_count)$/.test(base)) {
+        if (sig[1] === 'p') { const k = sig[0] === 'c' ? words(arg()) : cs(), pat = []; for (let t; (t = next()) !== undefined && t !== '{';) pat.push(t); let toks = group(); if (sig[2] === 'x' || sig[2] === 'e') toks = expanded(toks); const parts = pattern(pat), plain = !parts[0].length && parts.slice(1).every(x => !x.length); set(macros, k, { nargs: parts.length - 1, dflt: null, params: plain ? null : parts, toks, body: join(toks), g: true }, true); } else { const k = sig[0] === 'c' ? words(arg()) : cs(), toks = arg(), n = (/:(\w*)$/.exec(k) || ['', ''])[1].replace(/[TFpw]/g, '').length; set(macros, k, { nargs: n, dflt: null, toks, body: join(toks), g: true }, true); }
+        return true;
+      }
+      if (/^cs_(?:set|gset|new)_eq$/.test(base)) { const [a, b] = take(); letTo(at(a), b[0], true); return true; }
+      if (base === 'cs_generate_variant') { take(); return true; }
+      if (/^cs_if_exist(?:_p)?$/.test(base)) { const [a] = take(); return branch(meaning(a[0]) !== 'undefined'); }
+      const type = /^(tl|str|int|bool|seq|clist|dim|fp|prop|box|coffin|msg|keys|group|exp|use|prg|token|regex|scan|quark|if|else|fi)(?:_(.*))?$/.exec(base);
+      if (!type) return false;
+      const [, kind, what = ''] = type;
+      if (kind === 'group') { if (what === 'begin') open('\\hx'); else push(close('\\hx')); return true; }
+      if (kind === 'use') { const a = take(); if (what === 'none' || what === 'none_delimit_by_q_stop') return true; const m2 = /^i+$/.test(what) ? what.length : 0; push(what === '' ? (sig === 'c' ? a[0] : a.flat()) : m2 ? a[m2 - 1] || [] : []); return true; }
+      if (kind === 'exp') { if (what === 'args') { const f = next(), a = take(sig.length - 1 < 0 ? 0 : 0); sig = sig.slice(1); const got = take(sig.length); push([f, ...got.flatMap(braces)]); void a; return true; } if (what === 'not') { push(arg()); return true; } return false; }
+      if (kind === 'msg' || kind === 'keys' || kind === 'regex' || kind === 'coffin') { take(); if (/[TF]$/.test(sig)) return branch(false); return true; }
+      if (kind === 'prg' && /^replicate/.test(what)) { const [n, t] = take(); const v = within(n, () => expression(int, true)), all = []; for (let k = 0; k < Math.min(v, 1e4); k++) all.push(...t); push(all); return true; }
+      if (kind === 'tl' || kind === 'str') {
+        const has = (a) => (sig[0] === 'N' ? V(a) : a), same = (a, b) => join(a) === join(b);
+        if (what === 'new' || /^(?:clear|clear_new)$/.test(what)) { const [t] = take(); store(t, []); return true; }
+        if (what === 'const' || what === 'set') { const [t, v] = take(); store(t, v); return true; }
+        if (what === 'set_eq') { const [t, v] = take(); store(t, V(v)); return true; }
+        if (/^put_(?:left|right)$/.test(what)) { const [t, v] = take(); store(t, what === 'put_left' ? [...v, ...V(t)] : [...V(t), ...v]); return true; }
+        if (what === 'use' || what === 'to_str') { const [t] = take(); push(V(t)); return true; }
+        if (/^if_empty(?:_p)?$/.test(what)) { const [a] = take(); return branch(!has(a).length); }
+        if (/^if_(?:blank|novalue)(?:_p)?$/.test(what)) { const [a] = take(); return branch(what.includes('novalue') ? a[0] === NOVALUE : !trim(a).length); }
+        if (/^if_eq(?:_p)?$/.test(what)) { const [a, b] = take(); return branch(sig[0] === 'N' ? same(V(a), V(b)) : same(a, b)); }
+        if (/^if_in$/.test(what)) { const [a, b] = take(); return branch(join(has(a)).includes(join(b))); }
+        if (/^if_exist(?:_p)?$/.test(what)) { const [a] = take(); return branch(meaning(a[0]) !== 'undefined'); }
+        if (what === 'case') { const [a, b] = take(); let hit = null; within(b, () => { while (skipSpaces() !== undefined) { const k = arg(), v = arg(); if (!hit && same(has(a), k)) hit = v; } }); if (/TF$/.test(sig)) { const y = arg(), n = arg(); push([...(hit || []), ...(hit ? y : n)]); } else if (/F$/.test(sig)) { const n = arg(); push(hit || n); } else push(hit || []); return true; }
+        if (/^(?:map_inline)$/.test(what)) { const [a, f] = take(); return each(has(a).filter(x => x !== ' ').map(x => [x]), f); }
+        if (/^map_function$/.test(what)) { const [a, f] = take(); push(has(a).filter(x => x !== ' ').flatMap(x => [...f, '{', x, '}'])); return true; }
+        if (/^(?:count|length)$/.test(what)) { const [a] = take(); push([...String(has(a).filter(x => x !== ' ').length)]); return true; }
+        if (/^trim_spaces$/.test(what)) { const [a] = take(); push(trim(a)); return true; }
+        if (/^(?:upper_case|uppercase|lower_case|lowercase)$/.test(what)) { const [a] = take(); push(a.map(t => (isCs(t) ? t : /^up/.test(what) ? t.toUpperCase() : t.toLowerCase()))); return true; }
+        if (/^replace_(?:all|once)$/.test(what)) { const [t, a, b] = take(), v = V(t), o = []; let once = false; for (let k = 0; k < v.length;) { if (a.length && !once && a.every((x, n) => v[k + n] === x)) { o.push(...b); k += a.length; once = what === 'replace_once'; } else o.push(v[k++]); } store(t, o); return true; }
+        if (what === 'range') { const [a, b, c] = take(); push(has(a).slice(value2(b) - 1, value2(c) < 0 ? has(a).length + value2(c) + 1 : value2(c))); return true; }
+      }
+      if (kind === 'int') {
+        if (what === 'new' || what === 'zero' || what === 'zero_new') { const [t] = take(); count(t, 0); return true; }
+        if (what === 'const' || what === 'set') { const [t, v] = take(); count(t, value2(v)); return true; }
+        if (what === 'incr' || what === 'decr') { const [t] = take(); count(t, now(t) + (what === 'incr' ? 1 : -1)); return true; }
+        if (what === 'add' || what === 'sub') { const [t, v] = take(); count(t, now(t) + (what === 'add' ? 1 : -1) * value2(v)); return true; }
+        if (what === 'use') { const [t] = take(); push([...String(now(t))]); return true; }
+        if (what === 'eval' || what === 'to_arabic') { const [v] = take(); push([...String(value2(v))]); return true; }
+        const as = { to_roman: 'roman', to_Roman: 'Roman', to_alph: 'alph', to_Alph: 'Alph' }[what];
+        if (as) { const [v] = take(); push([...hx.packages.countAs(as, value2(v))]); return true; }
+        if (/^compare(?:_p)?$/.test(what)) { if (sig[1] === 'N') { const [a, r, b] = take(); return branch(compare(value2(a), join(r), value2(b))); } const [t] = take(), h = /^([^<>=!]*)(<=|>=|!=|==|=|<|>)([^]*)$/.exec(join(expanded(t))); if (!h) return branch(false); const a = value2(tokens(h[1])), b = value2(tokens(h[3])); return branch({ '<': a < b, '>': a > b, '=': a === b, '==': a === b, '!=': a !== b, '<=': a <= b, '>=': a >= b }[h[2]]); }
+        if (/^if_(odd|even)$/.test(what)) { const [v] = take(); return branch((value2(v) % 2 !== 0) === (what === 'if_odd')); }
+        if (what === 'step_inline') { const [a, b, c, f] = take(), l = []; const x = value2(a), d = value2(b) || 1, y = value2(c); for (let v = x; (d > 0 ? v <= y : v >= y) && l.length < 1e4; v += d) l.push([...String(v)]); return each(l, f); }
+      }
+      if (kind === 'fp' && what === 'eval') { const [v] = take(); push([...places(calc(join(expanded(v))).v, 12)]); return true; }
+      if (kind === 'fp' && what === 'to_decimal') { const [v] = take(); push([...places(calc(join(expanded(v))).v, 12)]); return true; }
+      if (kind === 'bool') {
+        if (what === 'new' || what === 'set_false') { const [t] = take(); store(t, ['0']); return true; }
+        if (what === 'set_true') { const [t] = take(); store(t, ['1']); return true; }
+        if (/^if(?:_p)?$/.test(what)) { const [t] = take(); return branch(join(V(t)) === '1'); }
+      }
+      if (kind === 'seq' || kind === 'clist') {
+        if (/^(?:new|clear|clear_new)$/.test(what)) { const [t] = take(); list(t, []); return true; }
+        if (what === 'set_split') { const [t, by, v] = take(); list(t, (by.length ? split(v, by[0]) : v.map(x => [x])).map(trim)); return true; }
+        if (what === 'set_from_clist' || (kind === 'clist' && /^(?:set|const)$/.test(what))) { const [t, v] = take(); list(t, itemsOf(v)); return true; }
+        if (/^put_(?:left|right)$/.test(what)) { const [t, v] = take(), i = itemsOf(t); list(t, what === 'put_left' ? [v, ...i] : [...i, v]); return true; }
+        if (what === 'count') { const [t] = take(); push([...String(itemsOf(t).length)]); return true; }
+        if (what === 'item') { const [t, n] = take(), i = itemsOf(t), k = value2(n); push(i[k > 0 ? k - 1 : i.length + k] || []); return true; }
+        if (what === 'use') { const a = take(), i = itemsOf(a[0]); push(i.flatMap((x, k) => (!k ? x : [...(a.length < 3 ? a[1] || [] : k === i.length - 1 ? (i.length === 2 ? a[1] : a[3]) : a[2]), ...x]))); return true; }
+        if (what === 'map_inline' || what === 'indexed_map_inline') { const [t, f] = take(); return each(itemsOf(t), f); }
+        if (what === 'map_function') { const [t, f] = take(); push(itemsOf(t).flatMap(x => [...f, ...braces(x)])); return true; }
+        if (/^if_empty$/.test(what)) { const [t] = take(); return branch(!itemsOf(t).length); }
+        if (/^if_in$/.test(what)) { const [t, v] = take(); return branch(itemsOf(t).some(x => join(x) === join(v))); }
+      }
+      // What isn't here takes its arguments with it.
+      take();
+      if (/[TF]$/.test(sig)) return branch(false);
+      return true;
+    }
     function atWord(s, i) { if (s[i] !== '\\') return false; const m = /^\\([a-zA-Z]*@[a-zA-Z@]*)/.exec(s.slice(i, i + 60)); return !!m && m[1] in macros; }
     const push = (t) => { if (t.length) { stack.push({ t, i: 0 }); if ((budget -= t.length) < 0 || stack.length > 60000) throw new Error('it never ends'); } };
     const unread = (t) => { if (t === undefined) return; if (last && last.t === t && !stack.length) { src.i = last.at; last = null; } else push([t]); };
@@ -623,7 +720,7 @@
     const shown = (toks) => { let out = []; toks.forEach((t, k) => { if (isCs(t)) { out.push('\\textbackslash', '{', '}', ...t.slice(1)); if (isWord(t) && k < toks.length - 1) out.push(' '); } else if (t === '#') out.push('\\#', '\\#'); else if (/^[{}$&_%^~]$/.test(t)) out.push(t === '^' ? '\\textasciicircum' : t === '~' ? '\\textasciitilde' : '\\' + t, ...(/[\^~]/.test(t) ? ['{', '}'] : [])); else out.push(t); }); return out; };
     const EXPAND = {
       expandafter() { const a = next(), b = next(); if (b !== undefined && !(isCs(b) && expand1(b))) unread2(b); if (a !== undefined) push([a]); },
-      csname() { const k = csname(); push([/^(?:[a-zA-Z@]+|[^a-zA-Z])$/.test(k) || k in macros ? '\\' + k : '\\relax']); },
+      csname() { const k = csname(); push([/^(?:[a-zA-Z@_:]+|[^a-zA-Z])$/.test(k) || k in macros ? '\\' + k : '\\relax']); },
       noexpand() { const t = next(); if (t !== undefined) { unread2(t); frozen = true; } },
       unexpanded() { const g = argx(); push(g.flatMap(t => (isCs(t) && edef ? ['\\noexpand', t] : [t]))); },
       detokenize() { push(shown(argx())); }, string() { const t = next(); push(t === undefined ? [] : shown([t])); }, meaning() { push(chars(meaning(next()))); },
@@ -663,6 +760,7 @@
     const COUNT = /^(arabic|roman|Roman|alph|Alph|fnsymbol)$/;
     function expand1(t) {
       const k = t.slice(1), d = macros[k];
+      if (!d && k.includes(':') && k.length > 2 && expl(k)) return true;
       if (--budget < 0) throw new Error('it never ends');
       if (d) {
         if (d.prim && (d.prim in EXPAND || isIf(d.prim)) && !(d.prim in macros)) return run1(d.prim);
@@ -910,6 +1008,7 @@
       StrLen: string2((a) => a.length), StrSubstitute: (() => { const f = string2((a, b, c) => a.split(b).join(c)); return () => { const o = optional(); if (o) { const n = num(o), a = words(arg()), b = words(arg()), c = words(arg()), q = optional(); let v = a; for (let k = 0, at = 0; k < n && (at = v.indexOf(b, at)) >= 0; k++) { v = v.slice(0, at) + c + v.slice(at + b.length); at += c.length; } if (q) define(q[0].slice(1), { nargs: 0, dflt: null, toks: tokens(v) }); else push(tokens(v)); } else f(); }; })(), StrDel: string2((a, b) => a.split(b).join('')),
       StrBefore: () => part((s, x, n) => { const at = nth(s, x, n); return at < 0 ? '' : s.slice(0, at); }), StrBehind: () => part((s, x, n) => { const at = nth(s, x, n); return at < 0 ? '' : s.slice(at + x.length); }), StrBetween: string2((s, a, b) => { const x = s.indexOf(a), y = s.indexOf(b, x + a.length); return x < 0 || y < 0 ? '' : s.slice(x + a.length, y); }),
       StrLeft: string2((s, n) => s.slice(0, +n)), StrRight: string2((s, n) => (+n ? s.slice(-n) : '')), StrMid: string2((s, a, b) => s.slice(+a - 1, +b)), StrChar: string2((s, n) => s[+n - 1] || ''), StrGobbleLeft: string2((s, n) => s.slice(+n)), StrGobbleRight: string2((s, n) => s.slice(0, s.length - n)), StrCount: string2((s, x) => s.split(x).length - 1), StrPosition: string2((s, x) => s.indexOf(x) + 1),
+      ExplSyntaxOn() { letters = 'expl'; }, ExplSyntaxOff() { letters = false; }, ProvidesExplPackage: drop(4), ProvidesExplFile: drop(4),
       makeatletter() { letters = true; }, makeatother() { letters = false; }, catcode: codes, lccode: codes, uccode: codes, sfcode: codes, mathcode: codes, delcode: codes,
       message: drop(1), typeout: drop(1), PackageWarning: drop(2), PackageWarningNoLine: drop(2), PackageInfo: drop(2), ClassWarning: drop(2), PackageError: drop(3), ClassError: drop(3), errmessage: drop(1), immediate() {}, write() { int(); arg(); }, openout() { within1(); upTo([' ']); }, closeout() { within1(); }, wlog: drop(1), RequirePackageWithOptions: drop(1),
       ignorespaces() { if (skipSpaces() === undefined) emit('\\ignorespaces'); }, unskip() { while (out[out.length - 1] === ' ') out.pop(); if (!out.length) emit('\\unskip'); }, relax() {},
@@ -1001,7 +1100,7 @@
       if (flag && flag[1] in flags) { const p = taken(); set(flags, flag[1], flag[2] === 'true', p.global); return; }
       if (k === '(' || k === '[') math++; else if (k === ')' || k === ']') math = 0;
       if (k === '@') return;
-      if (/@/.test(k) && !/^hx/.test(k)) return; // LaTeX's own business
+      if ((/@/.test(k) && !/^hx/.test(k)) || /[a-zA-Z][_:]/.test(k)) return; // LaTeX's own business
       emit(t);
     }
 
@@ -1009,7 +1108,7 @@
     const SIMPLE = new Set(['relax', 'begingroup', 'endgroup', 'ignorespaces', 'unskip', 'xspace', 'setcounter', 'addtocounter', 'stepcounter', 'refstepcounter', 'setlength', 'addtolength', 'begin', 'end', 'empty', 'usebox']);
 
     // `ready` lets tex.js know which commands to hand over by themselves.
-    function exec(text, s, at, inMath) {
+    function exec(text, s, at, inMath, every) {
       const was = [stack, src, last, math, ifs, floor, out, prefix, after];
       stack = [{ t: typeof text === 'string' ? tokens(text) : text, i: 0 }];
       src = { s, i: at }; last = null; math = inMath ? 1 : 0; ifs = 0; floor = scopes.length; out = []; prefix = {}; after = null; frozen = false;
@@ -1019,7 +1118,7 @@
       try {
         for (;;) {
           while (stack.length && stack[stack.length - 1].i >= stack[stack.length - 1].t.length) stack.pop();
-          if (!stack.length && !prefix.global && !prefix.robust && !(whole && ifs)) break;
+          if (!stack.length && !every && !prefix.global && !prefix.robust && !(whole && ifs)) break;
           const t = next();
           if (t === undefined) break;
           if (!isCs(t) || !expand1(t)) execute(t);
@@ -1041,8 +1140,8 @@
     }
 
     return {
-      exec, test, set, open, close: (kind) => (floor = 0, join(close(kind))), programs, xparse, isIf, counters, known,
-      isOpen: (env) => openEnvs.some(e => e.env === env), xpattern: pattern,
+      exec, all: (s) => { letters = 'expl'; try { return exec([], s, 0, false, true); } finally { letters = false; } }, test, set, open, close: (kind) => (floor = 0, join(close(kind))), programs, xparse, isIf, counters, known,
+      join, isOpen: (env) => openEnvs.some(e => e.env === env), xpattern: pattern,
       does: (k) => k in DO || k in EXPAND, simple: (k) => SIMPLE.has(k),
       get letters() { return letters; }, set letters(v) { letters = v; },
     };

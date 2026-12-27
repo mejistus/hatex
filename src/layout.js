@@ -172,9 +172,17 @@
   const NOTE_RULE = { neurips: 144, iclr: 144, colm: 144, corl: 144, tmlr: 144, aaai: 60, acl: 60, ijcai: 60, aistats: 60, uai: 60, icml: 57.8, acm: 48, llncs: 56.9, ieee: 0, ieeejournal: 0, ieeeconf: 0, ieeecs: 0 };
 
   // Which of them a source uses. The class is asked first, then its styles.
+  const settled = new Map();
   const preamble = (source) => {
-    const m = hx.mask(String(source || '').replace(/\r\n?/g, '\n')), end = m.indexOf('\\begin{document}');
-    return end < 0 ? (/\\documentclass/.test(m) ? m : '') : m.slice(0, end);
+    const text = String(source || '');
+    if (settled.has(text)) return settled.get(text);
+    const m = hx.mask(text.replace(/\r\n?/g, '\n')), end = m.indexOf('\\begin{document}');
+    let pre = end < 0 ? (/\\documentclass/.test(m) ? m : '') : m.slice(0, end);
+    // A paper may choose its style by a toggle or a flag.
+    if (/\\(?:if[a-zA-Z@]*|@ifundefined)(?![a-zA-Z])[^]*\\usepackage/.test(pre)) pre = hx.expand(pre, { onError() {} });
+    if (settled.size > 20) settled.clear();
+    settled.set(text, pre);
+    return pre;
   };
   function classOf(pre) {
     const c = /\\documentclass\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/.exec(pre);

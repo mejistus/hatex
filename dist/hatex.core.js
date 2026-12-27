@@ -1,4 +1,4 @@
-/*! hatex v3.6.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.7.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -148,7 +148,7 @@ const hx = {};
     'sum int frac sqrt left right mathbf mathrm mathcal mathit text par relax hbox vbox centering tiny scriptsize footnotesize small normalsize large Large LARGE huge Huge LaTeX TeX ldots dots cdot times quad qquad hfill vfill newpage clearpage ' +
     'tabcolsep textwidth linewidth columnwidth bibliography url href footnotemark footnotetext space protect appendix abstractname figurename tablename refname thesection thepage hline multicolumn verb S P bar hat vec tilde').split(' '));
 
-  const isWord = (t) => t.length > 1 && t[0] === '\\' && /[a-zA-Z@]/.test(t[1]);
+  const isWord = (t) => t.length > 1 && t[0] === '\\' && /[a-zA-Z@_]/.test(t[1]) && t !== '\\_';
   const isCs = (t) => t !== undefined && t.length > 1 && t[0] === '\\';
   const NOVALUE = '\\-NoValue-';
   const roman = (n) => hx.packages.countAs('roman', n);
@@ -167,8 +167,12 @@ const hx = {};
   // One token of s from i: [token, next i]. After a control word its spaces go.
   function read(s, i, letters) {
     const c = s[i];
+    if (letters === 'expl') {
+      if (c === ' ' || c === '\t' || c === '\n') { let k = i; while (/\s/.test(s[k] || '')) k++; return [null, k]; }
+      if (c === '~') return [' ', i + 1];
+    }
     if (c === '\\') {
-      const re = letters ? /[a-zA-Z@]+/y : /[a-zA-Z]+/y;
+      const re = letters === 'expl' ? /[a-zA-Z@_:]+/y : letters ? /[a-zA-Z@]+/y : /[a-zA-Z]+/y;
       re.lastIndex = i + 1;
       const m = re.exec(s);
       if (!m) {
@@ -302,6 +306,8 @@ const hx = {};
         const [t, i] = read(src.s, at, letters || atWord(src.s, at));
         src.i = i;
         if (t === null) continue;
+        // Not as TeX does it, but \makeatletter in an argument is meant.
+        if (t === '\\makeatletter') letters = true; else if (t === '\\makeatother') letters = false;
         if (isUrl(t)) { src.url = true; src.deep = 0; }
         else if (src.url) { if (t === '{') src.deep++; else if (t === '}' && --src.deep <= 0 && !/^\s*\{/.test(src.s.slice(i, i + 9))) src.url = false; }
         last = { t, at };
@@ -310,6 +316,97 @@ const hx = {};
       return undefined;
     }
     // \foo@bar without \makeatletter is one name when the paper made it.
+    // The rest of an \ExplSyntaxOn … \ExplSyntaxOff: l3 by its own names.
+    function expl(key) {
+      const m = /^(.+?):(\w*)$/.exec(key);
+      if (!m) return false;
+      let base = m[1].replace(/_protected|_nopar/g, ''), sig = m[2];
+      const V = (t) => { const d = isCs(t[0]) && macros[t[0].slice(1)]; return d ? (d.reg ? [...String(d.v)] : bodyOf(d).slice()) : t; };
+      // The arguments, each as its letter says.
+      const take = (n = sig.replace(/[TFpw]/g, '').length) => Array.from({ length: n }, (x, k) => { const c = sig[k], a = c === 'c' ? ['\\' + words(arg())] : arg(); return c === 'V' || c === 'o' ? V(a) : c === 'x' || c === 'e' || c === 'f' ? expanded(a) : c === 'v' ? V(['\\' + join(a)]) : a; });
+      const branch = (v) => { if (/TF$/.test(sig)) either(v); else { const a = arg(); if (/T$/.test(sig) ? v : !v) push(a); } return true; };
+      const at = (t) => t[0].slice(1), glob = /_g(?:set|put|clear|zero|incr|decr|add|sub|concat|remove|pop|reverse)/.test(base);
+      base = base.replace(/_g(set|put|clear|zero|incr|decr|add|sub|concat|remove|pop|reverse)/, '_$1');
+      const store = (t, toks, more) => set(macros, at(t), { nargs: 0, dflt: null, toks, body: join(toks), g: true, ...more }, glob);
+      const count = (t, v) => set(macros, at(t), { reg: 'count', v, g: true }, glob), now = (t) => (macros[at(t)] || {}).v || 0;
+      const value2 = (t) => within(t, () => expression(int, true));
+      const itemsOf = (t) => (isCs(t[0]) && t.length === 1 ? (macros[at(t)] || {}).items || [] : commas(t));
+      const list = (t, items) => store(t, items.flatMap((x, k) => (k ? [',', ...x] : x)), { items });
+      const each = (items, f) => { push(items.flatMap((x, k) => fill(f, [x, [...String(k + 1)]]))); return true; };
+      if (/^cs_(?:new|set|gset|generate_from_arg_count)$/.test(base)) {
+        if (sig[1] === 'p') { const k = sig[0] === 'c' ? words(arg()) : cs(), pat = []; for (let t; (t = next()) !== undefined && t !== '{';) pat.push(t); let toks = group(); if (sig[2] === 'x' || sig[2] === 'e') toks = expanded(toks); const parts = pattern(pat), plain = !parts[0].length && parts.slice(1).every(x => !x.length); set(macros, k, { nargs: parts.length - 1, dflt: null, params: plain ? null : parts, toks, body: join(toks), g: true }, true); } else { const k = sig[0] === 'c' ? words(arg()) : cs(), toks = arg(), n = (/:(\w*)$/.exec(k) || ['', ''])[1].replace(/[TFpw]/g, '').length; set(macros, k, { nargs: n, dflt: null, toks, body: join(toks), g: true }, true); }
+        return true;
+      }
+      if (/^cs_(?:set|gset|new)_eq$/.test(base)) { const [a, b] = take(); letTo(at(a), b[0], true); return true; }
+      if (base === 'cs_generate_variant') { take(); return true; }
+      if (/^cs_if_exist(?:_p)?$/.test(base)) { const [a] = take(); return branch(meaning(a[0]) !== 'undefined'); }
+      const type = /^(tl|str|int|bool|seq|clist|dim|fp|prop|box|coffin|msg|keys|group|exp|use|prg|token|regex|scan|quark|if|else|fi)(?:_(.*))?$/.exec(base);
+      if (!type) return false;
+      const [, kind, what = ''] = type;
+      if (kind === 'group') { if (what === 'begin') open('\\hx'); else push(close('\\hx')); return true; }
+      if (kind === 'use') { const a = take(); if (what === 'none' || what === 'none_delimit_by_q_stop') return true; const m2 = /^i+$/.test(what) ? what.length : 0; push(what === '' ? (sig === 'c' ? a[0] : a.flat()) : m2 ? a[m2 - 1] || [] : []); return true; }
+      if (kind === 'exp') { if (what === 'args') { const f = next(), a = take(sig.length - 1 < 0 ? 0 : 0); sig = sig.slice(1); const got = take(sig.length); push([f, ...got.flatMap(braces)]); void a; return true; } if (what === 'not') { push(arg()); return true; } return false; }
+      if (kind === 'msg' || kind === 'keys' || kind === 'regex' || kind === 'coffin') { take(); if (/[TF]$/.test(sig)) return branch(false); return true; }
+      if (kind === 'prg' && /^replicate/.test(what)) { const [n, t] = take(); const v = within(n, () => expression(int, true)), all = []; for (let k = 0; k < Math.min(v, 1e4); k++) all.push(...t); push(all); return true; }
+      if (kind === 'tl' || kind === 'str') {
+        const has = (a) => (sig[0] === 'N' ? V(a) : a), same = (a, b) => join(a) === join(b);
+        if (what === 'new' || /^(?:clear|clear_new)$/.test(what)) { const [t] = take(); store(t, []); return true; }
+        if (what === 'const' || what === 'set') { const [t, v] = take(); store(t, v); return true; }
+        if (what === 'set_eq') { const [t, v] = take(); store(t, V(v)); return true; }
+        if (/^put_(?:left|right)$/.test(what)) { const [t, v] = take(); store(t, what === 'put_left' ? [...v, ...V(t)] : [...V(t), ...v]); return true; }
+        if (what === 'use' || what === 'to_str') { const [t] = take(); push(V(t)); return true; }
+        if (/^if_empty(?:_p)?$/.test(what)) { const [a] = take(); return branch(!has(a).length); }
+        if (/^if_(?:blank|novalue)(?:_p)?$/.test(what)) { const [a] = take(); return branch(what.includes('novalue') ? a[0] === NOVALUE : !trim(a).length); }
+        if (/^if_eq(?:_p)?$/.test(what)) { const [a, b] = take(); return branch(sig[0] === 'N' ? same(V(a), V(b)) : same(a, b)); }
+        if (/^if_in$/.test(what)) { const [a, b] = take(); return branch(join(has(a)).includes(join(b))); }
+        if (/^if_exist(?:_p)?$/.test(what)) { const [a] = take(); return branch(meaning(a[0]) !== 'undefined'); }
+        if (what === 'case') { const [a, b] = take(); let hit = null; within(b, () => { while (skipSpaces() !== undefined) { const k = arg(), v = arg(); if (!hit && same(has(a), k)) hit = v; } }); if (/TF$/.test(sig)) { const y = arg(), n = arg(); push([...(hit || []), ...(hit ? y : n)]); } else if (/F$/.test(sig)) { const n = arg(); push(hit || n); } else push(hit || []); return true; }
+        if (/^(?:map_inline)$/.test(what)) { const [a, f] = take(); return each(has(a).filter(x => x !== ' ').map(x => [x]), f); }
+        if (/^map_function$/.test(what)) { const [a, f] = take(); push(has(a).filter(x => x !== ' ').flatMap(x => [...f, '{', x, '}'])); return true; }
+        if (/^(?:count|length)$/.test(what)) { const [a] = take(); push([...String(has(a).filter(x => x !== ' ').length)]); return true; }
+        if (/^trim_spaces$/.test(what)) { const [a] = take(); push(trim(a)); return true; }
+        if (/^(?:upper_case|uppercase|lower_case|lowercase)$/.test(what)) { const [a] = take(); push(a.map(t => (isCs(t) ? t : /^up/.test(what) ? t.toUpperCase() : t.toLowerCase()))); return true; }
+        if (/^replace_(?:all|once)$/.test(what)) { const [t, a, b] = take(), v = V(t), o = []; let once = false; for (let k = 0; k < v.length;) { if (a.length && !once && a.every((x, n) => v[k + n] === x)) { o.push(...b); k += a.length; once = what === 'replace_once'; } else o.push(v[k++]); } store(t, o); return true; }
+        if (what === 'range') { const [a, b, c] = take(); push(has(a).slice(value2(b) - 1, value2(c) < 0 ? has(a).length + value2(c) + 1 : value2(c))); return true; }
+      }
+      if (kind === 'int') {
+        if (what === 'new' || what === 'zero' || what === 'zero_new') { const [t] = take(); count(t, 0); return true; }
+        if (what === 'const' || what === 'set') { const [t, v] = take(); count(t, value2(v)); return true; }
+        if (what === 'incr' || what === 'decr') { const [t] = take(); count(t, now(t) + (what === 'incr' ? 1 : -1)); return true; }
+        if (what === 'add' || what === 'sub') { const [t, v] = take(); count(t, now(t) + (what === 'add' ? 1 : -1) * value2(v)); return true; }
+        if (what === 'use') { const [t] = take(); push([...String(now(t))]); return true; }
+        if (what === 'eval' || what === 'to_arabic') { const [v] = take(); push([...String(value2(v))]); return true; }
+        const as = { to_roman: 'roman', to_Roman: 'Roman', to_alph: 'alph', to_Alph: 'Alph' }[what];
+        if (as) { const [v] = take(); push([...hx.packages.countAs(as, value2(v))]); return true; }
+        if (/^compare(?:_p)?$/.test(what)) { if (sig[1] === 'N') { const [a, r, b] = take(); return branch(compare(value2(a), join(r), value2(b))); } const [t] = take(), h = /^([^<>=!]*)(<=|>=|!=|==|=|<|>)([^]*)$/.exec(join(expanded(t))); if (!h) return branch(false); const a = value2(tokens(h[1])), b = value2(tokens(h[3])); return branch({ '<': a < b, '>': a > b, '=': a === b, '==': a === b, '!=': a !== b, '<=': a <= b, '>=': a >= b }[h[2]]); }
+        if (/^if_(odd|even)$/.test(what)) { const [v] = take(); return branch((value2(v) % 2 !== 0) === (what === 'if_odd')); }
+        if (what === 'step_inline') { const [a, b, c, f] = take(), l = []; const x = value2(a), d = value2(b) || 1, y = value2(c); for (let v = x; (d > 0 ? v <= y : v >= y) && l.length < 1e4; v += d) l.push([...String(v)]); return each(l, f); }
+      }
+      if (kind === 'fp' && what === 'eval') { const [v] = take(); push([...places(calc(join(expanded(v))).v, 12)]); return true; }
+      if (kind === 'fp' && what === 'to_decimal') { const [v] = take(); push([...places(calc(join(expanded(v))).v, 12)]); return true; }
+      if (kind === 'bool') {
+        if (what === 'new' || what === 'set_false') { const [t] = take(); store(t, ['0']); return true; }
+        if (what === 'set_true') { const [t] = take(); store(t, ['1']); return true; }
+        if (/^if(?:_p)?$/.test(what)) { const [t] = take(); return branch(join(V(t)) === '1'); }
+      }
+      if (kind === 'seq' || kind === 'clist') {
+        if (/^(?:new|clear|clear_new)$/.test(what)) { const [t] = take(); list(t, []); return true; }
+        if (what === 'set_split') { const [t, by, v] = take(); list(t, (by.length ? split(v, by[0]) : v.map(x => [x])).map(trim)); return true; }
+        if (what === 'set_from_clist' || (kind === 'clist' && /^(?:set|const)$/.test(what))) { const [t, v] = take(); list(t, itemsOf(v)); return true; }
+        if (/^put_(?:left|right)$/.test(what)) { const [t, v] = take(), i = itemsOf(t); list(t, what === 'put_left' ? [v, ...i] : [...i, v]); return true; }
+        if (what === 'count') { const [t] = take(); push([...String(itemsOf(t).length)]); return true; }
+        if (what === 'item') { const [t, n] = take(), i = itemsOf(t), k = value2(n); push(i[k > 0 ? k - 1 : i.length + k] || []); return true; }
+        if (what === 'use') { const a = take(), i = itemsOf(a[0]); push(i.flatMap((x, k) => (!k ? x : [...(a.length < 3 ? a[1] || [] : k === i.length - 1 ? (i.length === 2 ? a[1] : a[3]) : a[2]), ...x]))); return true; }
+        if (what === 'map_inline' || what === 'indexed_map_inline') { const [t, f] = take(); return each(itemsOf(t), f); }
+        if (what === 'map_function') { const [t, f] = take(); push(itemsOf(t).flatMap(x => [...f, ...braces(x)])); return true; }
+        if (/^if_empty$/.test(what)) { const [t] = take(); return branch(!itemsOf(t).length); }
+        if (/^if_in$/.test(what)) { const [t, v] = take(); return branch(itemsOf(t).some(x => join(x) === join(v))); }
+      }
+      // What isn't here takes its arguments with it.
+      take();
+      if (/[TF]$/.test(sig)) return branch(false);
+      return true;
+    }
     function atWord(s, i) { if (s[i] !== '\\') return false; const m = /^\\([a-zA-Z]*@[a-zA-Z@]*)/.exec(s.slice(i, i + 60)); return !!m && m[1] in macros; }
     const push = (t) => { if (t.length) { stack.push({ t, i: 0 }); if ((budget -= t.length) < 0 || stack.length > 60000) throw new Error('it never ends'); } };
     const unread = (t) => { if (t === undefined) return; if (last && last.t === t && !stack.length) { src.i = last.at; last = null; } else push([t]); };
@@ -738,7 +835,7 @@ const hx = {};
     const shown = (toks) => { let out = []; toks.forEach((t, k) => { if (isCs(t)) { out.push('\\textbackslash', '{', '}', ...t.slice(1)); if (isWord(t) && k < toks.length - 1) out.push(' '); } else if (t === '#') out.push('\\#', '\\#'); else if (/^[{}$&_%^~]$/.test(t)) out.push(t === '^' ? '\\textasciicircum' : t === '~' ? '\\textasciitilde' : '\\' + t, ...(/[\^~]/.test(t) ? ['{', '}'] : [])); else out.push(t); }); return out; };
     const EXPAND = {
       expandafter() { const a = next(), b = next(); if (b !== undefined && !(isCs(b) && expand1(b))) unread2(b); if (a !== undefined) push([a]); },
-      csname() { const k = csname(); push([/^(?:[a-zA-Z@]+|[^a-zA-Z])$/.test(k) || k in macros ? '\\' + k : '\\relax']); },
+      csname() { const k = csname(); push([/^(?:[a-zA-Z@_:]+|[^a-zA-Z])$/.test(k) || k in macros ? '\\' + k : '\\relax']); },
       noexpand() { const t = next(); if (t !== undefined) { unread2(t); frozen = true; } },
       unexpanded() { const g = argx(); push(g.flatMap(t => (isCs(t) && edef ? ['\\noexpand', t] : [t]))); },
       detokenize() { push(shown(argx())); }, string() { const t = next(); push(t === undefined ? [] : shown([t])); }, meaning() { push(chars(meaning(next()))); },
@@ -778,6 +875,7 @@ const hx = {};
     const COUNT = /^(arabic|roman|Roman|alph|Alph|fnsymbol)$/;
     function expand1(t) {
       const k = t.slice(1), d = macros[k];
+      if (!d && k.includes(':') && k.length > 2 && expl(k)) return true;
       if (--budget < 0) throw new Error('it never ends');
       if (d) {
         if (d.prim && (d.prim in EXPAND || isIf(d.prim)) && !(d.prim in macros)) return run1(d.prim);
@@ -1025,6 +1123,7 @@ const hx = {};
       StrLen: string2((a) => a.length), StrSubstitute: (() => { const f = string2((a, b, c) => a.split(b).join(c)); return () => { const o = optional(); if (o) { const n = num(o), a = words(arg()), b = words(arg()), c = words(arg()), q = optional(); let v = a; for (let k = 0, at = 0; k < n && (at = v.indexOf(b, at)) >= 0; k++) { v = v.slice(0, at) + c + v.slice(at + b.length); at += c.length; } if (q) define(q[0].slice(1), { nargs: 0, dflt: null, toks: tokens(v) }); else push(tokens(v)); } else f(); }; })(), StrDel: string2((a, b) => a.split(b).join('')),
       StrBefore: () => part((s, x, n) => { const at = nth(s, x, n); return at < 0 ? '' : s.slice(0, at); }), StrBehind: () => part((s, x, n) => { const at = nth(s, x, n); return at < 0 ? '' : s.slice(at + x.length); }), StrBetween: string2((s, a, b) => { const x = s.indexOf(a), y = s.indexOf(b, x + a.length); return x < 0 || y < 0 ? '' : s.slice(x + a.length, y); }),
       StrLeft: string2((s, n) => s.slice(0, +n)), StrRight: string2((s, n) => (+n ? s.slice(-n) : '')), StrMid: string2((s, a, b) => s.slice(+a - 1, +b)), StrChar: string2((s, n) => s[+n - 1] || ''), StrGobbleLeft: string2((s, n) => s.slice(+n)), StrGobbleRight: string2((s, n) => s.slice(0, s.length - n)), StrCount: string2((s, x) => s.split(x).length - 1), StrPosition: string2((s, x) => s.indexOf(x) + 1),
+      ExplSyntaxOn() { letters = 'expl'; }, ExplSyntaxOff() { letters = false; }, ProvidesExplPackage: drop(4), ProvidesExplFile: drop(4),
       makeatletter() { letters = true; }, makeatother() { letters = false; }, catcode: codes, lccode: codes, uccode: codes, sfcode: codes, mathcode: codes, delcode: codes,
       message: drop(1), typeout: drop(1), PackageWarning: drop(2), PackageWarningNoLine: drop(2), PackageInfo: drop(2), ClassWarning: drop(2), PackageError: drop(3), ClassError: drop(3), errmessage: drop(1), immediate() {}, write() { int(); arg(); }, openout() { within1(); upTo([' ']); }, closeout() { within1(); }, wlog: drop(1), RequirePackageWithOptions: drop(1),
       ignorespaces() { if (skipSpaces() === undefined) emit('\\ignorespaces'); }, unskip() { while (out[out.length - 1] === ' ') out.pop(); if (!out.length) emit('\\unskip'); }, relax() {},
@@ -1116,7 +1215,7 @@ const hx = {};
       if (flag && flag[1] in flags) { const p = taken(); set(flags, flag[1], flag[2] === 'true', p.global); return; }
       if (k === '(' || k === '[') math++; else if (k === ')' || k === ']') math = 0;
       if (k === '@') return;
-      if (/@/.test(k) && !/^hx/.test(k)) return; // LaTeX's own business
+      if ((/@/.test(k) && !/^hx/.test(k)) || /[a-zA-Z][_:]/.test(k)) return; // LaTeX's own business
       emit(t);
     }
 
@@ -1124,7 +1223,7 @@ const hx = {};
     const SIMPLE = new Set(['relax', 'begingroup', 'endgroup', 'ignorespaces', 'unskip', 'xspace', 'setcounter', 'addtocounter', 'stepcounter', 'refstepcounter', 'setlength', 'addtolength', 'begin', 'end', 'empty', 'usebox']);
 
     // `ready` lets tex.js know which commands to hand over by themselves.
-    function exec(text, s, at, inMath) {
+    function exec(text, s, at, inMath, every) {
       const was = [stack, src, last, math, ifs, floor, out, prefix, after];
       stack = [{ t: typeof text === 'string' ? tokens(text) : text, i: 0 }];
       src = { s, i: at }; last = null; math = inMath ? 1 : 0; ifs = 0; floor = scopes.length; out = []; prefix = {}; after = null; frozen = false;
@@ -1134,7 +1233,7 @@ const hx = {};
       try {
         for (;;) {
           while (stack.length && stack[stack.length - 1].i >= stack[stack.length - 1].t.length) stack.pop();
-          if (!stack.length && !prefix.global && !prefix.robust && !(whole && ifs)) break;
+          if (!stack.length && !every && !prefix.global && !prefix.robust && !(whole && ifs)) break;
           const t = next();
           if (t === undefined) break;
           if (!isCs(t) || !expand1(t)) execute(t);
@@ -1156,8 +1255,8 @@ const hx = {};
     }
 
     return {
-      exec, test, set, open, close: (kind) => (floor = 0, join(close(kind))), programs, xparse, isIf, counters, known,
-      isOpen: (env) => openEnvs.some(e => e.env === env), xpattern: pattern,
+      exec, all: (s) => { letters = 'expl'; try { return exec([], s, 0, false, true); } finally { letters = false; } }, test, set, open, close: (kind) => (floor = 0, join(close(kind))), programs, xparse, isIf, counters, known,
+      join, isOpen: (env) => openEnvs.some(e => e.env === env), xpattern: pattern,
       does: (k) => k in DO || k in EXPAND, simple: (k) => SIMPLE.has(k),
       get letters() { return letters; }, set letters(v) { letters = v; },
     };
@@ -1207,7 +1306,7 @@ const hx = {};
   const PICTURE = /^(?:tikzpicture|tikzcd)$/;
   const MATH = /^(?:equation|align|gather|multline|eqnarray|alignat|flalign|displaymath|math)\*?$/;
   // Redefining these changes TeX's page, not the text.
-  const KEEP = /^(?:the[a-zA-Z]+|(?:sub)*(?:section|paragraph)|cite[a-z]*|(?:eq|auto|c|C|page)?ref|label|caption|footnote|includegraphics|item|begin|end|maketitle|title|author|date|and|thanks|(?:abstract|ref|bib|figure|table|contents|appendix|algorithm|proof|section|equation)name|arraystretch|baselinestretch|(?:top|bottom|text|floatpage|dbltop)fraction|(?:head|foot)rulewidth|qedsymbol|label(?:item|enum)[iv]+|input|include|bibliography|url|href|algorithmic[a-z]+|bibfont|topfraction|UrlFont|do|par|footnoterule|normalsize|small|footnotesize|vec|\W)$/;
+  const KEEP = /^(?:the[a-zA-Z]+|(?:sub)*(?:section|paragraph)|cite[a-z]*|(?:eq|auto|c|C|page)?ref|label|caption|footnote|includegraphics|item|begin|end|maketitle|title|author|date|and|thanks|(?:abstract|ref|bib|figure|table|contents|appendix|algorithm|proof|section|equation)name|arraystretch|baselinestretch|(?:top|bottom|text|floatpage|dbltop)fraction|(?:head|foot)rulewidth|qedsymbol|label(?:item|enum)[iv]+|input|include|bibliography|url|href|algorithmic[a-z]+|bibfont|topfraction|UrlFont|do|par|footnoterule|normalsize|small|footnotesize|\W)$/;
   // Commands the macro engine knows too, that the renderer reads itself.
   const NATIVE = /^(?:begin|end|relax|ignorespaces|unskip|begingroup|endgroup|empty|space)$/;
   const lines = (s) => (s.match(/\n/g) || []).length;
@@ -1314,7 +1413,7 @@ const hx = {};
     // Notes a macro. Says whether KaTeX may read the definition too: it takes
     // the last one for the whole paper, so only a macro's first will do.
     function define(name, nargs, dflt, body, renew) {
-      if (renew && KEEP.test(name)) return true;
+      if (renew && KEEP.test(name)) return !/\\@startsection(?![a-zA-Z])/.test(body);
       const flatBody = flat(body), was = macros[name];
       if (was && !was.g && was.body === flatBody && was.nargs === nargs) return false;
       const made = { nargs, dflt, body: flatBody };
@@ -1328,6 +1427,15 @@ const hx = {};
       return !again;
     }
     const seen = new Set();
+    // \renewcommand\section{\@startsection{section}{1}{indent}{above}{below}{style}},
+    // as classes write it: the same as titlesec's way of saying it.
+    function heading(name, body) {
+      const at = body.search(/\\@startsection/), g = [];
+      if (at < 0 || !/^(?:sub)*(?:section|paragraph)$/.test(name)) return '';
+      for (let e = at + 14, k = 0; k < 6; k++) { const a = argAt(body, e); if (!a) return ''; g.push(a.text.trim()); e = a.end; }
+      const len = (t) => t.replace(/^\\z@.*/, '0pt').replace(/\s*\\?@?(?:plus|minus)[^]*$/, '').replace(/\\p@/, 'pt').replace(/^-/, '');
+      return `\\titleformat*{\\${name}}{${flat(g[5])}}\\titlespacing*{\\${name}}{${len(g[2])}}{${len(g[3])}}{${/^-/.test(g[4]) ? '0pt' : len(g[4])}}`;
+    }
 
     // The branch of \if… … \else … \fi to keep, from just after the condition.
     function branches(s, i) {
@@ -1363,6 +1471,17 @@ const hx = {};
         re.lastIndex = x.index;
       }
       return t;
+    }
+    // A picture is left to TeX, which gets the definitions the paper shows.
+    // Macros made on the way (\edef, \let, \foreach, a second \renewcommand)
+    // go into the picture that uses them.
+    function picture(t) {
+      const defs = [...new Set((t.match(/\\[a-zA-Z]+/g) || []).map(x => x.slice(1)))].filter(k => macros[k] && xmath.has(k) && !G.isIf(k)).map(k => {
+        const d = macros[k], body = d.toks ? G.join(d.toks) : d.body;
+        return d.prim ? `\\let\\${k}\\${d.prim} ` : d.list || d.params || d.reg || d.chr || d.dflt || /@/.test(body) ? '' : `\\def\\${k}${Array.from({ length: d.nargs || 0 }, (x, n) => '#' + (n + 1)).join('')}{${body}}`;
+      }).join('');
+      const head = defs && /^\\begin\s*\{tikzpicture\}\s*(?:\[(?:[^\[\]]|\[[^\]]*\])*\])?/.exec(t);
+      return head ? head[0] + defs + t.slice(head[0].length) : t;
     }
     // \if… … \else … \fi from `from` on: what is kept of it.
     function conditional(s, from, name, at, inner) {
@@ -1426,6 +1545,12 @@ const hx = {};
           return true;
         };
         if (name.startsWith('hxo')) { copy(at); continue; }
+        if (name === 'ExplSyntaxOn') { // all of it is run
+          const stop = /\\ExplSyntaxOff(?![a-zA-Z])/.exec(s.slice(at)), end = stop ? at + stop.index + 14 : s.length;
+          try { put(G.all(s.slice(at, end)).text, end); } catch (error) { broken(name, error); put('', end); }
+          G.letters = false;
+          continue;
+        }
         if (name === 'makeatletter' || name === 'makeatother') { G.letters = name === 'makeatletter'; put('', at); continue; }
 
         if (name === '(' || name === '[') {
@@ -1442,7 +1567,7 @@ const hx = {};
           if (name === 'begin' && (VERBATIM.test(env) || PICTURE.test(env) || MATH.test(env))) {
             const close = s.indexOf(`\\end{${env}}`, g.end);
             // The end may be a macro: \newcommand{\ee}{\end{equation}}.
-            if (close >= 0) { const stop = close + env.length + 6; if (MATH.test(env)) put(formula(s.slice(from, stop)), stop); else copy(stop); }
+            if (close >= 0) { const stop = close + env.length + 6; if (MATH.test(env)) put(formula(s.slice(from, stop)), stop); else if (PICTURE.test(env)) put(picture(s.slice(from, stop)), stop); else copy(stop); }
             else {
               const by = Object.keys(macros).find(k => /^[a-zA-Z]+$/.test(k) && macros[k].body && macros[k].body.includes(`\\end{${env}}`) && new RegExp(`\\\\${k}(?![a-zA-Z])`).test(s.slice(g.end)));
               copy(by ? g.end + new RegExp(`\\\\${by}(?![a-zA-Z])`).exec(s.slice(g.end)).index : g.end);
@@ -1496,7 +1621,7 @@ const hx = {};
           const id = n.text.trim().replace(/^\\/, '');
           if (name === 'providecommand' && G.known(id)) { put('', body.end); continue; }
           const both = /^[a-zA-Z]+$/.test(id) ? define(id, count ? parseInt(count.text, 10) || 0 : 0, dflt ? dflt.text : null, body.text, name === 'renewcommand' || name === 'providecommand') : !/@/.test(id) || (define(id, count ? parseInt(count.text, 10) || 0 : 0, dflt ? dflt.text : null, body.text), false);
-          if (both) copy(body.end); else put('', body.end);
+          if (both) copy(body.end); else put(heading(id, body.text), body.end);
           continue;
         }
         if (/^(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand$/.test(name)) {
@@ -1545,7 +1670,7 @@ const hx = {};
           const h = /^\s*\\([a-zA-Z]+)((?:#\d)*)\s*(?=\{)/.exec(s.slice(at, at + 200));
           const body = h && groupAt(s, at + h[0].length);
           if (body && !(h[1] in macros && macros[h[1]].g)) {
-            if (define(h[1], h[2].length / 2, null, body.text, true)) copy(body.end); else put('', body.end);
+            if (define(h[1], h[2].length / 2, null, body.text, true)) copy(body.end); else put(heading(h[1], body.text), body.end);
             continue;
           }
         }
@@ -1733,9 +1858,34 @@ const hx = {};
           const a = groupAt(s, at), b = a && groupAt(s, a.end);
           if (b && /^\s*(?:https?:|www\.)/.test(b.text)) { put(`\\par\\textbf{${a.text}} --- \\url{${b.text.trim()}}\\par `, b.end); continue; }
         }
-        if (name === 'centerline') {
-          const g = groupAt(s, at);
-          if (g) { again(`\\begin{center}${g.text}\\end{center}`, g.end); continue; }
+        if (/^(?:center|left|right)line$/.test(name)) {
+          const g = groupAt(s, at), as = { centerline: 'center', leftline: 'flushleft', rightline: 'flushright' }[name];
+          if (g) { again(`\\begin{${as}}${g.text}\\end{${as}}`, g.end); continue; }
+        }
+        // ── Plain TeX's boxes and tables ──
+        if (/^(?:hbox|vbox|vtop|raise|lower)$/.test(name)) {
+          const dim = /^\s*(to|spread)?\s*(-?[\d.]*\s*(?:true)?\s*(?:pt|in|cm|mm|em|ex|bp|pc|sp|\\[a-zA-Z]+))\s*/.exec(s.slice(at, at + 60));
+          if (/box|vtop/.test(name)) {
+            const g = dim && dim[1] ? groupAt(s, at + dim[0].length) : name === 'hbox' ? null : groupAt(s, at);
+            if (g) {
+              const l = /\\h(?:fil+|ss)(?![a-zA-Z])/.test(g.text.trim().slice(0, 8)), r = /\\h(?:fil+|ss)\s*$/.test(g.text);
+              const text = g.text.replace(/^\s*\\h(?:fil+|ss)(?![a-zA-Z])|\\h(?:fil+|ss)\s*$/g, '');
+              again(name === 'hbox' ? (dim[1] === 'to' ? `\\makebox[${dim[2]}][${l && r ? 'c' : l ? 'r' : 'l'}]{${text}}` : `\\mbox{${text}}`) : `{${g.text}}`, g.end);
+              continue;
+            }
+          } else if (dim && !dim[1]) {
+            const box = /^\\[hv]box\s*(?=\{)/.exec(s.slice(at + dim[0].length)), g = box && groupAt(s, at + dim[0].length + box[0].length);
+            const by = name === 'raise' ? dim[2] : /^-/.test(dim[2]) ? dim[2].slice(1) : '-' + dim[2];
+            if (g) { again(`\\raisebox{${by}}{${g.text}}`, g.end); continue; }
+          }
+        }
+        if (name === 'halign') {
+          const to = /^\s*to\s*[\d.]*\s*(?:[a-z]{2}|\\[a-zA-Z]+)\s*/.exec(s.slice(at, at + 60)), g = groupAt(s, at + (to ? to[0].length : 0));
+          if (g) {
+            const rows = g.text.split(/\\cr(?:cr)?(?![a-zA-Z])/), cols = rows.shift().split('&').map(c => { const [a, b] = c.split('#'); return /\\hfil/.test(a) ? (/\\hfil/.test(b || '') ? 'c' : 'r') : 'l'; });
+            again(`\\begin{tabular}{${cols.join('')}}${rows.map(r => r.replace(/\\noalign\s*\{\s*\\hrule[^{}]*\}/g, '\\hline ')).join('\\\\')}\\end{tabular}`, g.end);
+            continue;
+          }
         }
         if (name === 'verb' || name === 'lstinline') {
           const h = /^\*?(?:\[[^\]]*\])?([^a-zA-Z\s])/.exec(s.slice(at));
@@ -1808,7 +1958,11 @@ const hx = {};
       return [args, at];
     }
 
-    return settle(run(src, 0));
+    const made = run(src, 0);
+    // \autoref's words, however they were set.
+    const auto = Object.keys(macros).map(k => [/^([a-zA-Z]+)autorefname$/.exec(k), macros[k]]).filter(([k, d]) => k && d && !d.nargs)
+      .map(([k, d]) => { const t = d.prim ? (macros[d.prim] || {}).body : d.body || (d.toks || []).join(''); return t && !/[{}]/.test(t) ? `\\hxauto{${k[1]}}{${t}}` : ''; }).join('');
+    return settle(auto ? made.replace(/\\begin\s*\{document\}|$/, (m) => m + auto) : made);
   }
 
   const XSPACE = '\u0006';
@@ -2163,9 +2317,17 @@ const hx = {};
   const NOTE_RULE = { neurips: 144, iclr: 144, colm: 144, corl: 144, tmlr: 144, aaai: 60, acl: 60, ijcai: 60, aistats: 60, uai: 60, icml: 57.8, acm: 48, llncs: 56.9, ieee: 0, ieeejournal: 0, ieeeconf: 0, ieeecs: 0 };
 
   // Which of them a source uses. The class is asked first, then its styles.
+  const settled = new Map();
   const preamble = (source) => {
-    const m = hx.mask(String(source || '').replace(/\r\n?/g, '\n')), end = m.indexOf('\\begin{document}');
-    return end < 0 ? (/\\documentclass/.test(m) ? m : '') : m.slice(0, end);
+    const text = String(source || '');
+    if (settled.has(text)) return settled.get(text);
+    const m = hx.mask(text.replace(/\r\n?/g, '\n')), end = m.indexOf('\\begin{document}');
+    let pre = end < 0 ? (/\\documentclass/.test(m) ? m : '') : m.slice(0, end);
+    // A paper may choose its style by a toggle or a flag.
+    if (/\\(?:if[a-zA-Z@]*|@ifundefined)(?![a-zA-Z])[^]*\\usepackage/.test(pre)) pre = hx.expand(pre, { onError() {} });
+    if (settled.size > 20) settled.clear();
+    settled.set(text, pre);
+    return pre;
   };
   function classOf(pre) {
     const c = /\\documentclass\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/.exec(pre);
@@ -2871,7 +3033,7 @@ const hx = {};
     fontsize: 2, fontseries: 1, fontfamily: 1, fontshape: 1, fontencoding: 1, usefont: 4, vphantom: 1, markboth: 2, markright: 1,
     authorrunning: 1, titlerunning: 1, orcidlink: 1, orcidID: 1, orcid: 1, institute: 1, affil: 1, arrayrulecolor: 1,
     addtocontents: 2, etocsettocstyle: 4, phantomsection: 0, enlargethispage: 1, looseness: 0, noalign: 1, vadjust: 1,
-    theoremstyle: 1, titleformat: 5, titlespacing: 4, sisetup: 1, tcbset: 1, tcbuselibrary: 1, urlstyle: 1, algsetup: 1, setlist: 1,
+    theoremstyle: 1, sisetup: 1, tcbset: 1, tcbuselibrary: 1, urlstyle: 1, algsetup: 1, setlist: 1,
     newlength: 1, DeclareGraphicsExtensions: 1, DeclareUnicodeCharacter: 2, hyphenation: 1, bibliographyunit: 0, minitoc: 0,
     printacronyms: 0, printglossary: 0, acresetall: 0, balance: 0, lstdefinestyle: 2, lstdefinelanguage: 3, setcitestyle: 1, bibpunct: 6, etoctocstyle: 2, tag: 1,
   };
@@ -3038,6 +3200,8 @@ const hx = {};
       tab: { size: 1, sep: 6, stretch: 1 }, // font size, \tabcolsep in pt, \arraystretch
       tabs: [],
       crefNames: {},
+      titles: {}, // section → { shape, format, label, sep, before, after, space }, from titlesec
+      autoNames: {}, // \sectionautorefname and its kin
       toc: [],
       theorems: {
         theorem: { name: 'theorem', counter: 'theorem' }, lemma: { name: 'lemma', counter: 'lemma' },
@@ -3048,6 +3212,7 @@ const hx = {};
       counters: { part: 0, chapter: 0, section: 0, subsection: 0, subsubsection: 0, paragraph: 0, figure: 0, table: 0, equation: 0, algorithm: 0, listing: 0, footnote: 0, page: 1,
         enumi: 0, enumii: 0, enumiii: 0, enumiv: 0, secnumdepth: 3, tocdepth: 3 },
       bib: {},
+      bibText: {}, // key → the label of \bibitem[label]{key}, where natbib isn't loaded
       bibNames: {}, // key → { short, year }, for \citet in numbered papers too
       quote: '&quot;',
       bibAY: {},  // key → { short, year } for natbib author-year entries
@@ -3181,6 +3346,8 @@ const hx = {};
       s = out + s.slice(i);
     }
 
+    s = collectTitles(ctx, s);
+
     // Bibliography numbers are needed before any \cite is rendered. A natbib
     // label, \bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, …]{key} (as in a
     // .bbl file, sometimes wrapped in braces), makes the entry author-year.
@@ -3190,10 +3357,11 @@ const hx = {};
       if (ctx.bib[key]) continue;
       ctx.bib[key] = Object.keys(ctx.bib).length + 1;
       const ay = natbibLabel(b[1]);
-      if (ay) ctx.bibNames[key] = ay;
+      if (ay) ctx.bibNames[key] = ay; else if (b[1]) ctx.bibText[key] = b[1];
     }
     // Author and year only if the document cites by them, and all entries can.
     ctx.citing = hx.citeStyle(hx.printing || s);
+    if (ctx.citing.nat) ctx.bibText = {};
     // The " of plain TeX's fonts is a closing quote; T1's and other engines' is straight.
     if (/\\documentclass/.test(hx.printing || s) && !/\\documentclass[^{}]*\{acmart\}|\\usepackage\s*\[[^\]]*T1[^\]]*\]\s*\{fontenc\}|\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:[^{}]*,)?\s*(?:fontspec|ctex|xeCJK|CJKutf8)/.test((hx.printing || s).replace(/(^|[^\\])%.*/g, '$1'))) ctx.quote = '”';
     if (ctx.citing.mode !== 'numbers' && (ctx.citing.mode !== 'authoryear' || Object.keys(ctx.bibNames).length === Object.keys(ctx.bib).length)) { ctx.bibAY = ctx.bibNames; if (!ctx.citing.mode) Object.assign(ctx.citing, { open: '(', close: ')' }); }
@@ -3211,6 +3379,7 @@ const hx = {};
       const docEnd = s.indexOf('\\end{document}', bodyStart);
       s = s.slice(bodyStart, docEnd < 0 ? s.length : docEnd);
     }
+    s = s.replace(/\\hxauto\{(\w+)\}\{([^{}]*)\}/g, (m, k, v) => { ctx.autoNames[k] = v; return ''; });
     s = collectDefinitions(ctx, s);
 
     // TikZ is compiled by real TeX (TikZJax), so it leaves before math does.
@@ -3305,6 +3474,11 @@ const hx = {};
         const cut = how === 'cref' && !ctx.cleveref.full && { figure: 'fig.', equation: 'eq.' }[l.type];
         if (cut) { const w = many ? cut.replace('.', 's.') : cut; return ctx.cleveref.capital ? w[0].toUpperCase() + w.slice(1) : w; }
         if (how === 'cref' && !ctx.cleveref.capital) one = one[0].toLowerCase() + one.slice(1);
+      }
+      if (how === 'auto' && !ctx.zh) { // hyperref's words, or what \sectionautorefname says
+        const given = ctx.autoNames[l.type];
+        if (given !== undefined) return plainText(ctx, given);
+        if (/^(?:sub)*section$|^(?:sub)?paragraph$|^item$|^footnote$|^part$/.test(l.type) && one) return one.toLowerCase();
       }
       if (!one || !many || ctx.zh) return one || '';
       return /y$/.test(one) ? one.slice(0, -1) + 'ies' : /ma$|x$/.test(one) ? one + (/x$/.test(one) ? 'es' : 's') : one + 's';
@@ -3456,6 +3630,7 @@ const hx = {};
       for (let k = 0; k < skip[m[1]]; k++) { const g = readGroup(s, i); if (!g) break; i = g.end; }
       const body = readGroup(s, i);
       if (!body) continue;
+      if (/^(?:rotatebox|scalebox)$/.test(m[1]) && !/\\(?:includegraphics|begin|input|item)(?![a-zA-Z])/.test(body.content)) continue; // words: renderCommand
       const fit = m[1].startsWith('resizebox') || m[1] === 'adjustbox';
       // What the scaling comes to, for a printed page: w=0.9 of the line, s=0.8.
       const arg = readGroup(s, m.index + m[0].length), said = arg ? arg.content : '';
@@ -3888,6 +4063,7 @@ const hx = {};
       const g = readGroup(tex, at);
       tex = tex.slice(0, x.index) + (g ? g.content.replace(/^\s*\$+|\$+\s*$/g, '').replace(/^\s*\\displaystyle/, '') + tex.slice(g.end) : tex.slice(at));
     }
+    tex = plainTeX(tex);
     tex = tex.replace(/\\(begin|end)\{flalign(\*?)\}/g, '\\$1{align$2}').replace(/\\qedhere(?![a-zA-Z])/g, '');
     tex = tex.replace(/\\(begin|end)\{([pbBvV])smallmatrix\*?\}(?:\[[^\]]*\])?/g, (m, be, k) => {
       const [l, r] = { p: '()', b: '[]', B: ['\\{', '\\}'], v: '||', V: ['\\|', '\\|'] }[k];
@@ -3928,6 +4104,22 @@ const hx = {};
     } catch (e) {
       return '<code>' + esc(tex) + '</code>';
     }
+  }
+
+  // \pmatrix{a&b\cr c&d\cr} and \cases{…} of plain TeX.
+  function plainTeX(tex) {
+    if (!/\\(?:cr|cases|p?matrix|eqalign(?:no)?|displaylines)(?![a-zA-Z])/.test(tex)) return tex;
+    const ENV = { cases: 'cases', matrix: 'matrix', pmatrix: 'pmatrix', eqalign: 'aligned', eqalignno: 'aligned', displaylines: 'gathered' };
+    for (let x, k = 0, re = /\\(cases|p?matrix|eqalign(?:no)?|displaylines)\s*(?=\{)/g; k < 200 && (x = re.exec(tex)); k++) {
+      const g = readGroup(tex, x.index + x[0].length);
+      if (!g) break;
+      const rows = splitTopLevel(g.content, (s, i) => (/^\\cr(?![a-zA-Z])/.test(s.slice(i, i + 4)) ? 3 : 0)).map(r => r.trim());
+      if (!rows[rows.length - 1]) rows.pop();
+      const at = x[1] === 'eqalignno' ? rows.map(r => { const c = r.split('&'); return c.length > 2 ? `${c.slice(0, 2).join('&')}\\quad ${c.slice(2).join('')}` : r; }) : rows;
+      tex = `${tex.slice(0, x.index)}\\begin{${ENV[x[1]]}}${at.join('\\\\ ')}\\end{${ENV[x[1]]}}${tex.slice(g.end)}`;
+      re.lastIndex = x.index;
+    }
+    return tex.replace(/\\cr(?![a-zA-Z])/g, '\\\\ ');
   }
 
   // KaTeX's array knows l, c, r and rules: the hooks of the array package go,
@@ -4208,7 +4400,9 @@ const hx = {};
           flush();
           joined = 'runin';
           if (line) para += `\u0005${line}\u0005`;
-          para += slot(ctx, '<strong class="latex-paragraph">' + renderInline(ctx, title.content) + '</strong> ', false);
+          const own = ctx.titles[m[2]];
+          para += slot(ctx, own && own.format !== undefined ? `<span class="latex-paragraph" style="font-weight:inherit">${titled(ctx, m[2], '', title.content).html}</span> `
+            : '<strong class="latex-paragraph">' + renderInline(ctx, title.content) + '</strong> ', false);
           continue;
         }
         flush();
@@ -4266,6 +4460,64 @@ const hx = {};
   const plainText = (ctx, tex) => renderInline(ctx, tex).replace(/<[^>]*>|[\u0001\u0002\u0005][^\u0001\u0002\u0005]*[\u0001\u0002\u0005]/g, '')
     .replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" })[k]).trim();
 
+  // ── titlesec ──
+  // \titleformat{\section}[block]{format}{label}{sep}{before}[after],
+  // \titleformat*, \titlespacing, \titlelabel; sectsty's \sectionfont.
+  const TITLE_FONT = { part: '\\huge\\bfseries', chapter: '\\huge\\bfseries', section: '\\Large\\bfseries', subsection: '\\large\\bfseries' };
+  function collectTitles(ctx, s) {
+    if (!/\\(?:title(?:format|spacing|label)|(?:(?:sub)*section|allsections|paragraph|chapter)font)(?![a-zA-Z])/.test(s)) return s;
+    const re = /\\(titleformat|titlespacing|titlelabel|((?:sub)*section|allsections|paragraph|chapter)font)(?![a-zA-Z])\s*(\*?)/g, clean = (g) => stripMarks(g.content).trim();
+    let out = '', last = 0;
+    for (let m; (m = re.exec(s));) {
+      let i = m.index + m[0].length;
+      const need = m[1] === 'titleformat' ? (m[3] ? 2 : 5) : m[1] === 'titlespacing' ? 4 : 1, args = [], opts = {};
+      while (args.length <= need) { // an optional argument may stand before each, and after the last
+        const o = readOptional(s, i);
+        if (o && args.length) { opts[args.length] = clean(o); i = o.end; }
+        if (args.length === need) break;
+        const g = readArg(s, i);
+        if (!g || g.end <= i) break;
+        args.push(clean(g)); i = g.end;
+      }
+      if (args.length < need) continue;
+      const kinds = m[2] ? [m[2]] : [args[0].replace(/^\\/, '')], at = (k) => ctx.titles[k] || (ctx.titles[k] = {});
+      if (m[1] === 'titlelabel') ctx.titles.label = args[0];
+      else if (m[2]) for (const k of m[2] === 'allsections' ? ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph'] : kinds) at(k).format = (TITLE_FONT[k] || '\\bfseries') + args[0];
+      else if (m[1] === 'titlespacing') at(kinds[0]).space = args.slice(1);
+      else if (m[3]) at(kinds[0]).format = args[1];
+      else Object.assign(at(kinds[0].split(/[,\s]/)[0]), { shape: opts[1] || 'hang', format: args[1], label: args[2], sep: args[3], before: args[4], after: opts[5] || '' });
+      out += s.slice(last, m.index);
+      last = re.lastIndex = i;
+    }
+    return out + s.slice(last);
+  }
+  // A heading (or the title of a paragraph) in the format it was given.
+  function titled(ctx, kind, num, title) {
+    const t = ctx.titles[kind], RULE = /\\titlerule\*?(?:\s*\[[^\]]*\])?/g;
+    const label = t.label !== undefined ? t.label : ctx.titles.label !== undefined ? ctx.titles.label : '\\thetitle';
+    const before = t.before || '', after = t.after || '', format = t.format || '';
+    const align = /\\(?:centering|filcenter|center)(?![a-zA-Z])/.test(format) ? 'center' : /\\(?:raggedleft|filleft)(?![a-zA-Z])/.test(format) ? 'right' : 'left';
+    const bare = (x) => x.replace(RULE, '').replace(/\\(?:centering|raggedright|raggedleft|fil(?:center|left|right|last|inner)|vspace\*?\s*\{[^{}]*\})(?![a-zA-Z])/g, '');
+    const sep = t.sep === undefined ? (ctx.titles.label !== undefined ? '0pt' : '1em') : cssWidth(t.sep.replace(/\s*(?:plus|minus)[^]*/, '')) || '0pt';
+    const own = t.shape === 'display';
+    const words = /#1/.test(before) ? bare(before).replace(/#1/g, () => title) : `${bare(before)}{${title}}`;
+    const mark = num && t.label === undefined && ctx.titles.label === undefined ? numberAs(ctx, kind, num) : num && label.trim() ? renderInline(ctx, bare(label).replace(/\\thetitle(?![a-zA-Z])/g, `\\the${kind}`)) : '';
+    const inner = (mark ? `<span class="latex-secnum" style="${own ? `display:block;margin:0 0 ${sep}` : `margin-right:${sep}`}">${mark}</span>` : '') + renderInline(ctx, words) + (bare(after).trim() ? renderInline(ctx, bare(after)) : '');
+    const rule = (x) => ((x.match(RULE) || []).length ? '<span class="latex-title-rule"></span>' : '');
+    const html = rule(format) + rule(before + label) + renderInline(ctx, `${bare(format)}\uE000`).replace('\uE000', () => inner) + rule(after);
+    let style = t.format === undefined ? '' : `font:inherit;line-height:1.25;text-transform:none;text-align:${align}`;
+    if (t.space && kind !== 'paragraph') {
+      const len = (x) => { const star = /^\*\s*([\d.]+)/.exec(x || ''); return star ? `${star[1]}ex` : signedWidth((x || '').replace(/\s*(?:plus|minus|\\@?plus|\\@?minus)[^]*/, '')); };
+      const [left, above, below] = t.space.map(len);
+      if (above) style += `;margin-top:${above}`;
+      if (below) style += `;margin-bottom:${below}`;
+      if (left && parseFloat(left)) style += `;margin-left:${left}`;
+    }
+    return { html, style: style.replace(/^;/, '') };
+  }
+
+  // The number of a heading as the paper's class writes it.
+  const numberAs = (ctx, kind, num) => (ctx.dialect.number && !(ctx.appendix && ctx.dialect.formats && kind === 'section') ? ctx.dialect.number(num, kind, ctx.counters[kind]) : num);
   function renderHeading(ctx, kind, starred, title, rest) {
     const deep = ctx.chapters ? 1 : 0;
     const level = { part: 2, chapter: 2, section: 2 + deep, subsection: 3 + deep, subsubsection: 4 + deep }[kind];
@@ -4282,8 +4534,15 @@ const hx = {};
     // Without a number, a reference to it shows its title.
     if (lbl) ctx.labels[lbl[1].trim()] = num ? { num, type, title: words } : { num: plainText(ctx, title), type: 'title', title: words };
     ctx.currentRef = num ? { num, type, title: words } : null;
-    return `<h${level}${id ? ` id="${esc(id)}"` : ''}>` +
-      (num ? `<span class="latex-secnum">${ctx.dialect.number && !(ctx.appendix && ctx.dialect.formats && kind === 'section') ? ctx.dialect.number(num, kind, ctx.counters[kind]) : num}</span>` : '') +
+    let space = '';
+    if (ctx.titles[kind] || (ctx.titles.label !== undefined && num)) {
+      if (!ctx.titles[kind]) ctx.titles[kind] = { format: TITLE_FONT[kind] || '\\bfseries' };
+      const t = titled(ctx, kind, num, title);
+      if (ctx.titles[kind].format !== undefined) return `<h${level}${id ? ` id="${esc(id)}"` : ''} class="latex-titled" style="${t.style}">${t.html}</h${level}>`;
+      space = t.style ? ` style="${t.style}"` : '';
+    }
+    return `<h${level}${id ? ` id="${esc(id)}"` : ''}${space}>` +
+      (num ? `<span class="latex-secnum">${numberAs(ctx, kind, num)}</span>` : '') +
       words + `</h${level}>`;
   }
 
@@ -4708,8 +4967,25 @@ const hx = {};
   function cssWidth(w) {
     const rel = /^\s*([\d.]*)\s*\\(linewidth|textwidth|columnwidth|hsize)/.exec(w);
     if (rel) return Math.floor(parseFloat(rel[1] || '1') * 1000 + 1e-6) / 10 + '%';
-    const abs = /^\s*([\d.]+)\s*(cm|mm|in|pt|em|px)\s*$/.exec(w);
+    const abs = /^\s*([\d.]+)\s*(cm|mm|in|pt|em|ex|pc|px)\s*$/.exec(w);
     return abs ? abs[1] + abs[2] : '';
+  }
+
+  const signedWidth = (w) => { const m = /^\s*-/.test(w), v = cssWidth(w.replace(/^\s*[-+]/, '')); return v && !/%/.test(v) ? (m ? '-' : '') + v : ''; };
+  // \makebox[w][l]{…} and its kin around words.
+  function boxed(name, dim, opts, inner) {
+    const span = (cls, style, x) => `<span class="${cls}"${style ? ` style="${style}"` : ''}>${x}</span>`;
+    if (name === 'raisebox') { const up = signedWidth(dim); return up && parseFloat(up) ? span('latex-raise', `bottom:${up}`, inner) : inner; }
+    if (name === 'reflectbox') return span('latex-reflect', '', inner);
+    if (name === 'scalebox') { const by = parseFloat(dim); return by > 0 && by !== 1 ? span('latex-scale', `font-size:${by}em`, inner) : inner; }
+    if (name === 'rotatebox') {
+      const by = ((Math.round(parseFloat(dim)) || 0) % 360 + 360) % 360;
+      return by === 90 ? span('latex-turn latex-turn-up', '', inner) : by === 270 ? span('latex-turn', '', inner) : by ? span('latex-reflect', `transform:rotate(${-by}deg)`, inner) : inner;
+    }
+    if (name === 'parbox') return inner;
+    const w = opts[0] ? cssWidth(opts[0]) : '', cls = name === 'framebox' ? 'latex-fbox' : '';
+    if (!w) return cls ? span(cls, '', inner) : inner;
+    return span(`latex-mbox${{ l: ' latex-mbox-l', r: ' latex-mbox-r' }[opts[1]] || ''}${cls && ' ' + cls}`, `width:${w}`, inner);
   }
 
   // algorithmicx / algpseudocode: \State, \If{…}, \For{…}, \Function{…}{…} …
@@ -4909,7 +5185,7 @@ const hx = {};
       const key = readGroup(raw, o ? o.end : 0);
       if (!key) return '';
       const k = key.content.trim();
-      const num = ctx.bibAY[k] ? (ctx.citing.mode === 'named' ? `[${renderInline(ctx, ctx.bibAY[k].short)}, ${renderInline(ctx, ctx.bibAY[k].year)}] ` : '') : `<span class="latex-bib-num">[${ctx.bib[k]}]</span>`;
+      const num = ctx.bibAY[k] ? (ctx.citing.mode === 'named' ? `[${renderInline(ctx, ctx.bibAY[k].short)}, ${renderInline(ctx, ctx.bibAY[k].year)}] ` : '') : `<span class="latex-bib-num">[${ctx.bibText[k] ? renderInline(ctx, ctx.bibText[k]) : ctx.bib[k]}]</span>`;
       return `<li id="${esc(ctx.uid + '-bib-' + k)}"${lines[n] ? ` data-line="${lines[n]}"` : ''}>${num}` +
         renderInline(ctx, raw.slice(key.end).trim()) + '</li>';
     }).join('');
@@ -5568,7 +5844,9 @@ const hx = {};
       }
       case 'rule': {
         const o = readOptional(s, end), a = readGroup(s, o ? o.end : end), b = a && readGroup(s, a.end); if (!b) break;
-        return { html: '', end: b.end };
+        const w = cssWidth(a.content), h = cssWidth(b.content), up = o ? signedWidth(o.content) : '';
+        if (!parseFloat(w) || !parseFloat(h) || /%/.test(h)) return { html: '', end: b.end }; // a strut
+        return { html: `<span class="latex-rulebox" style="width:${w};height:${h}${up ? `;vertical-align:${up}` : ''}"></span>`, end: b.end };
       }
       case 'doi': case 'Url': {
         const g = readGroup(s, end); if (!g) break;
@@ -5582,14 +5860,20 @@ const hx = {};
         const at = n >= 182 && n <= 191 ? 0x2776 + n - 182 : n >= 172 && n <= 181 ? 0x2460 + n - 172 : n >= 192 && n <= 201 ? 0x2780 + n - 192 : n >= 33 && n <= 126 ? 0x2701 + n - 33 : 0;
         return { html: at ? String.fromCodePoint(at) : '', end: g.end };
       }
-      case 'raisebox': case 'parbox': case 'makebox': case 'framebox': case 'rotatebox': case 'scalebox': {
-        const dims = { raisebox: 1, parbox: 1, rotatebox: 1, scalebox: 1 }[name] || 0;
-        const skipOpts = () => { for (let o; (o = readOptional(s, end));) end = o.end; };
-        skipOpts();
-        for (let k = 0; k < dims; k++) { const g = readGroup(s, end); if (!g) break; end = g.end; }
-        skipOpts();
+      case 'raisebox': case 'parbox': case 'makebox': case 'framebox': case 'rotatebox': case 'scalebox': case 'reflectbox': {
+        const opts = [];
+        const options = () => { for (let o; (o = readOptional(s, end));) { opts.push(o.content.trim()); end = o.end; } };
+        options();
+        let dim = '';
+        if (/^(?:raise|par|rotate|scale)box$/.test(name)) { const g = readGroup(s, end); if (!g) break; dim = g.content.trim(); end = g.end; }
+        options();
         const g = readGroup(s, end); if (!g) return { html: '', end };
-        return { html: renderInline(ctx, g.content), end: g.end };
+        const inner = renderInline(ctx, g.content);
+        return { html: boxed(name, dim, opts, inner), end: g.end };
+      }
+      case 'marginpar': case 'marginnote': {
+        const o = readOptional(s, end), g = readGroup(s, o ? o.end : end); if (!g) break;
+        return { html: `<span class="latex-marginpar">${renderInline(ctx, g.content)}</span>`, end: g.end };
       }
       case 'footnotemark': {
         const o = readOptional(s, end);
@@ -5712,14 +5996,14 @@ const hx = {};
           else html = `${open}${pre}${keys.map(k => L(k, yearOf(k))).join(sep)}${N}${close}`; // citeyearpar
           return { html: `<span class="latex-cite latex-cite-ay">${html}</span>`, end: a.end };
         }
-        const link = (k) => `<a class="latex-cite-link" href="#${href(k)}">${ctx.bib[k] || esc(k)}</a>`;
+        const link = (k) => `<a class="latex-cite-link" href="#${href(k)}">${ctx.bibText[k] ? renderInline(ctx, ctx.bibText[k]) : ctx.bib[k] || esc(k)}</a>`;
         const note = post ? ', ' + post : '', before = o2 && how.nat && o.content.trim() ? renderInline(ctx, o.content) + ' ' : '';
         const known = how.sort ? keys.filter(k => ctx.bib[k]).sort((x, y) => ctx.bib[x] - ctx.bib[y]).concat(keys.filter(k => !ctx.bib[k])) : keys;
         // Three numbers in a row or more are a range.
         const parts = [];
         for (let i = 0; i < known.length;) {
           let j = i;
-          while (how.compress && ctx.bib[known[j + 1]] === ctx.bib[known[j]] + 1) j++;
+          while (how.compress && !ctx.bibText[known[j]] && ctx.bib[known[j + 1]] === ctx.bib[known[j]] + 1) j++;
           if (j - i > 1) { parts.push([link(known[i]), link(known[j])]); i = j + 1; } else parts.push([link(known[i++])]);
         }
         // \citet and its kind name the authors in numbered papers too.
@@ -5755,10 +6039,12 @@ const hx = {};
       let body = macro.body;
       for (let k = 1; k <= macro.nargs; k++) {
         const a = readArg(s, end);
-        body = body.split('#' + k).join(a.content);
+        if (body.length + a.content.length < 1e5) body = body.split('#' + k).join(a.content);
         end = a.end;
       }
-      return { html: renderInline(ctx, body), end };
+      if (ctx.nested > 60 || (ctx.ran = (ctx.ran || 0) + 1) > 20000) return { html: '', end }; // it calls itself
+      ctx.nested = (ctx.nested || 0) + 1;
+      try { return { html: renderInline(ctx, body), end }; } finally { ctx.nested--; }
     }
 
     if (DROP_ARGS[name] != null) {
@@ -6785,6 +7071,7 @@ const hx = {};
     const used = [...src.matchAll(/\\definecolor\s*\{([^{}]*)\}\s*\{[^{}]*\}\s*\{[^{}]*\}/g)].filter(m => set.some(s => s.includes(m[1]))).map(m => m[0]);
     return used.join(' ') + set.map(s => `\\hypersetup{${s}}`).join('');
   }
+  const base = (n) => n.replace(/^.*\//, ''); // ext/icml/icml2026 → icml2026
   const slash = (p) => p.replace(/\\/g, '/').split('/').reduce((out, part) => {
     if (part === '..' && out.length && out[out.length - 1] !== '..') out.pop();
     else if (part !== '.' && (part || !out.length)) out.push(part);
@@ -6797,6 +7084,7 @@ const hx = {};
     const src = sty.replace(/\r\n?/g, '\n').replace(/\\make@?at(?:letter|other)/g, '');
     const m = hx.mask(src);
     const out = [];
+    const own = (t) => (/@/.test(t) ? `\\makeatletter ${t}\\makeatother ` : t);
     const group = (i) => {
       while (/\s/.test(m[i] || '')) i++;
       if (m[i] !== '{') return -1;
@@ -6807,14 +7095,20 @@ const hx = {};
       }
       return -1;
     };
-    const re = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|def|newtheorem|definecolor|colorlet|DeclarePairedDelimiter)\*?(?![a-zA-Z@])/g;
+    const re = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|[gex]?def|let|newif|newcounter|newcommandx|(?:New|Renew|Provide|Declare)DocumentCommand|(?:New|Renew|Provide|Declare)DocumentEnvironment|(?:re)?newenvironment|newtheorem|definecolor|colorlet|DeclarePairedDelimiter|titleformat|titlespacing)\*?(?![a-zA-Z@])/g;
     for (let x; (x = re.exec(m));) {
       let i = re.lastIndex;
-      const groups = { definecolor: 3, DeclarePairedDelimiter: 2 }[x[1]] || (x[1] === 'def' ? 1 : 2);
+      const def = /def$/.test(x[1]), one = /^(?:let|newif)/.exec(x[1]);
+      if (one) { // no braces: up to the end of what it names
+        const h = (x[1] === 'let' ? /^\s*\\[a-zA-Z@]+\s*=?\s*\\(?:[a-zA-Z@]+|[^a-zA-Z])/ : /^\s*\\if[a-zA-Z@]+/).exec(m.slice(i));
+        if (h) { out.push(own(`\\${x[1]}${h[0]} `)); re.lastIndex = i + h[0].length; }
+        continue;
+      }
+      const groups = { definecolor: 3, DeclarePairedDelimiter: 2, newcounter: 1, titleformat: /\*$/.test(x[0]) ? 2 : 5, titlespacing: 4 }[x[1]] || (/Environment$/.test(x[1]) ? 4 : /environment$|DocumentCommand$/.test(x[1]) ? 3 : def ? 1 : 2);
       let n = 0;
       const name = /^\s*\\[a-zA-Z@]+/.exec(m.slice(i));
-      if (name) { i += name[0].length; if (x[1] !== 'def') n++; }
-      if (x[1] === 'def') i += /^[^{]*/.exec(m.slice(i))[0].length;
+      if (name) { i += name[0].length; if (!def) n++; }
+      if (def) i += /^[^{]*/.exec(m.slice(i))[0].length;
       while (n < groups && i > 0) {
         const opt = /^\s*\[[^\]]*\]/.exec(m.slice(i));
         if (opt) { i += opt[0].length; continue; }
@@ -6823,7 +7117,7 @@ const hx = {};
       if (i < 0) continue;
       const text = src.slice(x.index, i);
       re.lastIndex = i;
-      if (!/\\[a-zA-Z]*@/.test(text)) out.push(text.replace(/%[^\n]*\n\s*/g, '').replace(/\n+/g, ' '));
+      if (!/\\@(?:startsection|maketitle|oddhead|evenhead|oddfoot|evenfoot|outputpage)/.test(text) || /^\\renewcommand\s*\{?\\(?:sub)*section/.test(text)) out.push(own(text.replace(/%[^\n]*\n\s*/g, '').replace(/\n+/g, ' ')));
     }
     return out.join(' ');
   }
@@ -6874,8 +7168,8 @@ const hx = {};
             : [`\\begin{lstlisting}${src.slice(m.index, m.index + m[0].length).match(/\[[^\]]*\]/) || ''}`, '\\end{lstlisting}'];
         replace(m, [{ text: `${open_}\n${text.replace(/\s+$/, '')}\n${close}`, file, line, still: true }]);
       } else {
-        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && (!LAYOUT_STYLE.test(n) || VENUE_STYLE.test(n)));
-        const defs = own.map(n => [n, get(n + '.sty', file, true)]).filter(x => x[1]).map(([n, t]) => (LAYOUT_STYLE.test(n) ? linkColoursOf(t) : definitionsOf(t))).filter(Boolean);
+        const own = m[12].split(',').map(n => n.trim()).filter(n => n && !/[#\\]/.test(n) && (!LAYOUT_STYLE.test(base(n)) || VENUE_STYLE.test(base(n))));
+        const defs = own.map(n => [n, get(n + '.sty', file, true)]).filter(x => x[1]).map(([n, t]) => (LAYOUT_STYLE.test(base(n)) ? linkColoursOf(t) : definitionsOf(t))).filter(Boolean);
         if (defs.length) {
           out.push(piece(at, m.index), { text: defs.join(' '), file, line, still: true });
           at = m.index;
@@ -7124,7 +7418,7 @@ const hx = {};
 (function () {
   'use strict';
   const HaTeX = {
-    version: '3.6.0',
+    version: '3.7.0',
     Error: hx.Error,
     toHTML: hx.toHTML,
     pageSetup: hx.pageSetup,

@@ -1,4 +1,4 @@
-/*! hatex v3.6.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.7.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -627,6 +627,20 @@
   text-decoration: none;
   font-size: 0.75em;
 }
+/* Boxes: \makebox[w][l], \raisebox, \rotatebox, \rule … around words. */
+.hatex .latex-mbox { display: inline-flex; justify-content: center; white-space: nowrap; vertical-align: baseline; max-width: none; text-indent: 0; }
+.hatex .latex-mbox-l { justify-content: flex-start; }
+.hatex .latex-mbox-r { justify-content: flex-end; }
+.hatex .latex-raise { position: relative; }
+.hatex .latex-rulebox { display: inline-block; background: currentColor; }
+.hatex .latex-reflect { display: inline-block; transform: scaleX(-1); }
+.hatex .latex-turn { display: inline-block; writing-mode: vertical-rl; white-space: nowrap; text-indent: 0; line-height: 1.2; vertical-align: middle; }
+.hatex .latex-turn-up { transform: rotate(180deg); }
+/* titlesec's \titlerule */
+.hatex .latex-title-rule { display: block; border-bottom: 0.4pt solid currentColor; margin: 0.15em 0 0; }
+/* \marginpar: beside the text, taking no room in it. */
+.hatex .latex-marginpar { float: right; clear: right; width: 6.5em; margin: 0 -7.5em 0 1em; font-size: .85em; line-height: 1.25; text-align: left; text-indent: 0; }
+
 .hatex .latex-footnotes {
   margin-top: 2.5rem;
   padding-top: 1rem;
