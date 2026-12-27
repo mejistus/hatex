@@ -97,7 +97,7 @@
     imgs.forEach(img => {
       const [w, h] = [img.getAttribute('width') || 320, img.getAttribute('height') || 180];
       img.dataset.src = hx.embed.srcOf(img);
-      img.src = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`;
+      img.src = hx.embed.blankOf(w, h);
       img.classList.add('hatex-waiting');
     });
     const seen = new IntersectionObserver((entries) => {
@@ -510,10 +510,11 @@
   // A display equation too wide for its line (a column, or the page on a
   // narrow screen) is scaled down until it fits, number included. It never
   // scrolls: a typeset page has no scrollbars.
-  function fitDisplays(root) {
+  // `from`: an element, or the equations themselves.
+  function fitDisplays(from) {
     // All are measured, then all are scaled: in turns, the browser would lay
     // the whole paper out again for every equation.
-    const all = [...root.querySelectorAll('.katex-display')];
+    const all = from.querySelectorAll ? [...from.querySelectorAll('.katex-display')] : from;
     all.forEach(d => { if (d.style.zoom) d.style.zoom = ''; });
     // Both on screen, so a scaled slide or column measures alike.
     const sizes = all.map(d => [displayWidth(d), d.getBoundingClientRect().width]);
@@ -1045,7 +1046,7 @@
   const HaTeX = {
     version: '__VERSION__',
     Error: hx.Error,
-    toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
+    toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, enhance, layout, fitDisplays, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;

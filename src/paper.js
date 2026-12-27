@@ -335,8 +335,9 @@
       // The page its class and styles ask for (src/layout.js).
       pageSetup: (opts) => hx.pageSetup(now(opts).source, { style: (name) => ['.sty', '.cls'].map(x => lookup(name + x) || [...store.text].filter(([n]) => n.endsWith('/' + name + x)).map(([, t]) => t)[0]).find(Boolean), ...opts }),
       html: (opts) => toHtml(now(opts)),
-      // The same HTML with the size of every figure in it (sizeInHtml).
-      measure: (html, wait) => hx.embed.sizeInHtml(html, { read: readAsset }, wait),
+      // The size of every figure, written into the HTML (sizeInHtml), or into
+      // an element while it is on the page (sizeInElement).
+      measure: (target, then) => (typeof target === 'string' ? hx.embed.sizeInHtml(target, { read: readAsset }, then) : hx.embed.sizeInElement(target, { read: readAsset }, then)),
       enhance: (root, opts) => api.enhance(root, pageOptions(opts)),
       write(name, content) {
         const path = slash(name);

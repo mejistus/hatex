@@ -29,7 +29,7 @@ HaTeX renders the LaTeX that articles, notes and talks use. It is not a TeX engi
 
 **Layout**
 
-- `\onecolumn` doesn't end two-column mode, and the optional argument of `\twocolumn[…]` is dropped.
+- The optional argument of `\twocolumn[…]` is dropped.
 - Beamer overlays are flattened: every step is shown at once.
 - Text between frames is added to the frame before it.
 

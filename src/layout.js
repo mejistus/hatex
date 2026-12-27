@@ -358,6 +358,10 @@
     if (micro.length) tex.micro = !micro.some(m => /(?:expansion|protrusion|activate)\s*=\s*(?:false|\{?none)|\b(?:draft|disable)\b/.test(m.options));
     // \frenchspacing: no wider space after a full stop.
     tex.french = /^(?:llncs|ieee\w*|acm|uai)$/.test(venue) ? !/\\nonfrenchspacing/.test(pre) : /\\frenchspacing(?![a-zA-Z])/.test(pre);
+    // \allowdisplaybreaks[1…4]: what it costs to end a page between two rows of
+    // a formula (amsmath's \@getpen); without it none does.
+    const between = /\\allowdisplaybreaks(?![a-zA-Z])\s*(?:\[\s*([0-4])\s*\])?/.exec(hx.mask(source));
+    if (between) tex.rows = [10000, 9999, 6999, 2999, 0][between[1] === undefined ? 4 : between[1]];
     if (/\\sloppy(?![a-zA-Z])/.test(pre)) Object.assign(tex, { tolerance: 9999, emergency: 3 });
     for (const [re, k] of [[/\\tolerance\s*=?\s*(\d+)/, 'tolerance'], [/\\hyphenpenalty\s*=?\s*(\d+)/, 'hyphen'], [/\\exhyphenpenalty\s*=?\s*(\d+)/, 'exhyphen'], [/\\widowpenalty\s*=?\s*(\d+)/, 'widow'], [/\\clubpenalty\s*=?\s*(\d+)/, 'club']]) { const m = re.exec(pre); if (m) tex[k] = +m[1]; }
     const es = /\\(?:emergencystretch\s*=?|setlength\s*\{?\\emergencystretch\}?)\s*\{?\s*([\d.]+\s*[a-z]+)/.exec(pre);

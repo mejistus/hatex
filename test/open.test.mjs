@@ -34,7 +34,7 @@ test('pack: the text comes first, the same files give the same bytes', async () 
   assert.deepEqual(a.bytes, b.bytes);
   assert.ok(Buffer.from(a.bytes.subarray(0, a.head)).includes('sec/a.tex'));
   assert.ok(!Buffer.from(a.bytes.subarray(0, a.head)).includes('assets/i.png\x89'));
-  assert.deepEqual(a.item, { item: 1, main: 'main.tex', sizes: { 'assets/i.png': [1, 1] } });
+  assert.deepEqual(a.item, { item: 1, main: 'main.tex', sizes: { 'assets/i.png': [1.3, 1.3] } });
 });
 
 test('open: a zip, a file name and an arXiv tar.gz', async () => {

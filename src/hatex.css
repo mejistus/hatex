@@ -1288,7 +1288,7 @@
 .hatex .latex-page .latex-table :is(tr.rule-next > *, tr.rule-bottom > *, .rule-bottom) { padding-bottom: 0.17em; }
 
 /* References and footnotes */
-.hatex .latex-page .latex-bib ol { font: var(--pg-bib-font); margin: 0; padding: 0; }
+.hatex .latex-page .latex-bib ol { font: var(--pg-bib-font); margin: 0; padding: 0; list-style: none; }
 .hatex .latex-page .latex-bib li { margin: 0 0 var(--pg-bib-gap); padding-left: calc(var(--pg-bib-digits, 2) * 0.5em + 1.15em); overflow-wrap: anywhere; }
 .hatex .latex-page .latex-bib-num { width: calc(var(--pg-bib-digits, 2) * 0.5em + 0.7em); text-align: right; text-indent: 0; color: inherit; }
 .hatex .latex-page .latex-bib-ay li { padding-left: 1em; text-indent: -1em; }

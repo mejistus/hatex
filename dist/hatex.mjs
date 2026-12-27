@@ -1,4 +1,4 @@
-/*! hatex v3.5.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.6.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 const HaTeX = (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -1364,6 +1364,10 @@ const hx = {};
     if (micro.length) tex.micro = !micro.some(m => /(?:expansion|protrusion|activate)\s*=\s*(?:false|\{?none)|\b(?:draft|disable)\b/.test(m.options));
     // \frenchspacing: no wider space after a full stop.
     tex.french = /^(?:llncs|ieee\w*|acm|uai)$/.test(venue) ? !/\\nonfrenchspacing/.test(pre) : /\\frenchspacing(?![a-zA-Z])/.test(pre);
+    // \allowdisplaybreaks[1…4]: what it costs to end a page between two rows of
+    // a formula (amsmath's \@getpen); without it none does.
+    const between = /\\allowdisplaybreaks(?![a-zA-Z])\s*(?:\[\s*([0-4])\s*\])?/.exec(hx.mask(source));
+    if (between) tex.rows = [10000, 9999, 6999, 2999, 0][between[1] === undefined ? 4 : between[1]];
     if (/\\sloppy(?![a-zA-Z])/.test(pre)) Object.assign(tex, { tolerance: 9999, emergency: 3 });
     for (const [re, k] of [[/\\tolerance\s*=?\s*(\d+)/, 'tolerance'], [/\\hyphenpenalty\s*=?\s*(\d+)/, 'hyphen'], [/\\exhyphenpenalty\s*=?\s*(\d+)/, 'exhyphen'], [/\\widowpenalty\s*=?\s*(\d+)/, 'widow'], [/\\clubpenalty\s*=?\s*(\d+)/, 'club']]) { const m = re.exec(pre); if (m) tex[k] = +m[1]; }
     const es = /\\(?:emergencystretch\s*=?|setlength\s*\{?\\emergencystretch\}?)\s*\{?\s*([\d.]+\s*[a-z]+)/.exec(pre);
@@ -3137,7 +3141,7 @@ const hx = {};
 
   // ── Block level ──
 
-  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\vspace\*?\s*\{[^{}]*\}|\\(?:small|med|big)skip(?![a-zA-Z])|\\appendix(?![a-zA-Z])|\\pagenumbering\s*\{[^{}]*\}|\\setcounter\s*\{page\}\s*\{\d+\}|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage|cleardoublepage|pagebreak(?!\s*\[))\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
+  const BLOCK_RE = /\\begin\{([^}]+)\}|\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)|\n[ \t]*\n|\\par\b|\\hxcolumns\{[12]\}|\\vspace\*?\s*\{[^{}]*\}|\\(?:small|med|big)skip(?![a-zA-Z])|\\appendix(?![a-zA-Z])|\\pagenumbering\s*\{[^{}]*\}|\\setcounter\s*\{page\}\s*\{\d+\}|\\(?:hrule|noindent|maketitle|tableofcontents|newpage|clearpage|cleardoublepage|pagebreak(?!\s*\[))\b|\\(?:hxthe|setcounter|addtocounter|stepcounter|refstepcounter|numberwithin|counterwithin|counterwithout|hxreset|hxname)(?![a-zA-Z])|\\rule\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*\{[^}]*\}/g;
 
   // \vspace{-2mm}: nothing on a web page, some room on a printed one.
   function vskip(tex) {
@@ -3229,6 +3233,10 @@ const hx = {};
         flush();
         const n = /(\d+)\}$/.exec(tok), how = /^\\pagenumbering\s*\{\s*(\w+)/.exec(tok);
         out += `<div class="latex-break" data-break="number" data-page="${n ? n[1] : 1}"${how ? ` data-style="${esc(how[1])}"` : ''}></div>`;
+      } else if (/^\\hxcolumns/.test(tok)) {
+        // \onecolumn, \twocolumn (extend.js): a new page, set in so many columns.
+        flush();
+        out += `<div class="latex-break" data-break="page" data-columns="${tok.slice(-2, -1)}"></div>`;
       } else if (/^\\(?:new|clear|cleardouble)page|^\\pagebreak/.test(tok)) {
         // For an app that shows pages; nothing in the normal view.
         flush();
@@ -4948,8 +4956,22 @@ const hx = {};
       if (!info.beamer && x[1].split(',').some(p => /^(acl|aaai\d*|ijcai\d*|spconf)$/.test(p.trim()))) info.twocolumn = true;
     });
     if (!info.beamer && options.classIsTwoColumn && !(cls && /\bonecolumn\b/.test(cls[1] || ''))) info.twocolumn = true;
+    // \onecolumn and \twocolumn: before any text they say how the paper is
+    // set; later on they start a new page that is set in the other way.
+    const body = Math.max(0, m.indexOf('\\begin{document}')), TEXT = /\\(?:maketitle|(?:sub)*section|chapter|title)(?![a-zA-Z])|\\begin\s*\{(?!document)|[a-z]{3,} [a-z]{3,} [a-z]{3,}/;
+    let started = false;
+    const switches = []; // [where, two columns from here on]
     each(/\\(twocolumn|onecolumn)(?![a-zA-Z])/g, (x) => {
-      if (x[1] === 'twocolumn') info.twocolumn = !info.beamer;
+      const to = x[1] === 'twocolumn' && !info.beamer;
+      let turn = '';
+      started = started || (x.index > body && TEXT.test(m.slice(body, x.index)));
+      if (started && !info.beamer) {
+        turn = `\\hxcolumns{${to ? 2 : 1}} `;
+        // One column so far, and now two: the start has to say so.
+        if (to && !info.twocolumn) { const at = body && m.indexOf('}', body) + 1; edit(at, at, '\\hxcolumns{1} '); switches.unshift([0, false]); }
+        switches.push([x.index, to]);
+      }
+      info.twocolumn = started ? info.twocolumn || to : to;
       // \twocolumn[…] sets its argument across both columns: keep what is in
       // it, drop the brackets.
       const b = bracket(m, src, x.index + x[0].length, '[', ']');
@@ -4957,10 +4979,11 @@ const hx = {};
         const open = src.indexOf('[', x.index + x[0].length);
         // One-column papers have no columns to span.
         const span = info.twocolumn && x[1] === 'twocolumn';
-        edit(x.index, open + 1, span ? mark('SPAN') + ' ' : '');
+        edit(x.index, open + 1, turn + (span ? mark('SPAN') + ' ' : ''));
         edit(b.end - 1, b.end, span ? ' ' + mark('SPANEND') : '');
-      } else edit(x.index, x.index + x[0].length, '');
+      } else edit(x.index, x.index + x[0].length, turn);
     });
+    const inOne = (at) => { const s = switches.filter(([from]) => from <= at).pop(); return !!s && !s[1]; };
     // \captionsetup{type=figure} makes the \caption after it, outside a
     // float, a figure's: the same as \captionof{figure}.
     each(/\\captionsetup\s*\{[^{}]*\btype\*?\s*=\s*(figure|table)\b[^{}]*\}/g, (x) => {
@@ -4997,6 +5020,7 @@ const hx = {};
     if (info.twocolumn) {
       const share = (w) => Math.min(1, Math.round(parseFloat(w || '1') * 2070) / 1000) + '\\linewidth';
       each(/\\begin\{(figure|table)\}([\s\S]*?)\\end\{\1\}/g, (x) => {
+        if (inOne(x.index)) return;
         const from = x.index + x[0].indexOf(x[2], x[1].length + 8);
         // Inside a minipage or subfigure \textwidth is that box's own width.
         const inner = [];
@@ -5465,8 +5489,20 @@ const hx = {};
     html = html.replace(/<span class="latex-sc">@@HXJZ@@/g, '<span class="hatex-jiazhu">');
     html = wrappers(html);
     if (info.beamer) return deck(html, info, inline);
-    if (info.twocolumn) html = `<div class="hatex-cols hatex-twocolumn"><div class="hatex-cols-flow">${html}</div></div>`;
-    return html;
+    if (!info.twocolumn) return html;
+    const cols = (part) => (part.trim() ? `<div class="hatex-cols hatex-twocolumn"><div class="hatex-cols-flow">${part}</div></div>` : '');
+    // What follows \onecolumn stands outside the columns.
+    let out = '', two = true, depth = 0, from = 0;
+    const TAG = /<div class="latex-break" data-break="page" data-columns="([12])"><\/div>|<(\/?)(?:div|section|figure|blockquote|ul|ol|li|table|details)\b[^>]*>/g;
+    for (let t; (t = TAG.exec(html));) {
+      if (!t[1]) { depth += t[2] ? -1 : 1; continue; }
+      if (depth) continue;
+      const part = html.slice(from, t.index);
+      out += (two ? cols(part) : part) + t[0];
+      two = t[1] === '2';
+      from = t.index + t[0].length;
+    }
+    return out + (two ? cols(html.slice(from)) : html.slice(from));
   }
 
   function deck(html, info, inline) {
@@ -6650,7 +6686,7 @@ const hx = {};
       const size = sizes.get(src);
       if (!size) return m;
       const scale = /data-scale="([\d.]+)"/.exec(after);
-      let tail = after.replace(/>$/, ` width="${+size.w.toFixed(1)}" height="${+size.h.toFixed(1)}">`);
+      let tail = after.replace(/ (?:width|height)="[\d.]+"/g, '').replace(/>$/, ` width="${+size.w.toFixed(1)}" height="${+size.h.toFixed(1)}">`);
       if (scale) tail = tail.replace(/width:[\d.]+%/, `width:${+(size.w * scale[1]).toFixed(1)}px`);
       else tail = tail.replace(/style="(height:[^";]+)"/, 'style="$1;width:auto"');
       return before + src + tail;
@@ -6658,6 +6694,34 @@ const hx = {};
     if (wait) await Promise.race([all, new Promise(done => setTimeout(done, wait))]); else await all;
     const open = [...sizes.values()].includes(undefined);
     return { html: write(), rest: open ? all.then(() => ({ html: write(), rest: null })) : null };
+  }
+
+  // The same for pictures on a page: each gets its size as soon as it is known,
+  // in the order of the text, and onsize(images) is told. A few at a time, so
+  // that the first figures don't wait for the last ones.
+  const blankOf = (w, h) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`;
+  async function sizeInElement(root, options, onsize) {
+    const jobs = new Map();
+    root.querySelectorAll('img.latex-img').forEach(img => { const src = srcOf(img); if (src && !isData(src)) jobs.set(src, [...(jobs.get(src) || []), img]); });
+    const queue = [...jobs];
+    const next = async () => {
+      for (let job; (job = queue.shift());) {
+        const [src, imgs] = job;
+        let size = null;
+        try { size = await imageSize((await readFile(src, options)).bytes); } catch (_) { /* shown as missing later */ }
+        if (!size) continue;
+        const w = +size.w.toFixed(1), h = +size.h.toFixed(1);
+        for (const img of imgs) {
+          img.setAttribute('width', w);
+          img.setAttribute('height', h);
+          if (img.dataset.scale && /%$/.test(img.style.width)) img.style.width = `${+(size.w * img.dataset.scale).toFixed(1)}px`;
+          else if (img.style.height && !img.style.width) img.style.width = 'auto';
+          if (img.classList.contains('hatex-waiting')) img.src = blankOf(w, h);
+        }
+        if (onsize) onsize(imgs);
+      }
+    };
+    await Promise.all([next(), next(), next(), next()]);
   }
 
   // ── One file ──
@@ -6770,7 +6834,7 @@ ${body}
   // Every image path in an HTML string through `fn`.
   const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
 
-  hx.embed = { imageSize, sizeInHtml, forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
+  hx.embed = { imageSize, blankOf, sizeInHtml, sizeInElement, forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
 })();
 
 // ── src/archive.js ──
@@ -7035,29 +7099,6 @@ ${body}
     return (c ^ -1) >>> 0;
   }
 
-  // Width and height of a PNG, JPEG, GIF or WebP, or null.
-  function imageSize(b) {
-    const v = view(b);
-    const tag = (at, n) => String.fromCharCode(...b.subarray(at, at + n));
-    if (b.length < 30) return null;
-    if (tag(1, 3) === 'PNG') return [v.getUint32(16), v.getUint32(20)];
-    if (tag(0, 3) === 'GIF') return [v.getUint16(6, true), v.getUint16(8, true)];
-    if (tag(8, 4) === 'WEBP') {
-      const kind = tag(12, 4);
-      if (kind === 'VP8 ') return [v.getUint16(26, true) & 0x3fff, v.getUint16(28, true) & 0x3fff];
-      if (kind === 'VP8L') { const n = v.getUint32(21, true); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1]; }
-      return [1 + (v.getUint32(24, true) & 0xffffff), 1 + (v.getUint32(26, true) >>> 8)];
-    }
-    if (b[0] === 0xff && b[1] === 0xd8) {
-      for (let at = 2; at + 9 < b.length && b[at] === 0xff;) {
-        const m = b[at + 1];
-        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [v.getUint16(at + 7), v.getUint16(at + 5)];
-        at += 2 + v.getUint16(at + 2);
-      }
-    }
-    return null;
-  }
-
   // files: a Map or object, name → string or bytes. The text goes first,
   // compressed; the assets follow as they are, so that a browser can read
   // each one by its place in the file. `head` is the length of the text part.
@@ -7072,8 +7113,8 @@ ${body}
       if (isText(name)) texts.push([name, bytes]);
       else {
         assets.push([name, bytes]);
-        const size = imageSize(bytes);
-        if (size) sizes[name] = size;
+        const size = await hx.embed.imageSize(bytes).catch(() => null);
+        if (size) sizes[name] = [+size.w.toFixed(1), +size.h.toFixed(1)];
       }
     }
     const byName = (a, b) => (a[0] < b[0] ? -1 : 1);
@@ -7465,8 +7506,9 @@ ${body}
       // The page its class and styles ask for (src/layout.js).
       pageSetup: (opts) => hx.pageSetup(now(opts).source, { style: (name) => ['.sty', '.cls'].map(x => lookup(name + x) || [...store.text].filter(([n]) => n.endsWith('/' + name + x)).map(([, t]) => t)[0]).find(Boolean), ...opts }),
       html: (opts) => toHtml(now(opts)),
-      // The same HTML with the size of every figure in it (sizeInHtml).
-      measure: (html, wait) => hx.embed.sizeInHtml(html, { read: readAsset }, wait),
+      // The size of every figure, written into the HTML (sizeInHtml), or into
+      // an element while it is on the page (sizeInElement).
+      measure: (target, then) => (typeof target === 'string' ? hx.embed.sizeInHtml(target, { read: readAsset }, then) : hx.embed.sizeInElement(target, { read: readAsset }, then)),
       enhance: (root, opts) => api.enhance(root, pageOptions(opts)),
       write(name, content) {
         const path = slash(name);
@@ -7599,7 +7641,7 @@ ${body}
     imgs.forEach(img => {
       const [w, h] = [img.getAttribute('width') || 320, img.getAttribute('height') || 180];
       img.dataset.src = hx.embed.srcOf(img);
-      img.src = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`;
+      img.src = hx.embed.blankOf(w, h);
       img.classList.add('hatex-waiting');
     });
     const seen = new IntersectionObserver((entries) => {
@@ -8012,10 +8054,11 @@ ${body}
   // A display equation too wide for its line (a column, or the page on a
   // narrow screen) is scaled down until it fits, number included. It never
   // scrolls: a typeset page has no scrollbars.
-  function fitDisplays(root) {
+  // `from`: an element, or the equations themselves.
+  function fitDisplays(from) {
     // All are measured, then all are scaled: in turns, the browser would lay
     // the whole paper out again for every equation.
-    const all = [...root.querySelectorAll('.katex-display')];
+    const all = from.querySelectorAll ? [...from.querySelectorAll('.katex-display')] : from;
     all.forEach(d => { if (d.style.zoom) d.style.zoom = ''; });
     // Both on screen, so a scaled slide or column measures alike.
     const sizes = all.map(d => [displayWidth(d), d.getBoundingClientRect().width]);
@@ -8545,9 +8588,9 @@ ${body}
   }
 
   const HaTeX = {
-    version: '3.5.0',
+    version: '3.6.0',
     Error: hx.Error,
-    toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
+    toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, enhance, layout, fitDisplays, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,
   };
   window.HaTeX = HaTeX;

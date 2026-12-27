@@ -103,8 +103,22 @@
       if (!info.beamer && x[1].split(',').some(p => /^(acl|aaai\d*|ijcai\d*|spconf)$/.test(p.trim()))) info.twocolumn = true;
     });
     if (!info.beamer && options.classIsTwoColumn && !(cls && /\bonecolumn\b/.test(cls[1] || ''))) info.twocolumn = true;
+    // \onecolumn and \twocolumn: before any text they say how the paper is
+    // set; later on they start a new page that is set in the other way.
+    const body = Math.max(0, m.indexOf('\\begin{document}')), TEXT = /\\(?:maketitle|(?:sub)*section|chapter|title)(?![a-zA-Z])|\\begin\s*\{(?!document)|[a-z]{3,} [a-z]{3,} [a-z]{3,}/;
+    let started = false;
+    const switches = []; // [where, two columns from here on]
     each(/\\(twocolumn|onecolumn)(?![a-zA-Z])/g, (x) => {
-      if (x[1] === 'twocolumn') info.twocolumn = !info.beamer;
+      const to = x[1] === 'twocolumn' && !info.beamer;
+      let turn = '';
+      started = started || (x.index > body && TEXT.test(m.slice(body, x.index)));
+      if (started && !info.beamer) {
+        turn = `\\hxcolumns{${to ? 2 : 1}} `;
+        // One column so far, and now two: the start has to say so.
+        if (to && !info.twocolumn) { const at = body && m.indexOf('}', body) + 1; edit(at, at, '\\hxcolumns{1} '); switches.unshift([0, false]); }
+        switches.push([x.index, to]);
+      }
+      info.twocolumn = started ? info.twocolumn || to : to;
       // \twocolumn[…] sets its argument across both columns: keep what is in
       // it, drop the brackets.
       const b = bracket(m, src, x.index + x[0].length, '[', ']');
@@ -112,10 +126,11 @@
         const open = src.indexOf('[', x.index + x[0].length);
         // One-column papers have no columns to span.
         const span = info.twocolumn && x[1] === 'twocolumn';
-        edit(x.index, open + 1, span ? mark('SPAN') + ' ' : '');
+        edit(x.index, open + 1, turn + (span ? mark('SPAN') + ' ' : ''));
         edit(b.end - 1, b.end, span ? ' ' + mark('SPANEND') : '');
-      } else edit(x.index, x.index + x[0].length, '');
+      } else edit(x.index, x.index + x[0].length, turn);
     });
+    const inOne = (at) => { const s = switches.filter(([from]) => from <= at).pop(); return !!s && !s[1]; };
     // \captionsetup{type=figure} makes the \caption after it, outside a
     // float, a figure's: the same as \captionof{figure}.
     each(/\\captionsetup\s*\{[^{}]*\btype\*?\s*=\s*(figure|table)\b[^{}]*\}/g, (x) => {
@@ -152,6 +167,7 @@
     if (info.twocolumn) {
       const share = (w) => Math.min(1, Math.round(parseFloat(w || '1') * 2070) / 1000) + '\\linewidth';
       each(/\\begin\{(figure|table)\}([\s\S]*?)\\end\{\1\}/g, (x) => {
+        if (inOne(x.index)) return;
         const from = x.index + x[0].indexOf(x[2], x[1].length + 8);
         // Inside a minipage or subfigure \textwidth is that box's own width.
         const inner = [];
@@ -620,8 +636,20 @@
     html = html.replace(/<span class="latex-sc">@@HXJZ@@/g, '<span class="hatex-jiazhu">');
     html = wrappers(html);
     if (info.beamer) return deck(html, info, inline);
-    if (info.twocolumn) html = `<div class="hatex-cols hatex-twocolumn"><div class="hatex-cols-flow">${html}</div></div>`;
-    return html;
+    if (!info.twocolumn) return html;
+    const cols = (part) => (part.trim() ? `<div class="hatex-cols hatex-twocolumn"><div class="hatex-cols-flow">${part}</div></div>` : '');
+    // What follows \onecolumn stands outside the columns.
+    let out = '', two = true, depth = 0, from = 0;
+    const TAG = /<div class="latex-break" data-break="page" data-columns="([12])"><\/div>|<(\/?)(?:div|section|figure|blockquote|ul|ol|li|table|details)\b[^>]*>/g;
+    for (let t; (t = TAG.exec(html));) {
+      if (!t[1]) { depth += t[2] ? -1 : 1; continue; }
+      if (depth) continue;
+      const part = html.slice(from, t.index);
+      out += (two ? cols(part) : part) + t[0];
+      two = t[1] === '2';
+      from = t.index + t[0].length;
+    }
+    return out + (two ? cols(html.slice(from)) : html.slice(from));
   }
 
   function deck(html, info, inline) {

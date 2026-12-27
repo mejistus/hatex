@@ -341,7 +341,7 @@
       const size = sizes.get(src);
       if (!size) return m;
       const scale = /data-scale="([\d.]+)"/.exec(after);
-      let tail = after.replace(/>$/, ` width="${+size.w.toFixed(1)}" height="${+size.h.toFixed(1)}">`);
+      let tail = after.replace(/ (?:width|height)="[\d.]+"/g, '').replace(/>$/, ` width="${+size.w.toFixed(1)}" height="${+size.h.toFixed(1)}">`);
       if (scale) tail = tail.replace(/width:[\d.]+%/, `width:${+(size.w * scale[1]).toFixed(1)}px`);
       else tail = tail.replace(/style="(height:[^";]+)"/, 'style="$1;width:auto"');
       return before + src + tail;
@@ -349,6 +349,34 @@
     if (wait) await Promise.race([all, new Promise(done => setTimeout(done, wait))]); else await all;
     const open = [...sizes.values()].includes(undefined);
     return { html: write(), rest: open ? all.then(() => ({ html: write(), rest: null })) : null };
+  }
+
+  // The same for pictures on a page: each gets its size as soon as it is known,
+  // in the order of the text, and onsize(images) is told. A few at a time, so
+  // that the first figures don't wait for the last ones.
+  const blankOf = (w, h) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`;
+  async function sizeInElement(root, options, onsize) {
+    const jobs = new Map();
+    root.querySelectorAll('img.latex-img').forEach(img => { const src = srcOf(img); if (src && !isData(src)) jobs.set(src, [...(jobs.get(src) || []), img]); });
+    const queue = [...jobs];
+    const next = async () => {
+      for (let job; (job = queue.shift());) {
+        const [src, imgs] = job;
+        let size = null;
+        try { size = await imageSize((await readFile(src, options)).bytes); } catch (_) { /* shown as missing later */ }
+        if (!size) continue;
+        const w = +size.w.toFixed(1), h = +size.h.toFixed(1);
+        for (const img of imgs) {
+          img.setAttribute('width', w);
+          img.setAttribute('height', h);
+          if (img.dataset.scale && /%$/.test(img.style.width)) img.style.width = `${+(size.w * img.dataset.scale).toFixed(1)}px`;
+          else if (img.style.height && !img.style.width) img.style.width = 'auto';
+          if (img.classList.contains('hatex-waiting')) img.src = blankOf(w, h);
+        }
+        if (onsize) onsize(imgs);
+      }
+    };
+    await Promise.all([next(), next(), next(), next()]);
   }
 
   // ── One file ──
@@ -461,5 +489,5 @@ ${body}
   // Every image path in an HTML string through `fn`.
   const mapImages = (html, fn) => html.replace(IMG, (m, before, src, after) => before + esc(fn(unesc(src))) + after);
 
-  hx.embed = { imageSize, sizeInHtml, forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
+  hx.embed = { imageSize, blankOf, sizeInHtml, sizeInElement, forget, fromCache, embedInElement, embedInHtml, mapImages, srcOf, readText, readBytes, toBytes, unesc, standalone };
 })();

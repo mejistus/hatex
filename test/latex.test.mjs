@@ -84,3 +84,23 @@ test('page numbers, listings and quotes as LaTeX has them', () => {
   assert.doesNotMatch(listing('floatplacement=t, caption={One}'), /data-place/);
   assert.match(textOf(toHTML('\\documentclass{article}\\begin{document}a "b" c\\end{document}')), /a ”b” c/);
 });
+
+test('\\onecolumn and \\twocolumn in the middle of a paper', () => {
+  const turn = (n) => `<div class="latex-break" data-break="page" data-columns="${n}"></div>`, two = '<div class="hatex-cols hatex-twocolumn">';
+  const appendix = toHTML('\\documentclass[twocolumn]{article}\\begin{document}\\section{A} one\n\n\\onecolumn\\section{B} two\\end{document}');
+  const [before, after] = appendix.split(turn(1));
+  assert.ok(before.includes(two) && /one/.test(before));
+  assert.ok(!after.includes(two) && /two/.test(after));
+  const later = toHTML('\\documentclass{article}\\begin{document}\\section{A} one\\twocolumn two\\end{document}');
+  assert.ok(later.startsWith(turn(1)) && later.indexOf(two) > later.indexOf(turn(2)));
+  assert.doesNotMatch(toHTML('\\documentclass[twocolumn]{article}\\onecolumn\\begin{document}\\section{A} one\\end{document}'), /hatex-twocolumn|data-columns/);
+  assert.doesNotMatch(toHTML('\\documentclass{article}\\usepackage{icml2026}\\begin{document}\\twocolumn[\\icmltitle{T}]\\section{A} one\\end{document}'), /data-columns/);
+});
+
+test('\\allowdisplaybreaks', () => {
+  const rows = (s) => HaTeX.pageSetup('\\documentclass{article}' + s).tex.rows;
+  assert.equal(rows(''), undefined);
+  assert.equal(rows('\\allowdisplaybreaks'), 0);
+  assert.equal(rows('\\allowdisplaybreaks[1]'), 9999);
+  assert.equal(rows('% \\allowdisplaybreaks'), undefined);
+});

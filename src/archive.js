@@ -259,29 +259,6 @@
     return (c ^ -1) >>> 0;
   }
 
-  // Width and height of a PNG, JPEG, GIF or WebP, or null.
-  function imageSize(b) {
-    const v = view(b);
-    const tag = (at, n) => String.fromCharCode(...b.subarray(at, at + n));
-    if (b.length < 30) return null;
-    if (tag(1, 3) === 'PNG') return [v.getUint32(16), v.getUint32(20)];
-    if (tag(0, 3) === 'GIF') return [v.getUint16(6, true), v.getUint16(8, true)];
-    if (tag(8, 4) === 'WEBP') {
-      const kind = tag(12, 4);
-      if (kind === 'VP8 ') return [v.getUint16(26, true) & 0x3fff, v.getUint16(28, true) & 0x3fff];
-      if (kind === 'VP8L') { const n = v.getUint32(21, true); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1]; }
-      return [1 + (v.getUint32(24, true) & 0xffffff), 1 + (v.getUint32(26, true) >>> 8)];
-    }
-    if (b[0] === 0xff && b[1] === 0xd8) {
-      for (let at = 2; at + 9 < b.length && b[at] === 0xff;) {
-        const m = b[at + 1];
-        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [v.getUint16(at + 7), v.getUint16(at + 5)];
-        at += 2 + v.getUint16(at + 2);
-      }
-    }
-    return null;
-  }
-
   // files: a Map or object, name → string or bytes. The text goes first,
   // compressed; the assets follow as they are, so that a browser can read
   // each one by its place in the file. `head` is the length of the text part.
@@ -296,8 +273,8 @@
       if (isText(name)) texts.push([name, bytes]);
       else {
         assets.push([name, bytes]);
-        const size = imageSize(bytes);
-        if (size) sizes[name] = size;
+        const size = await hx.embed.imageSize(bytes).catch(() => null);
+        if (size) sizes[name] = [+size.w.toFixed(1), +size.h.toFixed(1)];
       }
     }
     const byName = (a, b) => (a[0] < b[0] ? -1 : 1);

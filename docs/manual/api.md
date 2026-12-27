@@ -35,7 +35,7 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
 | [`HaTeX.Error`](#errors) | No | What HaTeX throws when there is nothing to render |
-| `HaTeX.version` | No | The version string, e.g. `"3.5.0"` |
+| `HaTeX.version` | No | The version string, e.g. `"3.6.0"` |
 
 ---
 
@@ -301,7 +301,7 @@ The page that pdfLaTeX would print the document on, for an app that shows a pape
 | `floatText`, `floatGap`, `topFraction` | The white around floats, and how much of a column those at its top may fill |
 | `floats` | LaTeX's rules for floats: `[\topfraction, \bottomfraction, \textfraction, \floatpagefraction, \dbltopfraction, topnumber, totalnumber, dbltopnumber, bottomnumber]` |
 | `running` | What the class prints around the text; see below |
-| `tex` | For breaking lines and pages as TeX does: `tolerance`, `hyphen`, `widow`, `club` and the other penalties, `emergency` (`\emergencystretch`), `micro` (microtype is on), `flush` (`\flushbottom`), `lineHeight`, and the stretch of the white space |
+| `tex` | For breaking lines and pages as TeX does: `tolerance`, `hyphen`, `widow`, `club` and the other penalties, `emergency` (`\emergencystretch`), `micro` (microtype is on), `flush` (`\flushbottom`), `rows` (`\allowdisplaybreaks`: the penalty for a page that ends inside a formula), `lineHeight`, and the stretch of the white space |
 | `fonts` | The fonts of the page, for `document.fonts.load(…)` before anything is measured |
 | `classes`, `vars` | Classes and CSS variables (`--pg-…`) for an element with the class `latex-page` |
 
@@ -311,7 +311,9 @@ With `latex-page`, `classes` and `vars` on an element inside `.hatex`, `hatex.cs
 
 The text is set in the fonts pdfLaTeX uses, from `dist/fonts/` next to `hatex.css` (1.1 MB in 53 files; a page loads the few it needs).
 
-`paper.measure(html, wait?)` returns the HTML with the size of every figure written into it, so that nothing moves when the images arrive. It gives up after `wait` milliseconds.
+`paper.measure(element, then?)` reads the size of every figure in an element that is on the page, in the order of the text, and writes it into the `<img>`; `then(images)` is called for each, so that an app can show the text first and make room as the sizes arrive. `paper.measure(html, wait?)` does the same to a string and returns `{ html, rest }`: `rest` is a promise of the HTML with the sizes that took longer than `wait` milliseconds, or `null`.
+
+`\newpage`, `\clearpage`, `\onecolumn` and `\twocolumn` leave an empty `<div class="latex-break" data-break="column|page">`; the last two with `data-columns="1"` or `"2"`, the columns of the pages that follow. `HaTeX.fitDisplays(element | formulas)` scales the displayed formulas that are wider than their column.
 
 ## `HaTeX.lint`
 
