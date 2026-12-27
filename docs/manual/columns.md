@@ -12,7 +12,7 @@
 \end{document}
 ```
 
-`\documentclass[twocolumn]{…}`, or `\twocolumn` before any text, sets the document in two columns. Later on, `\onecolumn` and `\twocolumn` change that from there on.
+`\documentclass[twocolumn]{…}`, or `\twocolumn` before any text, sets the document in two columns. Later on, `\onecolumn` and `\twocolumn` change that from there on. The content of `\twocolumn[…]` spans both columns: a title block, or a head picture with `\captionsetup{type=figure}` and `\caption`. Conference styles that are two-column by themselves are recognised too: `acl`, `aaai…`, `ijcai…`, the `IEEEtran`, `ieeeconf`, `Interspeech` and `uai…` classes and `acmart` with `sigconf`. So is a class file that comes with the paper and loads its base class with `twocolumn`; see [Papers](papers.md#conference-templates). In a beamer document, `twocolumn` is ignored.
 
 ### When the columns appear
 
