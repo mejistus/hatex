@@ -1,4 +1,4 @@
-/*! hatex v3.9.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.10.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -401,6 +401,7 @@
   font-style: italic;
 }
 .hatex .latex-thm-note { font-weight: normal; }
+.hatex .latex-skip { display: inline-block; text-indent: 0; } /* \hspace */
 .hatex .latex-fill { display: inline-block; width: 0; min-width: 1em; }
 .hatex .latex-fill.rule { height: max(0.4pt, 0.5px); min-width: 4em; background: currentColor; }
 .hatex .latex-fill.dots { height: 0.12em; min-width: 4em; background: radial-gradient(circle at center, currentColor 0.05em, transparent 0.07em) center bottom / 0.44em 0.12em repeat-x; }
@@ -503,6 +504,8 @@
 .hatex .latex-toc .latex-toc-entry { margin: 0.15rem 0; text-indent: 0; }
 .hatex .latex-toc a { color: inherit; text-decoration: none; }
 .hatex .latex-toc a:hover { text-decoration: underline; }
+.hatex .latex-toc :is(.latex-toc-dots, .latex-toc-page) { display: none; }
+.hatex .latex-page .latex-toc :is(.latex-toc-dots, .latex-toc-page) { display: inline-block; }
 .hatex .latex-toc-num { display: inline-block; min-width: 1.6em; margin-right: 0.5em; font-variant-numeric: tabular-nums; }
 .hatex .latex-toc-1 { font-weight: 600; }
 .hatex .latex-toc-2 { padding-left: 1.6em; }
@@ -527,6 +530,7 @@
 .hatex .latex-row.left { justify-content: flex-start; }
 .hatex .latex-row.right { justify-content: flex-end; }
 .hatex .latex-row > * { flex: none; margin: 0; padding: 0; }
+.hatex .latex-row > .latex-table-wrap { max-width: 100%; margin: 0; }
 .hatex .latex-row > .at-t { align-self: baseline; }
 .hatex .latex-row > .at-b { align-self: flex-end; align-self: last baseline; }
 .hatex :is(.latex-float, .latex-center, .latex-minipage) .latex-img[style*="%"] { box-sizing: border-box; margin-inline: -0.17em; padding-inline: 0.17em; }
@@ -564,6 +568,8 @@
 /* \resizebox{\linewidth}{!}{...}: shrunk to the column width by the runtime. */
 .hatex .latex-fit { overflow-x: auto; }
 .hatex .latex-fit .latex-table-wrap { overflow: visible; }
+/* What is scaled is first set as wide as it comes, as in a box of TeX. */
+.hatex .latex-page .latex-fit table:not(:has(col[style*="%"])) { width: max-content; max-width: none; }
 /* Booktabs-style tables: no grid, only the rules the source asks for. */
 .hatex table.latex-table {
   width: auto;
@@ -576,11 +582,12 @@
   padding: 0.04em var(--hx-tabcolsep, 0.6em);
   line-height: calc(1.32 * var(--hx-arraystretch, 1));
   text-align: left;
-  vertical-align: middle;
+  vertical-align: baseline; /* the first lines of p columns are in line */
   white-space: nowrap; /* only p, m, b and X columns break lines */
   color: var(--hx-ink);
   background: transparent;
 }
+.hatex .latex-table .mid { vertical-align: middle; } /* m columns, \multirow */
 .hatex .latex-table .wraps { white-space: normal; }
 /* A little air at the rules, as booktabs gives. */
 .hatex .latex-table :is(tr.rule-top > *, .cline) { padding-top: 0.22em; }
@@ -1166,6 +1173,8 @@
 @font-face { font-family: "HaTeX Biolinum"; src: url("fonts/biolinum-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: "HaTeX Courier"; src: url("fonts/courier.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "HaTeX Courier"; src: url("fonts/courier-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Inconsolata"; src: url("fonts/inconsolata.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "HaTeX Inconsolata"; src: url("fonts/inconsolata-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 
 /* ── Pages, as pdfLaTeX sets them ──
    For text dealt out over sheets inside .latex-page, whose --pg-* variables
@@ -1210,6 +1219,7 @@
 .hatex .latex-page a:not(.latex-color, .latex-cite-link, .latex-ref) { color: inherit; }
 .hatex .latex-page a { text-decoration: none; }
 .hatex .latex-page a:hover { text-decoration: underline; }
+.hatex .latex-page:not(.urls-plain) .latex-url { font-family: var(--pg-mono); }
 .hatex .latex-page :is(.latex-cite-link, .latex-url) { display: inline; line-height: inherit; text-indent: 0; }
 .hatex .latex-page :is(sup, sub) { line-height: 0; }
 .hatex .latex-page .latex-cite { white-space: normal; }
@@ -1227,6 +1237,7 @@
 .hatex .latex-page.h3-run h4 + p { clear: none; margin-top: var(--pg-h3-above); text-indent: 0; }
 .hatex .latex-page p.pg-runin { margin-top: var(--pg-h3-above); text-indent: var(--pg-h3-indent); }
 .hatex .latex-page.h3-run p.pg-runin > h4 { display: inline; float: none; margin: 0 0.35em 0 0; line-height: inherit; }
+.hatex .latex-page .latex-abstract + h2 { margin-top: 0; } /* --pg-abs-after has it all */
 .hatex .latex-page :is(h1, h2, h3, h4) + :is(h2, h3, h4, h5, p.latex-runin, p.pg-runin) { margin-top: 0; }
 .hatex .latex-page.h3-run :is(h1, h2, h3) + h4 + p { margin-top: 0; }
 .hatex .latex-page .latex-secnum { color: inherit; margin-right: 1em; font-variant-numeric: normal; }
@@ -1237,10 +1248,28 @@
 .hatex .hatex-today { display: none; }
 .hatex .latex-page .hatex-today { display: block; }
 .hatex .latex-ink { display: inline-block; max-width: 100%; background: currentColor; }
-.hatex .latex-page .hatex-titleblock { box-sizing: border-box; min-height: var(--pg-title-box); margin: 0 0 var(--pg-abs-gap); padding-top: var(--pg-title-top); text-align: var(--pg-author-align); text-indent: 0; hyphens: none; }
-.hatex .latex-page .hatex-title { font: var(--pg-title-font); text-align: var(--pg-title-align); text-transform: var(--pg-title-case); max-width: none; margin: 0 0 var(--pg-title-gap); text-wrap: wrap; }
+.hatex .latex-page .hatex-titleblock { box-sizing: border-box; min-height: var(--pg-title-box); margin: var(--pg-title-rise, 0) 0 var(--pg-abs-gap); padding-top: var(--pg-title-top); text-align: var(--pg-author-align); text-indent: 0; hyphens: none; }
+.hatex .latex-page .hatex-title { font: var(--pg-title-font); text-align: var(--pg-title-align); text-transform: var(--pg-title-case); max-width: none; margin: 0 0 var(--pg-title-gap); text-wrap-style: auto; }
 .hatex .latex-page.title-rules .hatex-title { border: solid var(--hx-ink); border-width: var(--pg-rule-top) 0 var(--pg-rule-low); padding: var(--pg-rule-up) 0 var(--pg-rule-down); }
-.hatex .latex-page .hatex-authors { justify-content: var(--pg-author-align); gap: 0.6em 2em; margin: 0; }
+.hatex .latex-page .hatex-authors { justify-content: var(--pg-author-side); gap: var(--pg-author-row) var(--pg-author-between); margin: 0; }
+.hatex .latex-page .hatex-authors + .hatex-authors:not(.hatex-addresses) { margin-top: var(--pg-author-row); }
+/* An author is a tabular: what is too wide sticks out at both sides */
+.hatex .latex-page.authors-tables .hatex-author { white-space: nowrap; padding-inline: var(--pg-author-pad); }
+.hatex .latex-page.authors-tables:not(.authors-last) .hatex-authors:not(.hatex-authors-inline):not(:has(> .hatex-author:nth-child(2))) { justify-content: safe center; }
+.hatex .latex-page.authors-last .hatex-authors { flex-wrap: nowrap; }
+.hatex .latex-page.authors-last .hatex-authors:not(:has(+ .hatex-authors))::after { content: ""; }
+.hatex .latex-page.authors-last .hatex-authors:not(:has(> .hatex-author:nth-child(2))) { justify-content: flex-start; }
+.hatex .latex-page.authors-points .hatex-authors { flex-wrap: nowrap; }
+.hatex .latex-page.authors-points .hatex-author { width: 0; display: flex; flex-direction: column; align-items: center; }
+.hatex .latex-page.authors-points .hatex-author + .hatex-author { margin-left: 96px; }
+.hatex .latex-page .hatex-authors-lines { display: block; text-align: start; }
+.hatex .latex-page .hatex-authors-lines > div { display: flex; flex-wrap: wrap; }
+.hatex .latex-page .hatex-authors-lines > div > span { min-width: 0; }
+.hatex .latex-page .hatex-au-name { font: var(--pg-author-font); }
+.hatex .latex-page .hatex-au-plain { font: var(--pg-font); }
+.hatex .latex-page :is(.hatex-au-addr, .hatex-au-email) { font: var(--pg-font); font-size: 0.9em; font-style: italic; line-height: var(--pg-line); }
+.hatex .latex-page.latex-look-jmlr .hatex-au-email { font-style: normal; font-variant: small-caps; }
+.hatex .latex-page .hatex-au-email { margin-left: auto; }
 .hatex .latex-page .hatex-author-name { font: var(--pg-author-font); color: inherit; }
 .hatex .latex-page :is(.hatex-author-affil, .hatex-affiliations, .hatex-date) { font: var(--pg-affil-font); color: inherit; margin: 0; }
 .hatex .latex-page .hatex-title.sized { font-size: calc(var(--hx-title) * var(--pg-size)); line-height: 1.18; }
@@ -1252,12 +1281,22 @@
 .hatex .latex-page:is(.latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf) .latex-indexterms { font-weight: 700; }
 .hatex .latex-page.latex-look-ieeecs .latex-indexterms em { font-style: normal; }
 .hatex .latex-page .hatex-span.hatex-titleblock.with-abstract { margin-bottom: 24.5px; }
-.hatex .latex-page.latex-look-ieeecs .hatex-span > :is(.latex-abstract, .latex-indexterms) { margin: 0 3.9%; font-size: 11.4px; line-height: 13.8px; }
+.hatex .latex-page.latex-look-ieeecs .hatex-span > :is(.latex-abstract, .latex-indexterms) { margin: 0 3.9%; font-size: 10.67px; line-height: 13.8px; text-align: left; text-indent: 0; }
+.hatex .latex-page.latex-look-ieeecs .hatex-span > .latex-indexterms :is(p, em) { text-indent: 0; }
+.hatex .latex-page.latex-look-ieeecs .latex-abstract-title::after { font-weight: 400; }
+/* \thanks there: italic, a bulleted list, under a line half as wide as the column */
+.latex-look-ieeecs .a4-notes > div:has(> .hatex-dot) { font-style: italic; padding-left: 18.4px; text-indent: 0 !important; }
+.latex-look-ieeecs .a4-notes > div:first-child:has(> .hatex-dot) { position: relative; padding-top: 9px; }
+.latex-look-ieeecs .a4-notes > div:first-child:has(> .hatex-dot)::before { content: ""; position: absolute; top: -1px; left: 25%; width: 50%; border-top: 0.4pt solid; }
+.latex-look-ieeecs .a4-notes > div > .hatex-dot { font-style: normal; width: 18.4px !important; margin: 0 0 0 -18.4px !important; }
 .hatex .latex-page.latex-look-ieeecs .hatex-span > .latex-abstract .latex-abstract-title { font-size: inherit; }
-.hatex .latex-page.latex-look-ieeecs .hatex-span > .latex-indexterms { margin-top: 16px; }
+.hatex .latex-page.latex-look-ieeecs .hatex-span > .latex-indexterms { margin-top: 14.4px; }
+.hatex .latex-page .hatex-diamond > span { font-size: 14.6px; }
+.hatex .latex-page h2.pg-raised { position: relative; height: 0; margin-block: 0 !important; }
 .hatex .latex-page.latex-look-ieeecs .hatex-span:has(> .hatex-diamond) { margin-block: 0 40px; }
 .hatex .latex-page .hatex-date { margin-top: 1em; }
 .hatex .latex-page .hatex-affiliations { margin-top: 0.4em; }
+.hatex .latex-page.title-boxed .hatex-title { margin-bottom: 0; }
 .hatex .latex-page .hatex-title-notes { font: var(--pg-note-font); color: inherit; margin: 0; }
 .hatex .latex-page .latex-abstract { font: var(--pg-abs-font); max-width: none; margin: 0 var(--pg-abs-inset) var(--pg-abs-after); padding: 0; background: none; }
 .hatex .latex-page .latex-abstract > :last-child { margin-bottom: 0; }
@@ -1269,6 +1308,19 @@
 .hatex .latex-page.abs-run:is(.latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf, .latex-look-ieeecs) .latex-abstract .latex-abstract-title { margin-right: 0 !important; }
 .hatex .latex-page.abs-run .latex-abstract-title + p { text-indent: 0; }
 .hatex .latex-page:is(.latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf, .latex-look-ieeecs) .latex-abstract-title::after { content: "—"; }
+
+/* The list of contents: \l@section and \@dottedtocline */
+.hatex .latex-page .latex-toc { margin: 0; }
+.hatex .latex-page .latex-toc .latex-toc-entry { position: relative; margin: 0; padding: 0 2.55em 0 calc(var(--toc-at) + var(--toc-box)); text-indent: 0; text-align: left; font-weight: 400; }
+.hatex .latex-page .latex-toc .latex-toc-1 { --toc-at: 0em; --toc-box: 1.5em; margin-top: 1em; padding-right: 1.55em; font-weight: 700; }
+.hatex .latex-page .latex-toc h2 + .latex-toc-1, .hatex .latex-page .latex-toc h3 + .latex-toc-1 { margin-top: 0; }
+.hatex .latex-page .latex-toc-2 { --toc-at: 1.5em; --toc-box: 2.3em; }
+.hatex .latex-page .latex-toc-3 { --toc-at: 3.8em; --toc-box: 3.2em; }
+.hatex .latex-page .latex-toc-4 { --toc-at: 7em; --toc-box: 4.1em; }
+.hatex .latex-page .latex-toc-num { min-width: var(--toc-box); margin: 0 0 0 calc(-1 * var(--toc-box)); }
+.hatex .latex-page .latex-toc-page { position: absolute; right: 0; bottom: 0; width: 1.55em; text-align: right; }
+.hatex .latex-page .latex-toc-dots { position: relative; }
+.hatex .latex-page .latex-toc-entry:not(.latex-toc-1) .latex-toc-dots::after { content: ""; position: absolute; left: 0.3em; right: -1em; bottom: 0; height: 0.12em; background: radial-gradient(circle at center, currentColor 0.05em, transparent 0.07em) right bottom / 0.77em 0.12em repeat-x; }
 
 /* Lists, quotations, theorems, code */
 @counter-style latex-num { system: extends decimal; suffix: ".\2002"; }
@@ -1284,15 +1336,22 @@
 .hatex .latex-page li > p { text-indent: 0; }
 .hatex .latex-page li > p + p { text-indent: var(--pg-first); }
 .hatex .latex-page li > :last-child { margin-bottom: 0; }
-.hatex .latex-page li :is(ul, ol) { --li-top: calc(var(--pg-list-gap) / 2); }
+/* \@listii … \@listiv: \parsep and \itemsep halve on the second level and again
+   on the third; above a list stands its \topsep and the \parsep around it. */
+.hatex .latex-page li { --li-out: var(--li-gap); }
+.hatex .latex-page li :is(ul, ol) { --li-top: calc(var(--pg-item-gap) / 2 + var(--li-out) / 2); --li-gap: calc(var(--pg-item-gap) / 2); --li-in: min(var(--pg-list-inset), 2.2em); }
+.hatex .latex-page li li :is(ul, ol) { --li-top: calc(var(--pg-item-gap) / 4 + var(--li-out) / 2); --li-gap: calc(var(--pg-item-gap) / 4); --li-in: min(var(--pg-list-inset), 1.87em); }
+.hatex .latex-page li li li :is(ul, ol) { --li-in: min(var(--pg-list-inset), 1.7em); }
 .hatex .latex-page li > :is(ul, ol) { margin-block: var(--li-top); }
 .hatex .latex-page ul > li { list-style-type: var(--pg-bullet); }
 .hatex .latex-page ul > li::marker { content: var(--pg-bullet) "\2002"; font-family: var(--pg-bullet-font); }
 .hatex .latex-page ul ul > li::marker { content: "–\2002"; font-weight: 700; }
+.hatex .latex-page ul ul ul > li::marker { content: "∗\2002"; font-weight: 400; }
+.hatex .latex-page ul ul ul ul > li::marker { content: "·\2002"; }
 .hatex .latex-page ol { list-style-type: latex-num; }
-.hatex .latex-page ol[type="a" s] { list-style-type: latex-alph; }
-.hatex .latex-page ol[type="i" s] { list-style-type: latex-roman; }
-.hatex .latex-page ol[type="A" s] { list-style-type: latex-upper; }
+.hatex .latex-page ol[data-level="2"] { list-style-type: latex-alph; }
+.hatex .latex-page ol[data-level="3"] { list-style-type: latex-roman; }
+.hatex .latex-page ol[data-level="4"] { list-style-type: latex-upper; }
 .hatex .latex-page .latex-list[data-wide] { list-style-position: inside; }
 .hatex .latex-page .latex-list[data-wide] > li { text-indent: var(--pg-indent); }
 .hatex .latex-page li.latex-custom-label::marker { content: none; }
@@ -1313,10 +1372,66 @@
 .hatex .latex-page .latex-thm .latex-thm-head { font-weight: 700; font-style: normal; margin-right: 0.25em; }
 .hatex .latex-page :is(.latex-thm-remark, .latex-proof) .latex-thm-head { font-weight: 400; font-style: italic; }
 .hatex .latex-page .latex-thm-note { font-weight: 400; }
-.hatex .latex-page code { font-size: 0.92em; padding: 0; background: none; color: inherit; border-radius: 0; }
+.hatex .latex-page code { font-size: 1em; padding: 0; background: none; color: inherit; border-radius: 0; }
 .hatex .latex-page pre { margin: 0.8em 0; padding: 0; background: none; border: 0; border-radius: 0; font-size: 1em; line-height: inherit; text-align: left; hyphens: none; }
 /* The size a listing asks for (basicstyle, fontsize), of the text's. */
-.hatex .latex-page pre[style*="--hx-code"] { font-size: calc(var(--hx-code) * 1em); line-height: 1.17; }
+.hatex .latex-page pre[style*="--hx-code"] { font-size: calc(var(--hx-code) * 1em); line-height: var(--hx-code-line, 1.15); }
+.hatex .latex-page pre.latex-code-long { white-space: pre; overflow: visible; }
+.hatex .latex-page pre[style*="--hx-hang"] { white-space: pre-wrap; }
+.hatex .latex-page pre { --hx-col: var(--hx-cell, 1ch); }
+.hatex .latex-page pre .hatex-code-line { position: relative; }
+.hatex .latex-page pre[style*="--hx-hang"] .hatex-code-line { padding-left: calc(var(--hx-indent) * var(--hx-col) + var(--hx-hang)); text-indent: calc(var(--hx-indent) * -1 * var(--hx-col) - var(--hx-hang)); }
+.hatex .latex-page pre > code { display: block; font-size: 1em; line-height: inherit; }
+.hatex .latex-page pre.latex-code-fixed > code { letter-spacing: calc(var(--hx-cell) - 1ch); }
+.hatex .latex-page pre .latex-code-tex { letter-spacing: normal; }
+.hatex .latex-page pre.latex-lst { margin: 6pt calc(var(--hx-code-right, 0pt)) 6pt calc(var(--hx-code-left, 0pt)); }
+.hatex .latex-page pre.latex-code-back { background: var(--hx-code-back); }
+.hatex .latex-page pre:is(.latex-code-back, .latex-code-box, .latex-code-lines) { margin-inline: calc(var(--hx-code-left, 0pt) - var(--hx-code-in-left, 0pt) - var(--hx-code-sep)) calc(var(--hx-code-right, 0pt) - var(--hx-code-in-right, 0pt) - var(--hx-code-sep)); padding: var(--hx-code-sep) calc(var(--hx-code-sep) + var(--hx-code-in-right, 0pt)) var(--hx-code-sep) calc(var(--hx-code-sep) + var(--hx-code-in-left, 0pt)); }
+.hatex .latex-page pre.latex-code-box { border: 0.4pt solid var(--hx-code-rule); }
+.hatex .latex-page pre.latex-code-lines { border: solid var(--hx-code-rule); border-width: 0.4pt 0; }
+.hatex .latex-page pre.latex-code-left { border-left: 0.4pt solid var(--hx-code-rule); padding-left: var(--hx-code-sep); margin-left: calc(var(--hx-code-left, 0pt) - var(--hx-code-sep)); }
+.hatex .latex-page .latex-listing:not([data-place]) { margin: 6pt 0; }
+.hatex .latex-page .latex-listing:not([data-place]) > figcaption { margin: 0 0 3pt; }
+.hatex .latex-page .latex-listing > pre.latex-lst { margin-block: 0; }
+.hatex .latex-page .latex-code-word { white-space: nowrap; }
+/* Broken over two columns the frame stays open there. */
+.hatex .latex-page pre.hatex-split-before { border-bottom: 0; padding-bottom: 0; }
+.hatex .latex-page pre.hatex-split-after { border-top: 0; padding-top: 0; }
+/* The numbers of the lines */
+.hatex .latex-page .latex-code-num [data-n]::before { content: attr(data-n); position: absolute; top: var(--hx-num-top, 0); left: calc(-1 * var(--hx-num-sep)); transform: translateX(-100%); font-size: var(--hx-num-size, 1em); color: var(--hx-num-ink, inherit); letter-spacing: normal; text-indent: 0; font-family: var(--pg-family); }
+.hatex .latex-page .latex-code-num.right [data-n]::before { left: auto; right: calc(-1 * var(--hx-num-sep)); transform: translateX(100%); }
+/* tcolorbox, mdframed, framed: the frame is a filled shape, the text lies on it */
+.hatex .latex-page .latex-box { box-sizing: border-box; margin: var(--bx-above, calc(0.5 * var(--pg-line))) 0 var(--bx-below, calc(0.5 * var(--pg-line))); color: var(--bx-ink, inherit); background: var(--bx-back, none); border: solid var(--bx-frame, transparent); border-width: var(--bx-rule-top, 0) var(--bx-rule-right, 0) var(--bx-rule-bottom, 0) var(--bx-rule-left, 0); border-radius: var(--bx-arc, 0); }
+.hatex .latex-page .latex-box-body { padding: calc(var(--bx-top, 0pt) + var(--bx-sep, 0pt) - 0.22em) calc(var(--bx-right, 0pt) + var(--bx-sep, 0pt)) calc(var(--bx-bottom, 0pt) + var(--bx-sep, 0pt)) calc(var(--bx-left, 0pt) + var(--bx-sep, 0pt)); }
+.hatex .latex-page .latex-box-body > :is(p, ul, ol, div):first-child { margin-top: 0; }
+.hatex .latex-page .latex-box-body > p { text-indent: 0; }
+.hatex .latex-page .latex-box-title { margin: 0; border: 0; font-weight: 400; color: var(--bx-title-ink, inherit); background: var(--bx-title-back, var(--bx-frame, none)); padding: calc(var(--bx-toptitle, 0pt) + var(--bx-sep, 0pt) - 0.18em) calc(var(--bx-right, 0pt) + var(--bx-sep, 0pt)) calc(var(--bx-bottomtitle, 0pt) + var(--bx-sep, 0pt) - 0.18em) calc(var(--bx-left, 0pt) + var(--bx-sep, 0pt)); }
+.hatex .latex-page .latex-box[style*="--bx-title-back"] .latex-box-title { border-bottom: var(--bx-rule-top, 0) solid var(--bx-frame); }
+.hatex .latex-page .latex-box.mid .latex-box-title { text-align: center; }
+.hatex .latex-page .latex-box.open.hatex-split-before { border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
+.hatex .latex-page .latex-box.open.hatex-split-after { border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
+
+/* What the listings package paints, unless the paper says otherwise; and the
+   default style of Pygments. */
+.hatex .latex-page pre.latex-lst .token { color: inherit; font-style: inherit; font-weight: inherit; }
+.hatex .latex-page pre.latex-lst .token.keyword { color: var(--hx-key, inherit); font-weight: var(--hx-key-w, 700); font-style: var(--hx-key-s, normal); }
+.hatex .latex-page pre.latex-lst .token:is(.comment, .comment *) { color: var(--hx-note, inherit); font-weight: var(--hx-note-w, 400); font-style: var(--hx-note-s, italic); }
+.hatex .latex-page pre.latex-lst .token:is(.string, .triple-quoted-string, .string *) { color: var(--hx-text, inherit); font-weight: var(--hx-text-w, 400); font-style: var(--hx-text-s, normal); }
+.hatex .latex-page pre.latex-minted .token { color: inherit; }
+.hatex .latex-page pre.latex-minted .token:is(.keyword, .builtin, .boolean) { color: #008000; }
+.hatex .latex-page pre.latex-minted .token:is(.keyword, .class-name) { font-weight: 700; }
+.hatex .latex-page pre.latex-minted .token.comment { color: #3d7b7b; font-style: italic; }
+.hatex .latex-page pre.latex-minted .token:is(.string, .triple-quoted-string, .char) { color: #ba2121; }
+.hatex .latex-page pre.latex-minted .token:is(.function, .class-name) { color: #0000ff; }
+.hatex .latex-page pre.latex-minted .token:is(.number, .operator) { color: #666666; }
+.hatex .latex-page pre.latex-minted .token:is(.decorator, .annotation) { color: #aa22ff; }
+.hatex .latex-page.latex-look-jmlr .latex-keywords > p { margin: 0 var(--pg-abs-inset); font: var(--pg-abs-font); text-indent: 0; }
+.hatex .latex-page.latex-look-jmlr .latex-abstract:has(+ .latex-keywords) { margin-bottom: 1.5px; }
+.hatex .latex-page.latex-look-jmlr .latex-keywords { margin-bottom: var(--pg-abs-after); }
+.hatex .latex-page .hatex-mail { font-size: 12px; line-height: 13.3px; }
+.hatex .latex-page.latex-look-icml .hatex-author-sep { margin-inline-end: 0.75em; }
+/* Times' small capitals are 0.8 of the capitals; a browser makes them smaller. */
+.hatex .latex-page .pg-sc { font-variant: normal; font-size: 0.8em; letter-spacing: 0.0615em; text-transform: uppercase; }
 .hatex .latex-page .latex-alg { margin: 0; padding: 0.25em 0; border-width: 0.8px; font-size: 1em; line-height: inherit; hyphens: none; }
 .hatex .latex-page .latex-alg-kw { font-weight: 700; }
 .hatex .latex-page .latex-alg-num { color: inherit; font-size: 0.8em; }
@@ -1329,13 +1444,15 @@
 .hatex .latex-page :is(.latex-float, .hatex-span) { margin-block: var(--pg-float-in); display: flow-root; }
 .hatex .latex-page .latex-float.latex-wrap-r { float: right; margin-inline: 10pt 0; }
 .hatex .latex-page .latex-float.latex-wrap-l { float: left; margin-inline: 0 10pt; }
-.hatex .latex-page .hatex-span.hatex-titleblock { margin: 0 0 var(--pg-abs-gap); }
+.hatex .latex-page .hatex-span.hatex-titleblock { margin: var(--pg-title-rise, 0) 0 var(--pg-abs-gap); }
 .hatex .latex-page .hatex-span > .latex-float { margin-block: 0; }
 .hatex .latex-page .latex-float { text-indent: 0; }
 .hatex .latex-page .latex-float p { text-indent: 0; margin-bottom: 0; }
 .hatex .latex-page :is(.pg-top, .pg-bottom) { margin-block: 0 var(--pg-float-gap); }
 .hatex .latex-page .pg-top-last { margin-bottom: var(--pg-float-text); }
 .hatex .latex-page .a4-top > :is(.hatex-span, .latex-float):last-child:not(.hatex-titleblock) { margin-bottom: var(--pg-float-text); }
+/* \twocolumn[…]: LaTeX takes the space under it back. */
+.hatex .latex-page .a4-top > .hatex-span:has(> .hatex-titleblock):last-child { margin-bottom: 0; }
 .hatex .latex-page .pg-bottom { margin-block: var(--pg-float-low) 0; }
 .hatex .latex-page :is(figcaption, .latex-caption) { font: var(--pg-cap-font); color: inherit; margin: var(--pg-cap-gap) auto var(--pg-cap-low); hyphens: auto; text-indent: 0; }
 /* A line of pictures has no depth, and \lineskip above it. */
@@ -1350,8 +1467,10 @@
 .hatex .latex-page .latex-subfloat .latex-cap-label { font: inherit; }
 .hatex .latex-page .latex-subfloat.latex-float > figcaption > .latex-cap-label { font: var(--pg-cap-label); }
 .hatex .latex-page:is(.latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf, .latex-look-ieeecs) .latex-float-table > figcaption { text-align: center; font-variant: small-caps; }
+.hatex .latex-page.captions-plain.captions-plain .latex-float-table > figcaption { text-align: justify; font-variant: normal; }
 .hatex .latex-page.latex-look-ieeecs .latex-float-table > figcaption { font-variant: normal; }
 .hatex .latex-page:is(.latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf, .latex-look-ieeecs) .latex-float-table > figcaption .latex-cap-label { display: block; font-variant: normal; }
+.hatex .latex-page.captions-plain.captions-plain .latex-float-table > figcaption .latex-cap-label { display: inline; }
 .hatex .latex-page .latex-img { border-radius: 0; }
 .hatex .latex-page table { font: var(--pg-table-font); }
 .hatex .latex-page .latex-table-wrap { margin: 0.6em 0; overflow: visible; }
@@ -1367,6 +1486,9 @@
 .hatex .latex-page .latex-table:not(.booktabs) :is(tr > *, .cline, .rule-bottom) { padding-block: 0; }
 .hatex .latex-page .latex-table.booktabs :is(tr.rule-top > *, .cline) { padding-top: 0.28em; }
 .hatex .latex-page .latex-table.booktabs :is(tr.rule-next > *, tr.rule-bottom > *, .rule-bottom) { padding-bottom: 0.17em; }
+/* … and an \hline or a \cline among them has none. */
+.hatex .latex-page .latex-table.booktabs :is(tr.top-line > *, .cline.top-line) { padding-top: 0; }
+.hatex .latex-page .latex-table.booktabs :is(tr.low-line > *, .low-line) { padding-bottom: 0; }
 
 /* References and footnotes */
 .hatex .latex-page .latex-bib ol { font: var(--pg-bib-font); margin: 0; padding: 0; list-style: none; }
@@ -1440,6 +1562,8 @@
 :is(.hatex, #hatex-pages).a4 .a4-flow.two { width: var(--a4-cw); }
 :is(.hatex, #hatex-pages).a4 .a4-flow.two > .hatex-span { width: var(--a4-tw); }
 :is(.hatex, #hatex-pages).a4 :is(.a4-col, .a4-top) > :first-child { margin-top: 0 !important; }
+:is(.hatex, #hatex-pages).a4 :is(.a4-top, .a4-col) > .hatex-titleblock:first-child { margin-top: var(--pg-title-rise, 0) !important; }
+:is(.hatex, #hatex-pages).a4 :is(.a4-col, .a4-top) > .latex-toc:first-child > :first-child { margin-top: 0 !important; }
 :is(.hatex, #hatex-pages).a4 :is(.a4-col, .a4-top) > .latex-vskip:first-child { display: none; }
 :is(.hatex, #hatex-pages).a4 .hatex-split-after > :first-child { margin-top: 0 !important; }
 :is(.hatex, #hatex-pages).a4 .two .latex-float.latex-wrap { float: none; margin-inline: auto; }

@@ -27,7 +27,7 @@ The template's own packages and commands (`\usepackage[final]{neurips_2024}`, `\
 | ICASSP, Interspeech, ICRA | two | `\title`, `\name`, `\address`, `\author` | numbers |
 | ACM (`acmart`) | two with `sigconf` / `sigplan` | `\title`, `\author` | numbers |
 
-The citation column is what HaTeX chooses when it builds the bibliography from a `.bib` (below): author–year when the paper uses natbib's `\citep` / `\citet` without the `numbers` option, numbers otherwise. With a `.bbl`, the labels in it decide.
+The citation column is what the template asks for. As with natbib, a bibliography whose labels have no author and year (`plain`, `ieeetr`) is cited by numbers.
 
 A paper that loads packages of its own may use commands HaTeX doesn't know: they [degrade](documents.md) to their text. Look through the rendered paper once, and see [Limitations](troubleshooting.md).
 
@@ -53,12 +53,14 @@ HaTeX.render('#paper', tex, { titleBlock: false });
 | Option | What it is | Where it comes from |
 |---|---|---|
 | `bib` | The `.bib` database | Your `refs.bib` |
+| `bst` | The bibliography style's program | The `.bst` that `\bibliographystyle` names |
 | `bbl` | The bibliography BibTeX produced | `main.bbl` next to the source; arXiv includes it in every source download |
 
-Either one takes the place of `\bibliography{…}` (or biblatex's `\printbibliography`) in the text:
+A `.bib` or a `.bbl` takes the place of `\bibliography{…}` (or biblatex's `\printbibliography`) in the text:
 
-- From a **`.bbl`**, the entries are exactly the ones in the file, formatted as the paper's `.bst` formatted them. This is the most faithful choice.
-- From a **`.bib`**, HaTeX lists the entries the text cites (all of them with `\nocite{*}`), formatted in one plain style: authors, title, venue, year. With author–year citations they are sorted by author, otherwise numbered in the order of first citation; `\bibliographystyle{plain}`, `abbrv` or `alpha` sort numbered entries by author too.
+- From a **`.bbl`**, the entries are exactly the ones in the file, formatted as the paper's `.bst` formatted them.
+- From a **`.bib`**, HaTeX does what BibTeX does: it runs the `.bst` that `\bibliographystyle` names, with `@string`, `crossref` and `\nocite{*}`, and gets the same entries in the same order. The `.bst` is the paper's own if it has one. These need no file: `plain`, `abbrv`, `unsrt`, `alpha`, `acm`, `siam`, `ieeetr`, `apalike`, `plainnat`, `abbrvnat`, `unsrtnat`, `elsarticle-num`, `elsarticle-num-names`, `elsarticle-harv`, `splncs04`, `IEEEtran`, `IEEEtranN`, `ACM-Reference-Format`.
+- **Without a style** (none is named, its `.bst` is missing, or the paper uses biblatex) the entries have one plain format: authors, title, venue, year.
 
 With natbib labels (from a `.bbl`, or built from a `.bib`), citations are author–year, as natbib sets them:
 

@@ -212,3 +212,33 @@ test('listings have the size of their basicstyle', () => {
   assert.equal(size(`${pre}\\lstset{style=my}${code('[basicstyle=\\tiny]')}`), '0.5');
   assert.equal(size('\\begin{minted}[fontsize=\\small]{python}\nx\n\\end{minted}'), '0.9');
 });
+
+test('what a listing of a printed paper takes from \\lstset', () => {
+  const doc = (set, code, cls = '\\documentclass{article}') => HaTeX.toHTML(`${cls}\n\\usepackage{listings,xcolor}\n\\newcommand{\\who}[1]{\\textbf{#1:}}\n\\lstset{${set}}\n\\begin{document}\n${code}\n\\end{document}\n`);
+  const code = '\\begin{lstlisting}[\n  caption={Some code},\n  label={c}\n]\n(*@\\who{Sys}@*) one\n\ttwo-three\n\\end{lstlisting}\nSee \\ref{c}.';
+  const html = doc('basicstyle=\\footnotesize\\ttfamily,numbers=left,numberstyle=\\tiny\\color{red},xleftmargin=20pt,escapeinside={(*@}{@*)},breaklines=true,frame=single', code);
+  assert.match(html, /Listing 1:<\/span> Some code/);
+  assert.match(html, /<strong>Sys:<\/strong><\/span> one/);
+  assert.match(html, /class="[^"]*latex-lst[^"]*latex-code-box[^"]*latex-code-fixed latex-code-num"/);
+  assert.match(html, /--hx-code-left:20pt/);
+  assert.match(html, /data-first="1"/);
+  assert.match(html, /See <a[^>]*>1<\/a>/);
+  assert.doesNotMatch(doc('columns=fullflexible', '\\begin{lstlisting}\nx\n\\end{lstlisting}'), /latex-code-fixed|latex-code-num/);
+  assert.match(doc('escapechar=|', '\\begin{lstlisting}\na |$x^2$| b\n\\end{lstlisting}'), /latex-code-tex"><span class="katex/);
+});
+
+test('tcolorbox: colours, rules, styles of \\tcbset, and what may break', () => {
+  const box = (o, pre = '') => HaTeX.toHTML(`${pre}\\begin{tcolorbox}[${o}]body\\end{tcolorbox}`);
+  assert.match(box(''), /class="latex-box tcb whole" style="--bx-back:#f2f2f2;--bx-frame:#404040;[^"]*--bx-title-ink:#ffffff;--bx-rule-top:0\.5mm/);
+  assert.match(box('colback=red,breakable,title={A, b},fonttitle=\\bfseries'), /class="latex-box tcb" style="--bx-back:#ff0000[\s\S]*<strong>\s*A, b/);
+  assert.match(box('mine={3mm},size=small', '\\tcbset{mine/.style={arc=#1,colframe=blue},boxsep=9pt}'), /--bx-frame:#0000ff[^"]*--bx-arc:0\.5mm;--bx-sep:1mm/);
+  assert.match(HaTeX.toHTML('\\begin{mdframed}[linewidth=2pt,backgroundcolor=yellow]x\\end{mdframed}'), /--bx-back:#ffff00;--bx-frame:currentColor;--bx-rule-top:2pt/);
+});
+
+test('scaled boxes: of the line, of a length, at most; lists by level', () => {
+  const t = '{\\begin{tabular}{c}x\\end{tabular}}';
+  for (const [src, has] of [['\\resizebox{0.5\\linewidth}{!}', 'data-width="0.5"'], ['\\resizebox{5cm}{!}', 'data-wide="188.98"'], ['\\resizebox{!}{1in}', 'data-high="96"'], ['\\scalebox{0.8}', 'data-scale="0.8"'], ['\\adjustbox{max width=\\textwidth}', 'data-most="1"']]) assert.ok(HaTeX.toHTML(src + t).includes(has), src);
+  assert.match(HaTeX.toHTML('\\begin{adjustbox}{width=0.9\\textwidth,center}\\begin{tabular}{c}x\\end{tabular}\\end{adjustbox}'), /data-width="0\.9"/);
+  const list = HaTeX.toHTML('\\begin{itemize}\\item a\\begin{enumerate}\\item b\\begin{enumerate}\\item c\\end{enumerate}\\end{enumerate}\\end{itemize}');
+  assert.match(list, /<ol[^>]*type="1" data-level="1"[\s\S]*<ol[^>]*type="a" data-level="2"/);
+});

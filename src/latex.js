@@ -40,10 +40,14 @@
     },
   };
 
-  const SIZES = {
+  // Of the size of the text; for a printed page as its class has them.
+  let SIZES = {
     tiny: 0.6, scriptsize: 0.7, footnotesize: 0.8, small: 0.9, normalsize: 1,
     smaller: 0.9, larger: 1.2, large: 1.2, Large: 1.44, LARGE: 1.73, huge: 2.07, Huge: 2.49,
   };
+  const WEB_SIZES = SIZES;
+  const ofPaper = () => /\\documentclass/.test(hx.printing || ''); // not a post
+  let leadOf = () => 1.15; // the line of a size, of that size
   const DECLARATIONS = {
     bf: ['<strong>', '</strong>'], bfseries: ['<strong>', '</strong>'],
     it: ['<em>', '</em>'], itshape: ['<em>', '</em>'], em: ['<em>', '</em>'],
@@ -160,7 +164,8 @@
       if (parts.length > 1) return { short: parts[parts.length - 2], year: parts[parts.length - 1] };
     }
     const m = /^([\s\S]*?)\(([^()]*)\)[\s\S]*$/.exec(l);
-    if (m && m[1].trim() && m[2].trim()) return { short: m[1].trim(), year: m[2].trim() };
+    // Without a year natbib still has the name: "GPT()".
+    if (m && m[1].trim()) return { short: m[1].trim(), year: m[2].trim() };
     // apalike's "Rashid et al., 2018a"
     const a = /^([^]*\S)\s*,\s*(\d{4}[a-z]?|to appear|in press)$/i.exec(l);
     return a ? { short: a[1], year: a[2] } : null;
@@ -207,7 +212,10 @@
     const g = readGroup(s, i);
     if (g) return g;
     let j = i;
-    while (j < s.length && /[ \t\n]/.test(s[j])) j++;
+    for (; j < s.length; j++) {
+      if (s[j] === '\u0005') j = s.indexOf('\u0005', j + 1);
+      else if (!/[ \t\n]/.test(s[j])) break;
+    }
     if (j >= s.length) return { content: '', end: j };
     if (s[j] === '\\') {
       const m = /^\\([a-zA-Z]+|.)/.exec(s.slice(j));
@@ -317,6 +325,9 @@
       zh: false,
     };
 
+    const sizes = ofPaper() && hx.sizesOf ? hx.sizesOf(hx.printing) : null;
+    SIZES = sizes ? { ...WEB_SIZES, ...sizes } : WEB_SIZES;
+    leadOf = sizes ? sizes.lead : () => 1.15;
     ctx.katexMacros = katexMacros(ctx, String(source || ''));
     const own = ctx.dialect = hx.dialectOf(source);
     if (own.captions) for (const k in own.captions) ctx.captions[k] = { ...own.captions[k] };
@@ -337,8 +348,9 @@
     for (let m, re = /\\(lstdefinestyle|lstset|setminted|fvset)(?![a-zA-Z])\s*(?:\[[^\]]*\])?\s*(?=\{)/g; (m = re.exec(s));) {
       let g = readGroup(s, re.lastIndex);
       if (!g) continue;
-      if (m[1] === 'lstdefinestyle') { const b = readGroup(s, g.end); if (b) styles[stripMarks(g.content).trim()] = stripMarks(b.content); }
-      else general[m[1] === 'lstset' ? 'listing' : 'minted'] += ',' + stripMarks(g.content);
+      const said = (t) => stripMarks(t).replace(/(^|[^\\])%[^\n]*/g, '$1').replace(/\s*\n\s*/g, ' ');
+      if (m[1] === 'lstdefinestyle') { const b = readGroup(s, g.end); if (b) styles[stripMarks(g.content).trim()] = said(b.content); }
+      else general[m[1] === 'lstset' ? 'listing' : 'minted'] += ',' + said(g.content);
     }
     const codeSize = (env, opts) => {
       const listing = env === 'lstlisting', sizeIn = (t) => {
@@ -346,35 +358,89 @@
         for (const [, key, v] of t.matchAll(/(?:^|,)\s*(basicstyle|fontsize|style)\s*=\s*((?:\{(?:[^{}]|\{[^{}]*\})*\}|[^,{}]|\{[^{}]*\})*)/g)) {
           if (key === 'style') { const own = styles[v.replace(/[{}]/g, '').trim()]; size = own && sizeIn(own.replace(/(^|,)\s*style\s*=[^,]*/g, '$1')) || size; continue; }
           const w = /\\(tiny|scriptsize|footnotesize|small|normalsize|large)(?![a-zA-Z])/.exec(v);
-          size = w ? { tiny: 0.5, scriptsize: 0.7, footnotesize: 0.8, small: 0.9, normalsize: 1, large: 1.2 }[w[1]] : key === 'basicstyle' ? 1 : size;
+          size = w ? (w[1] === 'tiny' && SIZES === WEB_SIZES ? 0.5 : SIZES[w[1]]) : key === 'basicstyle' ? 1 : size;
         }
         return size;
       };
       return sizeIn(stripMarks(opts)) || (/^verb/.test(env) ? 0 : sizeIn(general[listing ? 'listing' : 'minted']));
     };
 
+    // \\tcbset{…}: for all boxes, and "name/.style={…}" for those that ask.
+    ctx.boxStyles = { '': '' };
+    for (let m, re = /\\tcbset\s*(?=\{)/g; (m = re.exec(s));) {
+      const g = readGroup(s, re.lastIndex);
+      if (!g) continue;
+      for (const [k, v] of keysIn(stripMarks(g.content).replace(/(^|[^\\])%[^\n]*/g, '$1'))) {
+        const own = /^(.*?)\/\.(?:append )?style(?: args| \d args| n args)?$/.exec(k);
+        if (own) ctx.boxStyles[own[1].trim()] = v; else ctx.boxStyles[''] += `,${k}${v === null ? '' : `={${v}}`}`;
+      }
+    }
+
+    const sizeName = (v) => { const w = /\\(tiny|scriptsize|footnotesize|small|normalsize|large)(?![a-zA-Z])/.exec(v); return w ? (w[1] === 'tiny' && SIZES === WEB_SIZES ? 0.5 : SIZES[w[1]]) : 0; };
+    // What is around a listing and whether its lines break: backgroundcolor,
+    // frame, breaklines and breakindent, from the same places.
+    const codeLook = (env, opts) => {
+      const flat = (t, deep = 0) => t.replace(/(^|,)\s*style\s*=\s*\{?([^,{}]*)\}?/g, (x, c, n) => (deep < 4 && styles[n.trim()] ? c + flat(styles[n.trim()], deep + 1) : c));
+      const t = flat(general[env === 'lstlisting' ? 'listing' : 'minted']) + ',' + flat(stripMarks(opts)), last = (key) => { const all = [...t.matchAll(new RegExp(`(?:^|,)\\s*${key}\\s*(?:=\\s*((?:\\{(?:[^{}]|\\{[^{}]*\\})*\\}|[^,{}]|\\{[^{}]*\\})*))?(?=,|$)`, 'g'))]; return all.length ? (all[all.length - 1][1] === undefined ? 'true' : all[all.length - 1][1].trim()) : null; };
+      const colour = (v) => { const c = /\\color\s*(?:\[([^\]]*)\]\s*)?\{([^{}]*)\}/.exec(v || ''); return c ? [c[2], c[1]] : v && !/\\/.test(v) ? [v.replace(/[{}]/g, '')] : null; };
+      const frame = last('frame'), listing = env === 'lstlisting';
+      if (/^verb/.test(env)) return { wrap: false };
+      const kind = listing ? 'latex-lst' : env === 'minted' ? 'latex-minted' : '', bare = (v) => (v || '').replace(/^\{([^]*)\}$/, '$1').trim();
+      const look = { kind, wrap: last('breaklines') === 'true', indent: listing ? last('breakindent') || '20pt' : '0pt', back: colour(last(listing ? 'backgroundcolor' : 'bgcolor')), frame: frame && frame !== 'none' ? frame.replace(/[{}]/g, '') : '', rule: colour(last('rulecolor')), sep: last('framesep') };
+      const numbers = listing ? last('numbers') : last('linenos') === 'true' ? 'left' : last('numbers');
+      if (numbers && /left|right/.test(numbers)) look.number = { side: bare(numbers), first: parseInt(last('firstnumber'), 10) || 1, step: parseInt(last('stepnumber') || last('stepnumber'), 10) || 1, sep: last('numbersep') || (listing ? '10pt' : '12pt'), size: sizeName(last('numberstyle') || '') || (listing ? 0 : SIZES.tiny), colour: colour(last('numberstyle')) };
+      if (!listing) return look;
+      Object.assign(look, { spaces: last('breakatwhitespace') === 'true', left: last('xleftmargin'), right: last('xrightmargin'), inLeft: last('framexleftmargin'), inRight: last('framexrightmargin') });
+      const lang = /^\{?\s*(?:\[[^\]]*\])?\s*([\w+#-]+)/.exec(last('language') || '');
+      if (lang) look.lang = lang[1];
+      // Fixed columns: each letter stands in a box of basewidth.
+      const columns = last('columns') || '', width = bare(last('basewidth')).split(',')[0];
+      if (!/flexible/.test(columns) && last('flexiblecolumns') !== 'true') look.cell = /^[\d.]+(?:em|pt|ex)$/.test(width) ? width : '0.6em';
+      look.styles = ['keywordstyle', 'commentstyle', 'stringstyle'].map(k => { const v = last(k); return v === null ? null : { colour: colour(v), bold: /\\(?:bfseries|textbf)/.test(v), italic: /\\(?:itshape|slshape|textit|em)(?![a-z])/.test(v) }; });
+      // escapeinside, escapechar, mathescape: LaTeX within the code.
+      const marks = last('escapeinside'), two = marks && /^\{(?:\{([^{}]+)\}\{([^{}]+)\}|([^{}]+)\}\{([^{}]+))\}$|^\{?([^{}\s])\s*([^{}\s])\}?$/.exec(marks), one = bare(last('escapechar') || '').replace(/^\\/, '');
+      look.escapes = [...(two ? [[two[1] || two[3] || two[5], two[2] || two[4] || two[6]].map(x => x.replace(/\\([%#&_$\\])/g, '$1'))] : []), ...(one ? [[one, one]] : []), ...(last('mathescape') === 'true' ? [['$', '$', true]] : [])];
+      return look;
+    };
+
+    // The colours a listing may ask for.
+    userColors = {};
+    for (const [, name, model, val] of s.matchAll(/\\(?:define|provide|xdefine)color\s*(?:\[[^\]]*\]\s*)?\{([^}]*)\}\s*\{([^}]*)\}\s*\{([^}]*)\}/g)) { const css = safeColor(val, model); if (css !== 'inherit') userColors[name.trim()] = css; }
+
     // 1. Verbatim-like content first, before comments or math touch it.
     s = s.replace(/\\begin\{([vV]erbatim\*?|lstlisting|minted)\}([\s\S]*?)\\end\{\1\}/g, (m, env, body) => {
-      let lang = '', caption = '', label = '', place = '', size = codeSize(env, '');
+      let lang = '', caption = '', label = '', place = '', size = codeSize(env, ''), look = codeLook(env, '');
       if (env === 'lstlisting') {
         const opt = readOptional(body, 0);
         if (opt) {
           body = body.slice(opt.end);
+          opt.content = stripMarks(opt.content).replace(/\s*\n\s*/g, ' ');
           const l = /language\s*=\s*(?:\[[^\]]*\])?\s*\{?([\w+#-]+)/i.exec(opt.content);
           if (l) lang = l[1];
           size = codeSize(env, opt.content);
+          look = codeLook(env, opt.content);
           caption = optionOf(opt.content, 'caption');
           label = optionOf(opt.content, 'label');
           const f = /(?:^|,)\s*float(\*)?\s*(?:=\s*\{?\s*(\*)?\s*([!htbpH]*)\s*\}?\s*)?(?=,|$)/.exec(opt.content);
           if (f) place = (f[1] || f[2] || '') + (f[3] || 'tbp');
         }
-      } else if (/^V/.test(env)) body = body.replace(/^\s*\[([^\]]*)\]/, (o, x) => { size = codeSize(env, x); return ''; });
+      } else if (/^V/.test(env)) body = body.replace(/^\s*\[([^\]]*)\]/, (o, x) => { size = codeSize(env, x); look = codeLook(env, x); return ''; });
       else if (env === 'minted') {
         const opt = /^\s*(\[[^\]]*\])?\s*\{([^}]*)\}/.exec(body);
-        if (opt) { body = body.slice(opt[0].length); lang = opt[2]; size = codeSize(env, (opt[1] || '').slice(1, -1)); }
+        if (opt) { body = body.slice(opt[0].length); lang = opt[2]; size = codeSize(env, (opt[1] || '').slice(1, -1)); look = codeLook(env, (opt[1] || '').slice(1, -1)); }
       }
       body = stripMarks(body);
-      const code = slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang, size), true);
+      const inner = [];
+      for (const [from, to, maths] of look.escapes || []) {
+        for (let at = 0, i, j; (i = body.indexOf(from, at)) >= 0 && (j = body.indexOf(to, i + from.length)) >= 0; at = i + 1) {
+          const tex = body.slice(i + from.length, j);
+          body = body.slice(0, i) + String.fromCharCode(0xE100 + inner.length) + body.slice(j + to.length);
+          inner.push(maths ? `$${tex}$` : tex);
+          if (inner.length > 3000) break;
+        }
+      }
+      let code = slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang || look.lang, size, look), true);
+      if (inner.length) code = `\\begin{hxcode}${code}${inner.map(t => `{${t}}`).join('')}\\end{hxcode}`;
       if (!caption && !label && !place) return code;
       // A listing with a caption: numbered like a figure, once macros are known.
       return `\\begin{hxlisting}{${stripMarks(caption)}}{${stripMarks(label)}}{${place}}${code}\\end{hxlisting}`;
@@ -459,8 +525,6 @@
       s = out + s.slice(i);
     }
 
-    s = collectTitles(ctx, s);
-
     // Bibliography numbers are needed before any \cite is rendered. A natbib
     // label, \bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, …]{key} (as in a
     // .bbl file, sometimes wrapped in braces), makes the entry author-year.
@@ -478,6 +542,8 @@
     // The " of plain TeX's fonts is a closing quote; T1's and other engines' is straight.
     if (/\\documentclass/.test(hx.printing || s) && !/\\documentclass[^{}]*\{acmart\}|\\usepackage\s*\[[^\]]*T1[^\]]*\]\s*\{fontenc\}|\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:[^{}]*,)?\s*(?:fontspec|ctex|xeCJK|CJKutf8)/.test((hx.printing || s).replace(/(^|[^\\])%.*/g, '$1'))) ctx.quote = '”';
     if (ctx.citing.mode !== 'numbers' && (ctx.citing.mode !== 'authoryear' || Object.keys(ctx.bibNames).length === Object.keys(ctx.bib).length)) { ctx.bibAY = ctx.bibNames; if (!ctx.citing.mode) Object.assign(ctx.citing, { open: '(', close: ')' }); }
+
+    s = collectTitles(ctx, s);
 
     // 3. Preamble: keep only the document body when there is one.
     const docStart = s.indexOf('\\begin{document}');
@@ -614,8 +680,12 @@
     const list = ctx.toc.filter(e => e.level <= ctx.counters.tocdepth);
     if (!list.length) return '';
     const least = Math.min(...list.map(e => e.level));
-    return `<div class="latex-toc" role="navigation"><p class="latex-toc-title">${esc(ctx.names.contents)}</p>` + list.map(e =>
-      `<p class="latex-toc-entry latex-toc-${Math.min(4, e.level - least + 1)}"><a href="#${esc(e.id)}">${e.num ? `<span class="latex-toc-num">${esc(e.num)}</span>` : ''}${e.html}</a></p>`).join('') + '</div>';
+    // On pages the title is a heading of the paper, and each entry ends with
+    // dots and the number of its page, which the pages fill in.
+    const title = ofPaper() ? `<h${ctx.chapters ? 3 : 2} class="latex-toc-title">${esc(ctx.names.contents)}</h${ctx.chapters ? 3 : 2}>` : `<p class="latex-toc-title">${esc(ctx.names.contents)}</p>`;
+    const end = (e) => (ofPaper() ? `<span class="latex-fill latex-toc-dots"></span><span class="latex-toc-page" data-page-of="${esc(e.id)}"></span>` : '');
+    return `<div class="latex-toc" role="navigation">${title}` + list.map(e =>
+      `<p class="latex-toc-entry latex-toc-${Math.min(4, e.level - least + 1)}"><a href="#${esc(e.id)}">${e.num ? `<span class="latex-toc-num">${esc(e.num)}</span>` : ''}${e.html}</a>${end(e)}</p>`).join('') + '</div>';
   }
 
   // ── Counters ──
@@ -732,6 +802,17 @@
   }
   const capAttr = (ctx, kind, tex) => { const c = capClasses(ctx, kind, tex).trim(); return c ? ` class="${c}"` : ''; };
 
+  // What a scaling comes to, for a printed page: w=0.9 of the line, m=1 at
+  // most the line, s=0.8 times, p=291 or h=113 pixels wide or high.
+  function scaleOf(name, said, other) {
+    const line = (v) => { const x = /^\s*([\d.]*)\s*\\(?:line|text|column|h)(?:width|size)\s*$/.exec(v); return x && +(x[1] || 1); };
+    const px = (v) => { const x = /^\s*([\d.]+)\s*(pt|bp|in|cm|mm|pc)\s*$/.exec(v); return x && +(x[1] * { pt: 1.3284, bp: 1.3333, in: 96, cm: 37.795, mm: 3.7795, pc: 15.94 }[x[2]]).toFixed(2); };
+    if (name === 'scalebox') return parseFloat(said) > 0 ? `s=${parseFloat(said)}` : '';
+    if (name !== 'adjustbox') return line(said) ? `w=${line(said)}` : px(said) ? `p=${px(said)}` : px(other) ? `h=${px(other)}` : '';
+    const key = (k) => (new RegExp(`(?:^|,)\\s*${k}\\s*=\\s*([^,]*)`).exec(said) || [])[1] || '';
+    const w = key('width'), most = key('max\\s+width'), by = key('scale');
+    return line(w) ? `w=${line(w)}` : px(w) ? `p=${px(w)}` : line(most) ? `m=${line(most)}` : parseFloat(by) > 0 ? `s=${parseFloat(by)}` : px(key('height')) ? `h=${px(key('height'))}` : '';
+  }
   // \resizebox{w}{h}{X}, \scalebox{s}{X}, \adjustbox{opts}{X}, \rotatebox{a}{X} → X
   function unwrapBoxes(s) {
     const re = /\\(resizebox\*?|scalebox|adjustbox|rotatebox)(?![a-zA-Z])/g;
@@ -746,10 +827,8 @@
       if (/^(?:rotatebox|scalebox)$/.test(m[1]) && !/\\(?:includegraphics|begin|input|item)(?![a-zA-Z])/.test(body.content)) continue; // words: renderCommand
       const fit = m[1].startsWith('resizebox') || m[1] === 'adjustbox';
       // What the scaling comes to, for a printed page: w=0.9 of the line, s=0.8.
-      const arg = readGroup(s, m.index + m[0].length), said = arg ? arg.content : '';
-      const wide = m[1] === 'adjustbox' ? /(?:^|,)\s*(?:max\s+)?width\s*=\s*([\d.]*)\s*\\(?:line|text|column)width/.exec(said) : fit && /^\s*([\d.]*)\s*\\(?:line|text|column)width\s*$/.exec(said);
-      const times = m[1] === 'scalebox' && /\\begin\s*\{(?:tabular|tabu|array)/.test(body.content) && parseFloat(said);
-      const by = wide && !/max\s+width/.test(said) ? `w=${wide[1] || 1}` : times > 0 ? `s=${times}` : '';
+      const arg = readGroup(s, m.index + m[0].length), other = m[1].startsWith('resizebox') && arg && readGroup(s, arg.end);
+      const by = m[1] !== 'scalebox' || /\\begin\s*\{(?:tabular|tabu|array)/.test(body.content) ? scaleOf(m[1], arg ? arg.content : '', other ? other.content : '') : '';
       s = s.slice(0, m.index) +
         (fit || by ? `\\begin{latexfit}[${by}]` + body.content + '\\end{latexfit}' : body.content) + s.slice(body.end);
       re.lastIndex = m.index;
@@ -855,13 +934,30 @@
     return SLOT + (ctx.slots.length - 1) + SLOT;
   }
 
-  function codeBlock(code, lang, size) {
+  function codeBlock(code, lang, size, look = {}) {
     lang = String(lang || '').toLowerCase();
     const P = window.Prism;
     const grammar = P && P.languages[lang];
-    const body = grammar ? P.highlight(code, grammar, lang) : esc(code);
+    // breakatwhitespace: no line ends at the hyphen of a word.
+    const body = grammar ? P.highlight(code, grammar, lang) : look.spaces ? esc(code).replace(/[^\s<>&;]{1,30}-[^\s<>&;]{1,30}/g, '<span class="latex-code-word">$&</span>') : esc(code);
     const cls = 'language-' + (grammar ? lang : 'plaintext');
-    return `<pre class="${cls}"${size && size !== 1 ? ` style="--hx-code:${size}"` : ''}><code class="${cls}">${body}</code></pre>`;
+    const css = [], paint = (c) => { const v = c && safeColor(c[0], c[1]); return v && v !== 'inherit' ? v : ''; }, dim = (v, or) => (/^-?[\d.]+(?:pt|em|ex|cm|mm|in)$/.test(v || '') ? v : or);
+    if (size && size !== 1) css.push(`--hx-code:${size}`, `--hx-code-line:${leadOf(size)}`);
+    if (look.wrap && look.indent && dim(look.indent, '')) css.push(`--hx-hang:${dim(look.indent, '0pt')}`);
+    if (paint(look.back)) css.push(`--hx-code-back:${paint(look.back)}`);
+    if (look.frame) css.push(`--hx-code-rule:${paint(look.rule) || 'currentColor'}`);
+    if (look.sep || look.frame || look.back) css.push(`--hx-code-sep:${dim(look.sep, '3pt')}`);
+    const sides = /^(?:single|shadowbox|TRBL|trbl)$/.test(look.frame) ? 'box' : /^(?:lines|tb|bt)$/.test(look.frame) ? 'lines' : look.frame === 'leftline' || look.frame === 'l' ? 'left' : look.frame ? 'box' : '';
+    for (const [k, v] of [['left', look.left], ['right', look.right], ['in-left', look.inLeft], ['in-right', look.inRight]]) if (dim(v, '')) css.push(`--hx-code-${k}:${v}`);
+    if (look.cell) css.push(`--hx-cell:${look.cell}`);
+    ['key', 'note', 'text'].forEach((k, i) => {
+      const how = look.styles && look.styles[i];
+      if (how) css.push(`--hx-${k}:${paint(how.colour) || 'inherit'}`, `--hx-${k}-w:${how.bold ? 700 : 400}`, `--hx-${k}-s:${how.italic ? 'italic' : 'normal'}`);
+    });
+    const n = look.number, right = n && n.side === 'right';
+    if (n) css.push(`--hx-num-sep:${dim(n.sep, '10pt')}`, ...(n.size ? [`--hx-num-size:${+(n.size / (size || 1)).toFixed(3)}em`, `--hx-num-top:${+(0.87 * ((size || 1) / n.size - 1)).toFixed(3)}em`] : []), ...(paint(n.colour) ? [`--hx-num-ink:${paint(n.colour)}`] : []));
+    const kinds = [look.kind, look.wrap === false ? 'latex-code-long' : '', sides && `latex-code-${sides}`, paint(look.back) && 'latex-code-back', look.cell && 'latex-code-fixed', n && 'latex-code-num', right && 'right'].filter(Boolean).join(' ');
+    return `<pre class="${cls}${kinds ? ' ' + kinds : ''}"${css.length ? ` style="${css.join(';')}"` : ''}><code class="${cls}"${n ? ` data-first="${n.first}" data-step="${n.step}"` : ''}>${body}</code></pre>`;
   }
 
   const joined = (tokens) => tokens.map(t => (/^\\[a-zA-Z]+$/.test(t.text) ? t.text + ' ' : t.text)).join('');
@@ -1015,6 +1111,24 @@
   }
 
   // The value of `name` in "a=1, name={x, y}".
+  // [key, value] of each "key=value"; null for a key alone.
+  function keysIn(text) {
+    const out = [];
+    let depth = 0, at = 0;
+    for (let i = 0; i <= text.length; i++) {
+      const c = text[i];
+      if (c === '\\') { i++; continue; }
+      if (c === '{') depth++; else if (c === '}') depth--;
+      if (i < text.length && (c !== ',' || depth > 0)) continue;
+      const part = text.slice(at, i).trim(), eq = part.indexOf('=');
+      at = i + 1;
+      if (!part) continue;
+      let v = eq < 0 ? null : part.slice(eq + 1).trim();
+      if (v && v[0] === '{') { const g = readGroup(v, 0); if (g && g.end === v.length) v = g.content; }
+      out.push([(eq < 0 ? part : part.slice(0, eq)).trim().replace(/\s+/g, ' '), v]);
+    }
+    return out;
+  }
   function optionOf(opts, name) {
     const h = new RegExp(`(?:^|,)\\s*${name}\\s*=\\s*`).exec(opts);
     if (!h) return '';
@@ -1448,7 +1562,16 @@
 
   // Boxes that stand side by side: minipages, subfigures. TeX sets them like
   // words: on one line while they fit, \hfill taking what is left of it.
-  const BOX = /^<(?:div|figure)[^>]* class="latex-(?:minipage|subfloat)/;
+  const BOX = /^<(?:div|figure)[^>]* class="latex-(?:minipage|subfloat|table-wrap)/;
+  // A tabular (or a scaled one) is a box in the line as well: with another
+  // before or after it, and no paragraph between them, they stand side by side.
+  const LINE_BOX = /^(?:tabular|NiceTabular|latexfit)$/, BEFORE_BOX = /^(?:[ \t]|\n(?![ \t]*\n)|\\(?:hfill|hfil|quad|qquad|[;, ])(?![a-zA-Z])|\\hspace\*?\s*\{[^}]*\}|~)*\\begin\{(tabular|NiceTabular|latexfit|minipage|subfigure|subtable)\}/;
+  function besideBox(ctx, para, s, end) {
+    const before = /(?:^|\s|\u0001)\u0001(\d+)\u0001$/.exec(stripMarks(para).replace(BOX_TAIL, ''));
+    if (before && ctx.slots[+before[1]].block && BOX.test(ctx.slots[+before[1]].html)) return true;
+    return BEFORE_BOX.test(stripMarks(s.slice(end, end + 300)));
+  }
+  const BOX_TAIL = /(?:\s|~|\\(?:hfill|hfil|quad|qquad|[;, ])(?![a-zA-Z])|\\hspace\*?\s*\{[^}]*\})*$/;
   const BOX_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|noindent)(?![a-zA-Z])|\\hspace\*?\s*\{[^}]*\}|~|\\\\(?:\s*\[[^\]]*\])?|\u0005\d+\u0005|\u0001\d+\u0001|\s+/y;
   // The boxes at the start of a paragraph, and where the rest of it begins.
   function boxRows(ctx, text) {
@@ -1554,9 +1677,12 @@
         const env = m[1].trim();
         const { bodyEnd, end } = findEnd(s, env, re.lastIndex);
         const body = s.slice(re.lastIndex, bodyEnd);
-        if (SUBFLOAT_ENVS.includes(env)) {
+        if (SUBFLOAT_ENVS.includes(env) || (LINE_BOX.test(env) && besideBox(ctx, para, s, end))) {
           if (stripMarks(para).replace(LAYOUT_GLUE, '').replace(/\u0001(\d+)\u0001/g, (x, n) => (ctx.slots[n].block ? '' : x)).trim()) flush();
-          para += slot(ctx, tagLine(renderEnvironment(ctx, env, body), line), true);
+          // \resizebox{0.48\linewidth}{!}{…}: a box of that width, which it fills.
+          const part = env === 'latexfit' && /^\s*\[w=(0?\.\d+)\]/.exec(body);
+          const box = part ? `<div class="latex-minipage" style="width:${+(part[1] * 100).toFixed(2)}%">${renderEnvironment(ctx, env, body.replace(part[1], '1'))}</div>` : renderEnvironment(ctx, env, body);
+          para += slot(ctx, tagLine(box, line), true);
           last = re.lastIndex = end;
           continue;
         }
@@ -1724,6 +1850,71 @@
       words + `</h${level}>`;
   }
 
+  // The keys of a tcolorbox (and of mdframed): its colours, rules and room, as
+  // a style that printed pages use. The numbers are those of the packages.
+  const BOX_SIZES = {
+    normal: 'boxrule=0.5mm,boxsep=1mm,left=4mm,right=4mm,top=2mm,bottom=2mm,toptitle=0pt,bottomtitle=0pt,arc=1mm',
+    title: 'boxrule=0.4mm,boxsep=1mm,left=2mm,right=2mm,top=0.25mm,bottom=0.25mm,toptitle=0pt,bottomtitle=0pt,arc=0.75mm',
+    small: 'boxrule=0.3mm,boxsep=1mm,left=1mm,right=1mm,top=0pt,bottom=0pt,toptitle=0pt,bottomtitle=0pt,arc=0.5mm',
+    fbox: 'boxrule=0.4pt,boxsep=3pt,left=0pt,right=0pt,top=0pt,bottom=0pt,toptitle=0pt,bottomtitle=0pt,arc=1pt',
+    tight: 'boxrule=0.4pt,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt,toptitle=0pt,bottomtitle=0pt,arc=0pt',
+    minimal: 'boxrule=0pt,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt,toptitle=0pt,bottomtitle=0pt,arc=0pt',
+  };
+  function boxLook(ctx, env, opts) {
+    const set = new Map(), styles = ctx.boxStyles || {}, tcb = env === 'tcolorbox' || env === 'mybox';
+    const read = (text, deep) => keysIn(text).forEach(([k, v]) => {
+      if (k === 'size' && BOX_SIZES[v]) read(BOX_SIZES[v], deep);
+      else if (deep < 6 && k && styles[k]) read(styles[k].replace(/#1/g, v || ''), deep + 1);
+      else if (/^(?:sharp|sharpish) corners$/.test(k)) set.set('arc', '0pt');
+      else if (/^(?:top|bottom|left|right)rule$/.test(k)) set.set(k, v);
+      else if (k === 'boxrule') { ['toprule', 'bottomrule', 'leftrule', 'rightrule'].forEach(r => set.delete(r)); set.set(k, v); }
+      else if (k === 'frame hidden') set.set('hidden', true);
+      else if (k === 'center title') set.set('center title', true);
+      else set.set(k, v === null ? true : v);
+    });
+    if (tcb) read(`size=normal,colback=black!5!white,colframe=black!75!white,coltitle=white${styles[''] || ''}`, 0);
+    read(opts, 0);
+    const get = (...names) => { for (const n of names) if (typeof set.get(n) === 'string') return set.get(n).trim(); return ''; };
+    const css = [], ink = (v) => { const c = v && safeColor(v); return c && c !== 'inherit' ? c : ''; };
+    const size = (v) => { const m = /^(-?[\d.]+)\s*(pt|bp|mm|cm|in|em|ex|pc|\\baselineskip)$/.exec(v || ''); return m ? (m[2] === '\\baselineskip' ? `calc(${m[1]} * var(--pg-line))` : m[1] + ({ bp: 'px', pc: 'pc' }[m[2]] === 'px' ? 'pt' : m[2])) : /^0+$/.test(v || '') ? '0pt' : ''; };
+    const put = (name, v) => { if (v) css.push(`--bx-${name}:${v}`); };
+    if (tcb) {
+      const sep = size(get('boxsep')), hidden = set.get('hidden') || set.get('frame empty');
+      put('back', set.get('interior hidden') || set.get('interior empty') ? 'transparent' : ink(get('colback', 'colbackback')));
+      put('frame', ink(get('colframe')));
+      put('ink', ink(get('coltext', 'colupper')));
+      put('title-ink', ink(get('coltitle')));
+      put('title-back', ink(get('colbacktitle')));
+      for (const side of ['top', 'right', 'bottom', 'left']) put('rule-' + side, hidden ? '0pt' : size(get(side + 'rule', 'boxrule')));
+      put('arc', size(get('arc')));
+      put('sep', sep);
+      for (const side of ['left', 'right', 'top', 'bottom', 'toptitle', 'bottomtitle']) put(side, size(get(side)));
+      put('above', size(get('before skip', 'beforeafter skip', 'beforeafter skip balanced')));
+      put('below', size(get('after skip', 'beforeafter skip', 'beforeafter skip balanced')));
+      const wide = cssWidth(get('width'));
+      if (wide && wide !== '100%') css.push(`width:${wide}`);
+    } else if (env === 'mdframed') {
+      put('back', ink(get('backgroundcolor')));
+      put('frame', ink(get('linecolor')) || 'currentColor');
+      for (const side of ['top', 'right', 'bottom', 'left']) put('rule-' + side, set.get('hidealllines') === 'true' || get(side + 'line') === 'false' ? '0pt' : size(get('linewidth')) || '0.4pt');
+      put('arc', size(get('roundcorner')));
+      for (const [side, or] of [['left', '10pt'], ['right', '10pt'], ['top', '5pt'], ['bottom', '5pt']]) put(side, size(get(`inner${side}margin`)) || or);
+      put('above', size(get('skipabove')));
+      put('below', size(get('skipbelow')));
+    } else if (env === 'framed') css.push('--bx-frame:currentColor;--bx-rule-top:0.8pt;--bx-rule-right:0.8pt;--bx-rule-bottom:0.8pt;--bx-rule-left:0.8pt;--bx-top:9pt;--bx-bottom:9pt;--bx-left:9pt;--bx-right:9pt');
+    else { css.push('--bx-top:3pt;--bx-bottom:3pt;--bx-left:3pt;--bx-right:3pt'); put('back', ink('shadecolor')); }
+    const breaks = env !== 'tcolorbox' && env !== 'mybox' ? true : set.has('breakable') && set.get('breakable') !== 'false';
+    return {
+      style: css.join(';').replace(/"/g, "'"), kind: get('hxbox'), label: get('label'), title: get('title', 'adjusted title', 'frametitle'), fontTitle: get('fonttitle', 'frametitlefont'),
+      fontUpper: get('fontupper') ? get('fontupper') + ' ' : '',
+      classes: `${tcb ? ' tcb' : ''}${breaks ? '' : ' whole'}${set.has('enhanced') || set.has('enhanced jigsaw') ? ' open' : ''}${set.get('center title') || /center/.test(get('halign title')) ? ' mid' : ''}${/center/.test(get('halign', 'halign upper')) || set.has('center upper') ? ' latex-centered' : ''}`,
+    };
+  }
+  function fitBox(ctx, by, body) {
+    const x = /^([wsmph])=([\d.]+)$/.exec(by), name = x && { w: 'width', s: 'scale', m: 'most', p: 'wide', h: 'high' }[x[1]];
+    return `<div class="latex-fit"${x ? ` data-${name}="${x[2]}"` : ''}><div>` + renderBlocks(ctx, body) + '</div></div>';
+  }
+
   // One environment that can't be rendered must not take the page with it:
   // its words are shown instead.
   function renderEnvironment(ctx, env, body) {
@@ -1772,23 +1963,29 @@
       if (key) ctx.labels[key] = { num, type: 'listing' };
       return `<figure class="latex-float latex-listing"${place[0] === '*' ? ' data-wide=""' : ''}${place ? ` data-place="${esc(place.replace('*', ''))}"` : ''}${key ? ` id="${esc(ctx.uid + '-' + key)}"` : ''}>` +
         (c.content.trim() ? `<figcaption><span class="latex-cap-label">${ctx.names.listing} ${num}${ctx.zh ? '' : ':'}</span> ${renderInline(ctx, c.content)}</figcaption>` : '') +
-        `${body.slice(p.end).trim()}</figure>`;
+        `${/\\begin\{hxcode\}/.test(body) ? renderBlocks(ctx, body.slice(p.end).trim()) : body.slice(p.end).trim()}</figure>`;
+    }
+    if (env === 'hxcode') { // the LaTeX in a listing, once the macros are known
+      const at = /\u0001(\d+)\u0001/.exec(body), inner = [];
+      for (let g, k = at.index + at[0].length; (g = readGroup(body, k)); k = g.end) inner.push(g.content);
+      const code = ctx.slots[+at[1]];
+      code.html = code.html.replace(/[\ue100-\uf000]/g, (c) => { const t = inner[c.charCodeAt(0) - 0xE100]; return t === undefined ? c : `<span class="latex-code-tex">${renderInline(ctx, t)}</span>`; });
+      return at[0];
     }
     if (env === 'appendices') return renderBlocks(ctx, '\\appendix ' + body);
     if (/^(?:acks?|acknowledg(?:e)?ments?)$/i.test(env)) return `<h2>${esc(ctx.zh ? '致谢' : 'Acknowledgments')}</h2>` + renderBlocks(ctx, body);
     if (env === 'IEEEkeywords') return `<div class="latex-indexterms">${renderBlocks(ctx, `\\textbf{\\textit{Index Terms}}---${body.trim()}`)}</div>`;
-    if (/^(?:keywords?|CCSdesc)$/i.test(env)) return renderBlocks(ctx, `\\textbf{${ctx.zh ? '关键词：' : 'Keywords:'}} ` + body.trim().replace(/\s*\\(?:sep|and|quad|qquad)(?![a-zA-Z])\s*/g, ', '));
+    if (/^(?:keywords?|CCSdesc)$/i.test(env)) return `<div class="latex-keywords">` + renderBlocks(ctx, `\\textbf{${ctx.zh ? '关键词：' : 'Keywords:'}} ` + body.trim().replace(/\s*\\(?:sep|and|quad|qquad)(?![a-zA-Z])\s*/g, ', ')) + '</div>';
     if (env === 'tcolorbox' || env === 'mdframed' || env === 'framed' || env === 'shaded' || env === 'mybox') {
-      const o = readOptional(body, 0);
-      const opts = o ? stripMarks(o.content) : '';
-      let title = optionOf(opts, 'title') || optionOf(opts, 'frametitle');
-      const label = optionOf(opts, 'label'), kind = optionOf(opts, 'hxbox');
-      if (kind && (label || /\\thetcbcounter/.test(title))) {
-        const num = ctx.counters['box-' + kind] = (ctx.counters['box-' + kind] || 0) + 1;
+      const o = readOptional(body, 0), look = boxLook(ctx, env, o ? stripMarks(o.content).replace(/\s*\n\s*/g, ' ') : '');
+      let { title, label } = look;
+      if (look.kind && (label || /\\thetcbcounter/.test(title))) {
+        const num = ctx.counters['box-' + look.kind] = (ctx.counters['box-' + look.kind] || 0) + 1;
         title = title.replace(/\\thetcbcounter(?![a-zA-Z])/g, () => String(num));
         if (label) ctx.labels[label] = { num: String(num), type: 'box' };
       }
-      return `<div class="latex-box"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, title)}</div>` : ''}<div class="latex-box-body">${renderBlocks(ctx, o ? body.slice(o.end) : body)}</div></div>`;
+      const bare = title.trim() && look.fontTitle ? `{${look.fontTitle} ${title}}` : title;
+      return `<div class="latex-box${look.classes}"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}${look.style ? ` style="${look.style}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, bare)}</div>` : ''}<div class="latex-box-body">${renderBlocks(ctx, look.fontUpper + (o ? body.slice(o.end) : body))}</div></div>`;
     }
     if (env === 'overpic') return renderOverpic(ctx, body);
     if (ENV_ARGS[base]) { // lengths, before the text
@@ -1804,11 +2001,11 @@
     }
     if (env === 'adjustbox') {
       const g = readGroup(body, 0);
-      return '<div class="latex-fit"><div>' + renderBlocks(ctx, g ? body.slice(g.end) : body) + '</div></div>';
+      return fitBox(ctx, scaleOf('adjustbox', g ? g.content : ''), g ? body.slice(g.end) : body);
     }
     if (env === 'latexfit') {
-      const o = readOptional(body, 0), by = o && /^([ws])=([\d.]+)$/.exec(o.content.trim());
-      return `<div class="latex-fit"${by ? ` data-${by[1] === 'w' ? 'width' : 'scale'}="${by[2]}"` : ''}><div>` + renderBlocks(ctx, o ? body.slice(o.end) : body) + '</div></div>';
+      const o = readOptional(body, 0);
+      return fitBox(ctx, o ? o.content.trim() : '', o ? body.slice(o.end) : body);
     }
     if (env === 'minipage') {
       const w = readGroup(body, afterOptions(body, 0));
@@ -1984,7 +2181,7 @@
         } else if (pattern) label = pattern;
         return listItem(ctx, raw, lines[n], label, tag, value);
       }).join('');
-      const type = tag === 'ol' ? ` type="${types[(ctx.listDepth - 1) % 4]}"` : '';
+      const type = tag === 'ol' ? ` type="${types[depth - 1]}" data-level="${depth}"` : '';
       const inside = [...(chunks[0] + (items[0] || '').split('\\begin')[0]).matchAll(/\\hxlist\{([^{}]*)\}/g)].map(m => m[1]).join(',');
       const widest = tag === 'dl' ? '' : pattern ? plainText(ctx, numbered ? labelOf() : pattern) || '•' : tag === 'ol' ? `${numbered ? ctx.counters[counter] : 1}.` : '•';
       html = `<${tag} class="latex-list"${listStyle(env, ctx.listDepth, opts, inside, widest)}${type}${tag === 'ol' && first !== 1 && !pattern ? ` start="${first}"` : ''}>${inner}</${tag}>`;
@@ -2095,8 +2292,8 @@
     }
     top += body.slice(i);
 
-    const hasCaption = /\\caption(?!\*|setup|of\*)/.test(top), of = /\\captionof\s*\{\s*(figure|table|algorithm)\s*\}/.exec(top);
-    if (of) kind = of[1];
+    const hasCaption = /\\caption(?!\*|setup|of\*)/.test(top), of = /\\caption(?!\*|setup)(?:of\s*\{\s*(figure|table|algorithm)\s*\})?/.exec(top), kind0 = kind;
+    if (of && of[1]) kind = of[1];
     if (/\\ContinuedFloat(?![a-zA-Z])/.test(top)) ctx.counters[kind] = Math.max(0, ctx.counters[kind] - 1);
     else ctx.subCounter = 0;
     if (/\\(?:hxthe|setcounter|addtocounter|stepcounter)(?![a-zA-Z])/.test(top.split('\\caption')[0])) top = counterCommands(ctx, top.split('\\caption')[0]) + top.slice(top.split('\\caption')[0].length);
@@ -2118,7 +2315,7 @@
     if (n && more.length) {
       const first = ctx.currentRef, state = { ...ctx.captions };
       const parts = more.map((m, k) => {
-        return { own: ctx.names[m[1]] && ctx.counters[m[1]] !== undefined ? m[1] : kind, from: m.index, end: more[k + 1] ? more[k + 1].index : top.length };
+        return { own: ctx.names[m[1]] && ctx.counters[m[1]] !== undefined ? m[1] : kind0, from: m.index, end: more[k + 1] ? more[k + 1].index : top.length };
       });
       const whole = top;
       top = whole.slice(0, more[0].index);
@@ -2177,6 +2374,13 @@
     return abs ? abs[1] + abs[2] : '';
   }
 
+  // \hspace{0.5\parindent}, \hspace{-2pt}: what it is in CSS, or ''.
+  function skipOf(w) {
+    const x = /^\s*(-?)\s*([\d.]*)\s*\\(parindent|tabcolsep|columnsep|labelsep|baselineskip)\s*$/.exec(w);
+    if (!x) { const v = /^\s*-/.test(w) ? '-' + cssWidth(w.replace(/^\s*-/, '')) : cssWidth(w); return parseFloat(v) ? v : ''; }
+    const of = { parindent: 'var(--pg-indent, 1.5em)', tabcolsep: '6pt', columnsep: '10pt', labelsep: '0.5em', baselineskip: 'var(--pg-line, 1.2em)' }[x[3]], by = (x[1] ? -1 : 1) * (x[2] ? +x[2] : 1);
+    return by === 1 ? of : by < 0 ? `-${of}`.replace(/^-var.*/, `calc(${by} * ${of})`) : `calc(${by} * ${of})`;
+  }
   const signedWidth = (w) => { const m = /^\s*-/.test(w), v = cssWidth(w.replace(/^\s*[-+]/, '')); return v && !/%/.test(v) ? (m ? '-' : '') + v : ''; };
   // \makebox[w][l]{…} and its kin around words.
   function boxed(name, dim, opts, inner) {
@@ -2499,7 +2703,7 @@
       const color = /\\columncolor\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}(?:\s*\[[^\]]*\]){0,2}/.exec(pre);
       if (color) pre = pre.replace(color[0], '');
       pre = pre.replace(/\\(?:centering|raggedleft|raggedright|arraybackslash|Centering|RaggedLeft|RaggedRight|collectcell\s*\S*|hspace\*?\s*\{[^}]*\})(?![a-zA-Z])/g, '').trim();
-      cols.push({ align, left: rule, right: false, pre, post: '', lead, tail: '', tightL: tight, tightR: false, width, wrap: /[pmbPMXQJ]/.test(c), bg: color ? safeColor(color[2], color[1]) : null });
+      cols.push({ align, left: rule, right: false, pre, post: '', lead, tail: '', tightL: tight, tightR: false, width, wrap: /[pmbPMXQJ]/.test(c), mid: /[mM]/.test(c), bg: color ? safeColor(color[2], color[1]) : null });
       rule = tight = false; pre = lead = '';
     }
     if (lead && cols.length) cols[cols.length - 1].tail = lead;
@@ -2671,6 +2875,7 @@
     ctx.tab = { ...tab, size: 1 };
     const rowspanLeft = [];
     const lastRules = ruleClass(bottomRules).replace(/rule-top/g, 'rule-bottom');
+    const bare = (rules) => rules.length > 0 && rules.every(x => x.kind === 'hline' || x.kind === 'cline'); // no white at them
     const covered = (raw) => !raw.replace(/\\cellcolor\s*(?:\[[^\]]*\])?\s*\{[^}]*\}/g, '').trim();
     const tint = (rules) => (rules.find(x => !x.range && x.color) || {}).color;
     const styled = (row, r) => {
@@ -2753,6 +2958,7 @@
         }
         if (align !== 'left') cls.push('a-' + align);
         const text = renderInline(ctx, content);
+        if (rowspan > 1 || (colSpec && colSpec.mid) || /latex-minipage/.test(text)) cls.push('mid');
         if (wraps || (colSpec && colSpec.wrap) || isLong(content) || /<(?:p|div|ul|ol|dl|figure)\b/.test(text)) cls.push('wraps');
         cells.push(`<${tag}${span > 1 ? ` colspan="${span}"` : ''}${rowspan > 1 ? ` rowspan="${rowspan}"` : ''}` +
           `${cls.length ? ` class="${cls.join(' ')}"` : ''}${cellBg ? ` style="background-color:${cellBg}"` : ''}>` +
@@ -2760,7 +2966,8 @@
         col += span;
       });
       // class stays first: the bottom-rule pass below merges into it.
-      const near = [topClass, rows[r + 1] && rows[r + 1].rules.length && 'rule-next'].filter(Boolean).join(' ');
+      const next = r === rows.length - 1 ? bottomRules : rows[r + 1].rules;
+      const near = [topClass, rows[r + 1] && next.length && 'rule-next', booktabs && bare(row.rules) && 'top-line', booktabs && bare(next) && 'low-line'].filter(Boolean).join(' ');
       return `<tr${near ? ` class="${near}"` : ''}${row.line ? ` data-line="${row.line}"` : ''}${styled(row, r)}>${cells.join('')}</tr>`;
     });
 
@@ -2795,6 +3002,7 @@
       const c = s[i];
       if (c === '\u0005') {
         const j = s.indexOf('\u0005', i + 1);
+        if (j < 0) continue;
         out += lineAnchor(s.slice(i + 1, j));
         i = j;
         continue;
@@ -3259,7 +3467,10 @@
       try { return { html: renderInline(ctx, body), end }; } finally { ctx.nested--; }
     }
 
-    if (/^hspace\*?$/.test(name)) { const a = readGroup(s, end); if (a && /^\s*\\(?:fill|stretch)(?![a-zA-Z])/.test(a.content)) return { html: ' '+SYMBOLS.hfill.trim(), end: a.end }; }
+    if (/^hspace\*?$/.test(name)) { const a = readGroup(s, end); if (a && /^\s*\\(?:fill|stretch)(?![a-zA-Z])/.test(a.content)) return { html: ' '+SYMBOLS.hfill.trim(), end: a.end };
+      const w = a && skipOf(a.content);
+      if (w) return { html: `<span class="latex-skip" style="${/^(?:calc\()?-/.test(w) ? `margin-left:${w}` : `width:${w}`}"></span>`, end: a.end };
+    }
     if (DROP_ARGS[name] != null) {
       const o = readOptional(s, end); if (o) end = o.end;
       for (let k = 0; k < DROP_ARGS[name]; k++) {
@@ -3323,7 +3534,8 @@
     else {
       // Of the page's height or width: those of letter paper.
       const part = /(?:^|,)\s*height\s*=\s*([\d.]*)\s*\\(textheight|textwidth|linewidth|columnwidth)/.exec(opts);
-      if (part) style.push(`height:${Math.round(parseFloat(part[1] || '1') * { textheight: 9, textwidth: 6.5 }[part[2]] * 100 || parseFloat(part[1] || '1') * 330) / 100}in`);
+      const own = part && width && /keepaspectratio(?!\s*=\s*false)/.test(opts); // at most so high, and so wide
+      if (part) style.push(`${own ? 'max-' : ''}height:${Math.round(parseFloat(part[1] || '1') * { textheight: 9, textwidth: 6.5 }[part[2]] * 100 || parseFloat(part[1] || '1') * 330) / 100}in`);
     }
     const scale = /(?:^|,)\s*scale\s*=\s*([\d.]+)/.exec(opts);
     if (scale && !width) style.push(`width:${Math.min(100, Math.round(parseFloat(scale[1]) * 100))}%`);

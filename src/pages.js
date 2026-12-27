@@ -236,8 +236,50 @@ hx.paging = (() => {
     const { line, norm, least, skip, first } = page.title, tall = rect(last).bottom - rect(el).top + skip;
     const main = page.textHeight - tall - norm - page.title.topskip, less = Math.floor(main / line) * line - main + line;
     let space = norm - less;
+    let head = last.nextElementSibling;
+    while (head && !heightOn(head)) head = head.nextElementSibling;
+    if (page.title.raised && head && head.nodeName === 'H2') { head.classList.add('pg-raised'); head.style.top = -page.title.raised + 'px'; }
     if (less >= line / 2 || space < least) space += line;
     last.style.marginBottom = px(space + skip + first);
+  }
+  // Times has small capitals of its own, wider than those a browser makes.
+  function smallCaps(blocks) {
+    for (const b of blocks) for (const el of [b, ...b.querySelectorAll('.hatex-title, h1, h2, h3, h4, .latex-sc, figcaption')]) {
+      if (el.matches('.pg-tex') || el.querySelector('.pg-sc')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.fontVariantCaps !== 'small-caps' || !/^"?HaTeX Times/.test(cs.fontFamily)) continue;
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), all = [];
+      for (let n; (n = walk.nextNode());) if (/[a-z\u00df-\u00ff]/.test(n.data) && !n.parentElement.closest('.katex, code, .pg-sc') && getComputedStyle(n.parentElement).fontVariantCaps === 'small-caps') all.push(n);
+      for (const n of all) {
+        const parts = n.data.split(/([a-z\u00df-\u00ff]+)/).map((t, i) => (i % 2 ? Object.assign(make('pg-sc', 'span'), { textContent: t }) : t));
+        n.replaceWith(...parts.filter(Boolean));
+      }
+    }
+  }
+  // ICLR's \And: tables one after another, a line of them ended where it is
+  // full. TeX does not end one after a single table (nothing there stretches).
+  function lineAuthors(el) {
+    for (const line of el.querySelectorAll('.authors-last .hatex-authors')) {
+      const kids = [...line.children], room = line.clientWidth;
+      let at = line, sum = 0, count = 0;
+      kids.forEach((k) => {
+        const w = k.offsetWidth;
+        if (count > 1 && sum + w > room) { const next = make('hatex-authors'); at.after(next); at = next; sum = count = 0; }
+        if (at !== line) at.append(k);
+        sum += w;
+        count++;
+      });
+    }
+  }
+  // A title in a box of a set height: its white space gives, as TeX's glue.
+  function boxTitle(el, page) {
+    const box = page.titleBox, kids = box && [...el.children].filter(k => k.offsetHeight > 0 && !k.matches('.hatex-title-notes'));
+    if (!kids || kids.length < 2) return;
+    const glue = kids.slice(1).map((k, i) => box[k.matches('.hatex-mail') ? 'mail' : k.matches('.hatex-affiliations') ? 'affil' : k.matches('.hatex-addresses') && !kids[i].matches('.hatex-addresses') ? 'none' : kids[i].matches('.hatex-title') ? 'author' : 'and'] || [0, 0, 0]);
+    const tall = kids.reduce((n, k) => n + k.offsetHeight, 0) + px(getComputedStyle(el).paddingTop), all = [box.top, ...glue, box.end], sum = (i) => all.reduce((n, g) => n + g[i], 0);
+    const high = box.grows ? Math.max(box.high, tall + sum(0)) : box.high, free = high - tall - sum(0), k = free < 0 ? Math.max(-1, free / (sum(2) || 1)) : 0, by = free > 0 ? free / (sum(1) || 1) : 0;
+    kids.forEach((e, i) => { e.style.marginBottom = 0; if (i) e.style.marginTop = glue[i - 1][0] + by * glue[i - 1][1] + k * glue[i - 1][2] + 'px'; else e.style.marginTop = k * box.top[2] + 'px'; });
+    el.style.height = high + 'px';
   }
   function typeset(blocks, page, between) {
     // The figure beside these lines may have come since, and be of another height.
@@ -469,6 +511,7 @@ hx.paging = (() => {
     // Everything in new blocks that depends on the width: tables, formulas, lines.
     function* setLot(more) {
       hangHeadings(more);
+      smallCaps(more);
       fitTables(more);
       const maths = more.flatMap(b => [...(b.matches('.katex-display') ? [b] : []), ...b.querySelectorAll('.katex-display')]).filter(d => !d.matches('.pg-still'));
       const fresh = maths.filter(d => !st.fitted.has(d));
@@ -478,7 +521,7 @@ hx.paging = (() => {
       // the browser look into the formulas again.
       let rows = [];
       typeset(more, page, () => { if (page.tex.rows !== undefined) rows = fresh.map(d => [d, hx.cuts.rowsIn(d)]).filter(([, how]) => how); freeze(maths); });
-      more.forEach(b => { const was = b.previousElementSibling, title = b.matches('.hatex-titleblock') ? b : was && was.matches('.with-abstract') ? was : null; if (title) underTitle(title, page); });
+      more.forEach(b => { const was = b.previousElementSibling, title = b.matches('.hatex-titleblock') ? b : was && was.matches('.with-abstract') ? was : null; if (b.matches('.hatex-titleblock')) { lineAuthors(b); boxTitle(b, page); } if (title) underTitle(title, page); });
       const parts = rows.flatMap(([d, how]) => hx.cuts.divide(d, how));
       [...fresh, ...parts].forEach(d => st.fitted.add(d));
     }
@@ -546,24 +589,29 @@ hx.paging = (() => {
       some.forEach(el => { if (!got.includes(el)) el.remove(); });
       out(waitingWide, got);
       if (only) {
-        if (got.length === 1 && heightOn(got[0]) > full) shrink(got[0], full / heightOn(got[0]));
+        if (got.length === 1 && heightOn(got[0]) > most()) shrink(got[0], most() / heightOn(got[0]));
         top.classList.add('pg-fp');
         top.style.height = full + 'px';
       }
       room = full - top.offsetHeight;
     };
+    // LaTeX lets a float that is too tall stick out; only what would leave the
+    // sheet is made smaller.
+    const most = () => Math.max(full, Math.min(full * 1.12, page.height - page.top - 12));
     // Into the top of this sheet, across it. false: no room left there.
     const across = (el) => {
       const top = sheet.querySelector('.a4-top');
       top.append(el);
       if (top.offsetHeight > full && top.children.length > 1) { flow.prepend(el); return false; }
-      if (top.offsetHeight > full) shrink(el, full / top.offsetHeight);
-      room = full - top.offsetHeight;
+      if (top.offsetHeight > most()) shrink(el, most() / top.offsetHeight);
+      room = Math.max(0, full - top.offsetHeight);
       return true;
     };
-    // The title of the paper, and one that starts a page further on.
+    // The title of the paper, and one that starts a page further on. A figure*
+    // after it goes to the next page, as LaTeX's \@addtocurcol has it; one that
+    // \@maketitle prints itself ([!H!], tex.js) stays.
     const placeTitles = function* () {
-      const head = (el) => (turnOf(el) ? false : el.matches('.latex-break') ? el.dataset.break === 'number' || (!clear && !waiting.length) : st.sheets.length === 1 ? isSpan(el) || !heightOn(el) : isSpan(el) && !isFloat(el) && !clear);
+      const head = (el) => (turnOf(el) ? false : el.matches('.latex-break') ? el.dataset.break === 'number' || (!clear && !waiting.length) : st.sheets.length === 1 ? (isSpan(el) && !(isFloat(el) && placeOf(el) !== '!H!' && sheet.querySelector('.a4-top .hatex-titleblock'))) || !heightOn(el) : isSpan(el) && !isFloat(el) && !clear);
       while (flow.firstElementChild && head(flow.firstElementChild) && !waitingWide.length) {
         const el = flow.firstElementChild;
         if (el.matches('.latex-break')) { if (el.dataset.break === 'number') renumber(el); else el.remove(); if (rest.length) yield* feed(); continue; }
@@ -574,13 +622,13 @@ hx.paging = (() => {
 
     // ── One column ──
     // c: { col, all: its height, room: that without what stands at its foot,
-    //   notes, noteRoom, tops, bottoms, here: floats in it,
+    //   notes, noteRoom, tops, bottoms, mids: floats in it, here: how many,
     //   used: what its top floats take, taken: the blocks chosen from the flow,
     //   noted: the notes these brought, limit: how far down they may reach,
     //   more: the text goes on after this column, open: so does this page }
     const addNote = (c, n) => { c.noteRoom += n.h + (c.notes.length ? 0 : NOTES); c.notes.push(n); };
     const openColumn = (col) => {
-      const c = { col, all: room, low: null, notes: [], noteRoom: 0, tops: [], bottoms: [], here: 0, only: false, used: 0, taken: [], noted: 0, limit: 0, open: true, ended: false };
+      const c = { col, all: room, low: null, notes: [], noteRoom: 0, tops: [], bottoms: [], mids: [], here: 0, only: false, used: 0, taken: [], noted: 0, limit: 0, open: true, ended: false };
       if (st.low && st.sheets.length === 1 && !col.previousElementSibling) { // the notice of the conference
         const low = c.low = make('a4-notes latex-footnotes a4-low'), { extra } = page.running.low;
         low.append(st.low);
@@ -650,21 +698,26 @@ hx.paging = (() => {
     // next one.
     const placeFloat = (c, node, own, fits, next) => {
       const h = heightOn(node), place = placeOf(node), bang = /!/.test(place), before = c.taken.filter(heightOn).pop();
-      const text = before ? rect(before).bottom - rect(flow.firstElementChild).top : 0, has = c.room - c.noted - c.used - text;
-      const free = !overtakes(node, [...waiting, ...waitingWide]) && (bang || c.tops.length + c.bottoms.length + c.here < rules[6]);
+      const text = before ? rect(before).bottom - rect(flow.firstElementChild).top : 0, kind = kindOf(node);
+      // \@addtocurcol: the column holds the text so far, or at least
+      // \textfraction of text and the floats that stand in it.
+      const least = (bang ? 0 : rules[2] * c.all) + c.mids.reduce((n, m) => n + heightOn(m), 0), has = c.room - c.used - Math.max(c.noted + text, least);
+      const free = !overtakes(node, [...waiting, ...waitingWide]) && h < has && (bang || c.tops.length + c.bottoms.length + c.here < rules[6]);
+      const low = c.bottoms.some(b => kindOf(b) === kind);
       const sum = c.tops.reduce((n, t) => n + heightOn(t) + page.floatGap, 0);
-      if (free && /h/i.test(place) && fits && (before || !next)) {
+      if (free && !low && /h/i.test(place) && fits && (before || !next)) {
         c.here++;
+        c.mids.push(node);
         c.taken.push(node);
         settle(c, own.got);
-      } else if (free && /t/.test(place) && (bang || (c.tops.length < rules[5] && sum + h <= rules[0] * c.room)) && h + (c.tops.length ? page.floatGap : page.floatText) <= has && !c.bottoms.some(b => kindOf(b) === kindOf(node))) {
+      } else if (free && /t/.test(place) && (bang || (c.tops.length < rules[5] && sum + h <= rules[0] * c.all)) && h + (c.tops.length ? page.floatGap : page.floatText) <= has && !low && !c.mids.some(m => kindOf(m) === kind)) {
         settle(c, own.got);
         c.tops.push(node);
         c.col.append(node);
         topped(c);
         c.used = c.col.offsetHeight;
         if (next) setLimit(c);
-      } else if (free && /b/.test(place) && (bang || (c.bottoms.length < rules[8] && h <= rules[1] * c.room)) && h + page.floatLow <= has) {
+      } else if (free && /b/.test(place) && (bang || (c.bottoms.length < rules[8] && h <= rules[1] * c.all)) && h + (c.bottoms.length ? page.floatGap : page.floatLow) <= has) {
         settle(c, own.got);
         c.bottoms.push(node);
         node.remove();
@@ -698,7 +751,7 @@ hx.paging = (() => {
       const { top, height } = rect(node), notesOf = () => settle(c, notesIn(node));
       const empty = !c.taken.some(t => heightOn(t) && !t.matches(HEADING)) && !c.used; // headings alone don't fill a column
       // A long table is cut between rows; a short one is moved.
-      const whole = node.matches(FLOAT) || (node.matches('.latex-table-wrap, .latex-center') && height < full * 0.6);
+      const whole = node.matches(FLOAT) || (node.matches('.latex-box.whole') && height < full) || (node.matches('.latex-table-wrap, .latex-center') && height < full * 0.6);
       let tail = null;
       if (!whole && !node.matches('.hatex-span')) {
         const best = bestEnd(c, node, own);
@@ -868,8 +921,18 @@ hx.paging = (() => {
     st.store.replaceChildren();
     // The ACM reference says how many pages there are.
     if (!st.unfinished) st.sheets[0].querySelectorAll('[data-pages]').forEach(e => { e.textContent = `${st.sheets.length}\u00a0page${st.sheets.length === 1 ? '' : 's'}`; });
+    if (!st.unfinished) numberContents(st);
     print(st);
     settleSheets(st, settled, full);
+  }
+
+  // The list of contents says on which page each heading came to stand.
+  function numberContents(st) {
+    const entries = st.sheets.flatMap(s => [...s.querySelectorAll('[data-page-of]')]);
+    if (!entries.length) return;
+    const on = new Map();
+    st.sheets.forEach((s, i) => s.querySelectorAll('[id]').forEach(e => { if (!on.has(e.id)) on.set(e.id, i + 1); }));
+    entries.forEach(e => { e.textContent = on.get(e.dataset.pageOf) || ''; });
   }
 
   // Once measured, a formula keeps its size and the browser leaves out what is
@@ -909,7 +972,8 @@ hx.paging = (() => {
       const inner = f.firstElementChild, table = inner.querySelector('table');
       inner.style.zoom = '';
       const has = f.clientWidth, need = table && !(f.scrollWidth > has + 1) ? rect(table).width / rect(f).width * has : f.scrollWidth;
-      const z = f.dataset.scale ? Math.min(+f.dataset.scale, has / need) : f.dataset.width && table ? +f.dataset.width * has / need : Math.min(1, has / need);
+      const { scale, width, most, wide, high } = f.dataset;
+      const z = scale ? Math.min(+scale, has / need) : !table ? Math.min(1, has / need) : width ? width * has / need : wide ? wide / need : high ? high / (table.offsetHeight || 1) : Math.min(1, (most || 1) * has / need);
       return [inner, Math.max(0.25, Math.min(4, z)) - 0.003];
     }).filter(([, z]) => Math.abs(z - 1) > 0.005).forEach(([t, z]) => { t.style.zoom = z.toFixed(3); });
   }

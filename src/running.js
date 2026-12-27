@@ -260,7 +260,9 @@
     }
 
     // \pagestyle and \thispagestyle{empty}; plain takes the heads away.
-    const later = (/\\pagestyle\s*\{(\w+)\}/.exec(m) || [])[1], here = (/\\thispagestyle\s*\{(\w+)\}/.exec(m) || [])[1];
+    // acl.sty numbers the pages of a submission and of a preprint only.
+    const acl = styles.find(s => s.name === 'acl'), bare = acl && !/review|preprint/.test(acl.options);
+    const later = (/\\pagestyle\s*\{(\w+)\}/.exec(m) || [])[1] || (bare ? 'empty' : ''), here = (/\\thispagestyle\s*\{(\w+)\}/.exec(m) || [])[1];
     if (later === 'empty') { out.first = out.odd = out.even = both(NONE, NONE); }
     if (later === 'plain' && venue !== 'acm') { const f = ['', PAGE, '']; all(NONE, f); }
     if (here === 'empty') out.first = both(NONE, NONE);

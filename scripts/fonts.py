@@ -155,6 +155,24 @@ def make(out, src, family, afm=None, caps=None, tfm=None):
     return path.stat().st_size
 
 
+def monospaced(out, src, family):
+    """Inconsolata, a TrueType font: cut down and renamed, nothing else."""
+    path = subprocess.run(['fc-match', '-f', '%{file}', src], capture_output=True, text=True).stdout
+    font = TTFont(path)
+    options = Options()
+    options.layout_features, options.name_IDs, options.hinting = [], ['*'], False
+    sub = Subsetter(options)
+    sub.populate(unicodes=KEEP)
+    sub.subset(font)
+    for n in font['name'].names:
+        if n.nameID in (1, 3, 4, 6, 16, 17, 21, 22):
+            n.string = family if n.nameID != 6 else re.sub(r'\W', '', family)
+    font.flavor = 'woff2'
+    path = OUT / f'{out}.woff2'
+    font.save(path)
+    return path.stat().st_size
+
+
 def NAME(font, code):
     return font.getBestCmap()[code]
 
@@ -179,16 +197,17 @@ FONTS = [
     *[(f'libertine{s}', f'LinLibertine_{t}.otf', f'HaTeX Libertine {t}') for s, t in (('', 'R'), ('-bold', 'RB'), ('-italic', 'RI'), ('-bolditalic', 'RBI'))],
     *[(f'biolinum{s}', f'LinBiolinum_{t}.otf', f'HaTeX Biolinum {t}') for s, t in (('', 'R'), ('-bold', 'RB'), ('-italic', 'RI'))],
 ]
+MONO = [('inconsolata', 'Inconsolata:style=Regular:width=100', 'HaTeX Inconsolata'), ('inconsolata-bold', 'Inconsolata:style=Bold:width=100', 'HaTeX Inconsolata Bold')]
 
 
 def run(args):
-    return args[0], make(*args)
+    return args[0], (monospaced if args in MONO else make)(*args)
 
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(8) as pool:
-        sizes = list(pool.map(run, FONTS))
+        sizes = list(pool.map(run, FONTS + MONO))
     for name, size in sizes:
         print(f'{name:22}{size / 1024:6.1f} KB')
     print(f'{sum(s for _, s in sizes) / 1024:.0f} KB in all')

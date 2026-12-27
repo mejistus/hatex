@@ -710,10 +710,11 @@
         });
       }
       if (line.replace(/<[^>]*>/g, '')) finish();
-      code.innerHTML = lines.map(html => {
+      const first = +code.dataset.first || 0, every = +code.dataset.step || 1;
+      code.innerHTML = lines.map((html, i) => {
         const lead = /^[ \t]*/.exec(html.replace(/<[^>]*>/g, ''))[0];
         const indent = [...lead].reduce((n, c) => n + (c === '\t' ? 8 - n % 8 : 1), 0);
-        return `<span class="hatex-code-line" style="--hx-indent:${indent}">${html}</span>`;
+        return `<span class="hatex-code-line" ${first && (first + i) % every === 0 ? ` data-n="${first + i}"` : ''} style="--hx-indent:${indent}">${html}</span>`;
       }).join('');
     });
   }

@@ -36,7 +36,7 @@ The stylesheet is `dist/hatex.css`, or `hatex/hatex.css` through the package's e
 | [`HaTeX.use({ katex, Prism })`](#hatexuse) | No | Supply KaTeX and Prism |
 | [`HaTeX.Bib`](#hatexbib) | No (lookup needs `fetch`) | BibTeX parsing, formatting and DOI lookup |
 | [`HaTeX.Error`](#errors) | No | What HaTeX throws when there is nothing to render |
-| `HaTeX.version` | No | The version string, e.g. `"3.9.2"` |
+| `HaTeX.version` | No | The version string, e.g. `"3.10.0"` |
 
 ---
 
@@ -79,7 +79,7 @@ Every method returns a promise, since the files have to be fetched. `latex` is a
 
 - **`\input{…}` and `\include{…}`** are put in place, also inside each other. As in LaTeX, paths are relative to the workdir and `.tex` may be left out.
 - **Images** and **`tikzSvgBase`** (`tikz/`) are relative to the workdir.
-- **The bibliography** is the `.bib` files named by `\bibliography` or `\addbibresource`. If there are none, a paper given by name or by `read` uses the `.bbl` of the same name (`main.tex`, `main.bbl`), as in an arXiv source.
+- **The bibliography** is the `.bib` files named by `\bibliography` or `\addbibresource`. If there are none, a paper given by name or by `read` uses the `.bbl` of the same name (`main.tex`, `main.bbl`), as in an arXiv source. A `.bib` is formatted by the `.bst` that `\bibliographystyle` names.
 
 - **Your own packages** (`\usepackage{ourmacros}` with `ourmacros.sty` in the workdir) are read for their macros.
 
@@ -546,6 +546,7 @@ Options are passed to `render` and `enhance`, and apply to that root.
 | `deckBar` | `true` | Show the bar above a slide deck (slide count, "double-click one to present from it", **Present** button). With `false` the deck starts with its first slide; a double-click on a slide still presents from it. |
 | `zoom` | `true` | Open an image or TikZ picture in a full-window overlay when it is clicked. |
 | `bib` | none | The text of a `.bib` file. `\bibliography{…}` becomes the list of the entries the text cites; see [Papers](papers.md#citations-and-the-bibliography). For `render` and `parse`. |
+| `bst` | none | The text of the `.bst` file for `bib`. The common styles need none. For `render` and `parse`. |
 | `bbl` | none | The text of a `.bbl` file, which replaces `\bibliography{…}` as it is. For `render` and `parse`. |
 | `titleBlock` | `true` | `false` leaves out the title block that `\maketitle` shows ([Papers](papers.md#the-title-block)). For `render` and `parse`. |
 | `animate` | `true` | `false` makes in-document links jump without smooth scrolling or flashing, and the zoom overlay open and close without a fade. The reader's `prefers-reduced-motion` setting has the same effect. |

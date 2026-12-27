@@ -24,8 +24,7 @@ HaTeX renders the LaTeX that articles, notes and talks use. It is not a TeX engi
 
 **Bibliography**
 
-- Entries built from a `.bib` have one plain format, not the `.bst`'s; a `.bbl` keeps it.
-- Citations are numeric, or author–year with natbib labels. biblatex styles aren't reproduced.
+- biblatex styles aren't reproduced: the entries have one plain format.
 
 **Layout**
 

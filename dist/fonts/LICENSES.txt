@@ -6,6 +6,9 @@ courier*                        from TeX Gyre Termes, Pagella, Heros and Cursor 
                                 J. M. Nowacki), GUST Font License
 libertine*, biolinum*           from Linux Libertine and Linux Biolinum (Philipp H. Poll),
                                 SIL Open Font License 1.1
+inconsolata*                    from Inconsolata (The Inconsolata Project Authors,
+                                https://github.com/cyrealtype/Inconsolata),
+                                SIL Open Font License 1.1
 
 All were changed: cut down to Latin letters, given the widths, kerning and
 small capitals of TeX's own metrics, and renamed "HaTeX ...".

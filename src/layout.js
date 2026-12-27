@@ -23,6 +23,7 @@
     helvetica: '"HaTeX Helvetica", Helvetica, "Nimbus Sans", "TeX Gyre Heros", Arial, "Liberation Sans", sans-serif',
     biolinum: '"HaTeX Biolinum", "Linux Biolinum O", Helvetica, Arial, sans-serif',
     courier: '"HaTeX Courier", "Courier New", Courier, monospace',
+    inconsolata: '"HaTeX Inconsolata", Inconsolata, monospace',
   };
   // Computer Modern has a drawing for each size.
   const nearest = (sizes, n) => sizes.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) - 0.01 ? b : a));
@@ -95,7 +96,7 @@
   };
   const AISTATS = {
     page: LETTER, text: [487.8, 668.5], at: [63.2, 72.3], sep: 18.1, columns: 2, font: 'cm', size: [10, 12], indent: 0, skip: 6, foot: 30,
-    title: [14.4, 18, 'b'], author: [10, 12, 'B'], head: [39, 50, 35], rules: [4, 1, 27, 22], abs: [12, 14, 'bm', 27, 10, 12, 20, ''],
+    title: [14.4, 16.3, 'b'], author: [10, 12, 'B'], head: [32.5, 62, 37], rules: [4, 1, 27, 22], abs: [12, 14, 'bm', 27, 10, 12, 20, ''],
     h1: [12, 14, 'b', 28.6, 24.5], h2: [10, 12, 'b', 25.7, 21.4], h3: [10, 12, 'b', 24.5, 20.2], par: ['b', 24.5], list: [26, 20, 20],
     cap: [10, 12, 22], bib: [10, 12, 20], note: [9, 10], tables: 17,
   };
@@ -105,7 +106,7 @@
     corl: { ...NEURIPS, size: [10, 12], head: [24.6, 34, 47], rules: null, abs: [10, 12, 'br', 0, 10, 10.95, 36, ''], h1: [12, 14, 'b', 28.8, 24.2], h2: [10, 12, 'b', 24.5, 21.1], h3: [10, 12, 'b', 23.2, 19.7], par: ['b', 24.2], list: [21.5, 16, 36], cap: [9, 11, 17.9] },
     iclr: ICLR,
     colm: { ...ICLR, font: 'palatino', title: [14.4, 16, 'bl'], head: [10.3, 34.7, 40], abs: [12, 14, 'bm', 25, 10, 11, 36, ''], h1: [12, 14, 'b', 29.4, 24], h2: [10, 11, 'b', 25.4, 20.8], h3: [10, 11, 'bi', 24, 19.3], par: ['b', 24], list: [21, 15, 36] },
-    tmlr: { ...ICLR, font: 'cm', sans: 'cmss', text: [469.8, 650.4], at: [72.3, 82.2], size: [10, 12], title: [17.28, 22, 'bls'], author: [10, 12, 'Bl'], head: [12, 39.7, 40], abs: [12, 14, 'bms', 31, 10, 12, 36, ''], h1: [12, 14, 'bs', 28.6, 24.5], h2: [10, 12, 'bs', 25.7, 21.4], h3: [10, 12, 'bs', 24.5, 20.2], par: ['b', 24.5], list: [26, 20, 36], cap: [10, 12, 22], bib: [10, 12, 20], note: [8, 9.5], tables: 17 },
+    tmlr: { ...ICLR, font: 'cm', sans: 'cmss', text: [469.8, 650.4], at: [72.3, 82.2], size: [10, 12], title: [17.28, 22, 'bls'], author: [10, 12, 'Bl'], head: [12, 39.7, 40], abs: [12, 14, 'bms', 25, 10, 12, 36, ''], h1: [12, 14, 'bs', 28.6, 24.5], h2: [10, 12, 'bs', 25.7, 21.4], h3: [10, 12, 'bs', 24.5, 20.2], par: ['b', 24.5], list: [26, 20, 36], cap: [10, 12, 22], bib: [10, 12, 20], note: [8, 9.5], tables: 17 },
     icml: { ...AISTATS, font: 'times', text: [487.8, 650.4], at: [55.6, 67.3], foot: 25, rules: [1, 1, 26, 19], head: [37, 50, 13], abs: [12, 14, 'bm', 19, 10, 12, 20, ''], h1: [12, 14, 'b', 28.7, 19.4], h2: [10, 12, 'b', 25.2, 18.7], h3: [10, 12, 'c', 23.8, 18.7], par: ['b', 24.7], cap: [9, 11, 21, '', 'i'] },
     aistats: AISTATS,
     uai: { ...AISTATS, font: 'times', at: [54.8, 63.2], head: [39, 56, 40], abs: [12, 14, 'bm', 36, 10, 12, 18, ''], h1: [12, 14, 'bu', 30, 24.5], h2: [10, 12, 'bu', 26.5, 22], h3: [10, 12, 'b', 24, 23.9], par: ['b', 23.9], list: [21.9, 15.9, 20], cap: [10, 12, 18.4] },
@@ -128,8 +129,29 @@
     icassp: { page: LETTER, text: [505.9, 650.4], at: [54.2, 72.3], sep: 17.3, columns: 2, font: 'times', size: [9, 10.8], indent: 15, foot: 0, title: [14.4, 18, 'bmu'], author: [12, 14, 'im'], affil: [12, 14, ''], head: [40, 28, 40], abs: [9, 11, 'bmu', 16, 9, 10.8, 0, ''], h1: [9, 11, 'bmu', 27, 17], h2: [9, 11, 'b', 24, 15], h3: [9, 11, 'i', 22, 14], par: ['b', 22], list: [18, 18, 20], topskip: 10, cap: [9, 10.8, 19, '', 'b'], bib: [9, 10.8, 14], note: [8, 9.5], tables: 15 },
   };
 
+  // How \\maketitle sets the authors. table: each is a tabular whose rows do
+  // not break; row: from one row of authors to the next, less a line; side: how
+  // those of one row stand; pad: the white at both sides of a tabular.
+  const AUTHORS = {
+    neurips: { row: 17.3, side: 'space-evenly', pad: 6 }, corl: { row: 17.3, side: 'space-evenly', pad: 6 },
+    iclr: { row: 17.3, side: 'space-between', pad: 6, last: true }, colm: { row: 17.3, side: 'space-between', pad: 6, last: true },
+    acl: { row: 19, side: 'space-evenly', pad: 0, points: true }, aistats: { row: 19, side: 'space-evenly', pad: 0, points: true },
+    cvpr: { row: 7, side: 'center', pad: 6, between: 10 }, '': { row: 7, side: 'center', pad: 6, between: 10 },
+    tmlr: { row: 8.3 }, jmlr: { row: 5.8 },
+  };
+  // \\vbox to \\titlebox: a title of a set height, whose white space gives.
+  // From baseline to baseline [natural, stretch, shrink]: the title to the
+  // authors, a row of them to the next, to the affiliations, to the addresses,
+  // and under the last line to the end.
+  const BOXES = {
+    acl: { high: 149.6, top: 9, author: [28.05, 1, 7.2], and: [33, 1, 9], affil: [14, 0, 0], mail: [14, 0, 0], end: [22.9, 2, 7.2] },
+    ijcai: { high: 162.6, grows: true, author: [28.4, 1, 7.2], and: [14, 0, 0], affil: [17.6, 0, 3.6], mail: [17.6, 0, 3.6], end: [22.9, 2, 7.2] },
+    uai: { high: 186.6, author: [28, 1, 7.2], and: [14, 0, 0], affil: [24, 0, 0], mail: [14, 0, 0], end: [28, 2, 7.2] },
+    interspeech: { high: 142.3, author: [28, 0, 0], and: [14, 0, 0], affil: [25, 0, 0], mail: [14.3, 0, 0], end: [0, 1, 0] },
+  };
+
   // From the last line of the abstract to the first heading.
-  const AFTER = { cvpr: 36, neurips: 33.5, iclr: 34, icml: 37.7, acl: 24, aaai: 28, ieee: 18.7, ieeejournal: 31.1, ieeecs: 34.8, ieeeconf: 18.7, ijcai: 29, llncs: 34, acm: 20.7, jmlr: 31.3, tmlr: 37.6, colm: 34.4, corl: 28.5, aistats: 37.6, uai: 37.6, interspeech: 34.2, icassp: 30 };
+  const AFTER = { cvpr: 36, neurips: 33.5, iclr: 34, icml: 37.7, acl: 24, aaai: 28, ieee: 18.7, ieeejournal: 31.1, ieeecs: 34.8, ieeeconf: 18.7, ijcai: 29, llncs: 34, acm: 23.7, jmlr: 31.3, tmlr: 32, colm: 34.4, corl: 28.5, aistats: 37.6, uai: 37.6, interspeech: 34.2, icassp: 30 };
   // From a caption above a table to the table's first row.
   const ABOVE = { cvpr: 22.6, neurips: 18.7, iclr: 11.7, icml: 12.3, acl: 24.4, aaai: 11.7, ieee: 19.4, ieeejournal: 19.4, ieeecs: 23.6, ieeeconf: 20.9, ijcai: 11.7, llncs: 19.8, acm: 23.8, jmlr: 11.9, tmlr: 12.1, colm: 12.5, corl: 18.6, aistats: 12.1, uai: 22.8, interspeech: 21.2, icassp: 14 };
 
@@ -260,6 +282,26 @@
     if (o.twocolumn) at.columns = 2;
   }
 
+  // What \tiny … \Huge are, in points: as the class or the style defines them.
+  const NAMES = ['tiny', 'scriptsize', 'footnotesize', 'small', 'normalsize', 'large', 'Large', 'LARGE', 'huge', 'Huge'];
+  const SMALL9 = [6, 7, 9, 9, 10, 12, 14.4, 17.28, 20.74, 24.88], POINTS = {
+    10: [5, 7, 8, 9, 10, 12, 14.4, 17.28, 20.74, 24.88], 11: [6, 8, 9, 10, 10.95, 12, 14.4, 17.28, 20.74, 24.88], 12: [6, 8, 10, 10.95, 12, 14.4, 17.28, 20.74, 24.88, 24.88],
+    neurips: SMALL9, corl: SMALL9, iclr: SMALL9, colm: SMALL9, icml: SMALL9, aistats: SMALL9, acl: [6, 7, 9, 9, 10.95, 12, 14.4, 17.28, 20.74, 24.88],
+    aaai: [6, 7, 9, 9, 10, 10.95, 12, 14.4, 17.28, 20.74], ijcai: [6, 7, 9, 9, 10, 10.95, 12, 14.4, 17.28, 20.74],
+    ieee: [5, 7, 8, 9, 10, 12, 14, 17, 20, 24], ieeecs: [5.02, 7.03, 8.03, 9.03, 9.54, 11.04, 12.05, 14.05, 17.06, 20.08],
+    acm: [5, 6, 7, 8, 9, 10, 10.95, 12, 14.4, 17.28], 'acm-10': [6, 7, 8, 9, 10, 10.95, 12, 14.4, 17.28, 20.74], icassp: [5, 7, 8, 9, 9, 12, 14.4, 17.28, 20.74, 24.88],
+  };
+  // { small: 0.9 … }: of the text's size.
+  function sizesOf(source) {
+    const pre = preamble(source), venue = venueOf(source), { options } = classOf(pre), at = venue && VENUES[venue], size = at ? at.size[0] : options.includes('12pt') ? 12 : options.includes('11pt') ? 11 : 10;
+    const own = POINTS[venue === 'acm' && size > 9.5 ? 'acm-10' : /^ieee(?!cs)/.test(venue) ? 'ieee' : venue] || POINTS[Math.min(12, Math.round(size))] || POINTS[10];
+    const all = Object.fromEntries(NAMES.map((n, i) => [n, +(own[i] / own[4]).toFixed(4)]));
+    // Their \baselineskip, as a part of the size itself.
+    const lead = own[2] === own[3] && own[0] === 6 ? [7 / 6, 8 / 7, 10 / 9, 10 / 9, 1.1] : /^ieee/.test(venue) ? [1.2, 8 / 7, 9 / 8, 10 / 9, 1.2] : venue === 'acm' ? [1.2, 7 / 6, 8 / 7, 1.25, 11 / 9] : size > 11.5 ? [7 / 6, 9.5 / 8, 1.2, 1.242, 1.21] : size > 10.5 ? [7 / 6, 9.5 / 8, 11 / 9, 1.2, 1.242] : [1.2, 8 / 7, 9.5 / 8, 11 / 9, 1.2];
+    Object.defineProperty(all, 'lead', { value: (by) => { const i = own.findIndex(p => Math.abs(p / own[4] - by) < 0.001); return +(lead[i] || 1.2).toFixed(4); } });
+    return all;
+  }
+
   function pageSetup(source, options) {
     const pre = preamble(source), cls = classOf(pre), styles = stylesOf(pre), venue = venueOf(source);
     const has = (re) => styles.some(s => re.test(s.name));
@@ -279,6 +321,8 @@
       if (/^ctex/.test(cls.name) && /\\section|\\begin/.test(source)) at.h1 = [at.h1[0], at.h1[1], 'bm', at.h1[3], at.h1[4]];
     }
     if (venue === 'acm' && !cls.options.some(o => /^(?:sigconf|sigplan|sigchi)$/.test(o))) Object.assign(at, { columns: 1, text: [395.8, 595.8], at: [109.2, 84], size: [10, 12] });
+    // The class of 2025: \baselinestretch 0.95, the addresses as large as the names.
+    if (venue === 'interspeech' && /^interspeech$/i.test(cls.name)) Object.assign(at, { size: [9, 10.45], title: [14.4, 16.6, 'b'], author: [12, 14, 'i'], affil: [12, 14.3, ''], head: [30.7, 26, 34], abs: [12, 14, 'bm', 17.4, 9, 10.45, 0, ''], after: 10.45, cap: [9, 9.9, 18, 'i', ''], bib: [8, 9, 10.5] });
     if (/\bonecolumn\b/.test(cls.options.join(','))) at.columns = 1;
     if (options && options.columns) at.columns = options.columns;
     if (venue === 'cvpr' && !styles.some(s => /^(?:cvpr|iccv|wacv|3dv)/i.test(s.name) && /pagenumbers|review/.test(s.options))) at.foot = 0;
@@ -302,6 +346,9 @@
       if (v != null && set[m[1] || m[3]]) set[m[1] || m[3]](v);
     }
     if (at.text[0] !== width && !at.side && !geo) at.at = [Math.max(20, at.at[0] - (venue ? 0 : (at.text[0] - width) / 2)), at.at[1]];
+    const own = /\\setlength\s*\{?\s*\\titlebox\s*\}?\s*\{?\s*([^{}\n]+)/.exec(pre.replace(/(^|[^\\])%[^\n]*/g, '$1')), box = BOXES[venue] && !(venue === 'uai' && has(/^uai/)) ? { ...BOXES[venue] } : null;
+    if (box && own && length(own[1], at) > 0) box.high = length(own[1], at);
+    const people = venue in AUTHORS ? AUTHORS[venue] : !venue ? AUTHORS[''] : {};
     let stretch = 1;
     for (const m of pre.matchAll(/\\(?:linespread|setstretch)\s*\{([\d.]+)\}|\\renewcommand\s*\{?\\baselinestretch\}?\s*\{([\d.]+)\}|\\(onehalfspacing|doublespacing)/g)) stretch = m[3] ? (m[3][0] === 'o' ? 1.25 : 1.667) : parseFloat(m[1] || m[2]) || 1;
     if (zh) { stretch *= /^ctex/.test(cls.name) || has(/^ctex$/) ? 1.3 : 1.15; at.indent = at.first = 2 * at.size[0]; }
@@ -309,8 +356,12 @@
     const capKeys = [...styles.filter(s => s.name === 'caption').map(s => s.options), ...[...pre.matchAll(/\\captionsetup\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)].map(m => m[1])].map(keysOf);
     let [cs, cl, cd, cstyle = '', cname = ''] = at.cap;
     if (has(/^eccv$/)) cd -= 3.5;
+    // The caption package sets captions its own way, whatever the class does:
+    // in the type of the text, 10pt from the picture.
+    if (plainCaptions(venue, styles)) [cs, cl, cd, cstyle, cname] = [at.size[0], at.size[1], 10 + 0.7 * at.size[1], '', ''];
     for (const k of capKeys) {
-      const sizes = { scriptsize: 0.7, footnotesize: 0.8, small: 0.9, normalsize: 1, large: 1.2 }, f = String(k.font || '');
+      for (const s of ['small', 'footnotesize', 'scriptsize', 'normalsize', 'large']) if (k[s] === true) k.font = s;
+      const { tiny, scriptsize, footnotesize, small, normalsize, large } = sizesOf(source), sizes = { tiny, scriptsize, footnotesize, small, normalsize, large }, f = String(k.font || '');
       for (const s in sizes) if (new RegExp(`\\b${s}\\b`).test(f)) { cs = at.size[0] * sizes[s]; cl = cs * 1.2; }
       const kind = (t) => (/\b(?:bf|bold|bfseries)\b/.test(t) ? 'b' : '') + (/\bit/.test(t) ? 'i' : '') + (/\bsc\b/.test(t) ? 'c' : '');
       if (kind(f)) cname = cstyle = kind(f);
@@ -330,7 +381,7 @@
     const family = fontAt(at.font, size);
     const font = (s, l, style = '') => `${/i/.test(style) ? 'italic' : 'normal'} ${/c/.test(style) ? 'small-caps' : 'normal'} ${/b/.test(style) ? 700 : 400} ${px(s)}/${+(l / s).toFixed(4)} ${fontAt(/s/.test(style) ? at.sans || 'cmss' : at.font, s)}`;
     const align = (style, other = 'left') => (/m/.test(style) ? 'center' : /l/.test(style) ? 'left' : other);
-    const rows = at.tableSize || plain, tableGap = venue ? ABOVE[venue] + (has(/^eccv$/) ? 3.3 : 0) : at.cap[1] + 0.1 + (has(/^(?:sub)?caption$/) ? 10 : 0);
+    const rows = at.tableSize || plain, tableGap = plainCaptions(venue, styles) ? cl + 10.1 : venue ? ABOVE[venue] + (has(/^eccv$/) ? 3.3 : 0) : at.cap[1] + 0.1 + (has(/^(?:sub)?caption$/) ? 10 : 0);
     const rules = at.rules || [0, 0, 0, 0], below = at.title[1] / 2 - 0.335 * at.title[0];
     const disp = (SETTING[venue] || {}).display || [size, size, 0, size < 10.5 ? 6 : 6.5];
     // Where the baseline is in a line of CSS, over its middle; what is left
@@ -340,18 +391,21 @@
     const floats = at.floats || [20, 12, size > 11.5 ? 14 : 12], floatText = floats[0] + (at.topskip || Math.round(size)) - over(body);
     const pack = has(/^(?:sub)?caption$/), eccv = has(/^eccv$/), strut = pack || eccv || STRUTS.test(venue), first = /^ieee/.test(venue) ? 3.3 : !pack && (!venue || FIRST.test(venue)) ? cd - cl : 0;
     const vars = {
-      'font': font(size, line), 'family': family, 'sans': fontAt(at.sans || 'cmss', size), 'mono': fontAt(at.mono || (at.font === 'times' && has(/^(?:times|courier|aaai\d*|ijcai\d*|icml\d*|cvpr|iccv|wacv|acl)$/) ? 'courier' : 'cmtt'), size), 'size': px(size), 'line': px(line),
+      'font': font(size, line), 'family': family, 'sans': fontAt(at.sans || 'cmss', size), 'mono': fontAt(has(/^(?:inconsolata|zi4)$/) ? 'inconsolata' : at.mono || (at.font === 'times' && has(/^(?:times|courier|aaai\d*|ijcai\d*|icml\d*|cvpr|iccv|wacv|acl)$/) ? 'courier' : 'cmtt'), size), 'size': px(size), 'line': px(line),
       'indent': px(at.indent), 'first': px(at.first || 0), 'skip': px(at.skip || 0),
-      'title-font': font(...at.title), 'title-align': align(at.title[2], 'center'), 'title-case': /u/.test(at.title[2]) ? 'uppercase' : 'none',
+      'title-font': font(...at.title), 'title-align': /l/.test(at.title[2]) ? 'justify' : align(at.title[2], 'center'), 'title-case': /u/.test(at.title[2]) ? 'uppercase' : 'none',
+      // TeX puts a big first line higher than CSS does: above the text's top.
       'title-top': px(Math.max(0, at.head[0] - (at.rules ? rules[0] + rules[2] : at.title[1] / 2 + 0.335 * at.title[0]))),
+      'title-rise': px(venue === 'tmlr' ? Math.min(0, at.head[0] - at.title[1] / 2 - 0.335 * at.title[0]) : 0),
       'title-gap': px(at.rules ? at.head[1] - rules[3] - rules[1] - at.author[1] / 2 - 0.335 * at.author[0] : gap(at.head[1], at.title, at.author)),
       'author-font': font(...at.author.slice(0, 2), at.author[2].toLowerCase()), 'author-align': align(at.author[2], 'center'),
       'affil-font': font(...(at.affil ? at.affil : [at.author[0], at.author[1], at.author[2].replace(/B/, '').toLowerCase()])),
-      'abs-gap': px(gap(at.head[2], at.affil || at.author, at.abs)),
-      'title-box': px(at.box ? at.box - at.abs[1] / 2 - 0.335 * at.abs[0] - gap(at.head[2], at.affil || at.author, at.abs) : 0),
+      'abs-gap': px(box ? (at.box || box.high + 11.4) - (at.box ? BOXES[venue].high : box.high) - at.abs[1] / 2 - 0.335 * at.abs[0] : gap(at.head[2], at.affil || at.author, at.abs)),
+      'author-row': px(people.row || 0.6 * at.author[0]), 'author-side': people.side || align(at.author[2], 'center'), 'author-pad': px(people.pad || 0), 'author-between': px(people.between || (people.side ? 0 : 2 * at.author[0])),
+      'title-box': px(box ? 0 : at.box ? at.box - at.abs[1] / 2 - 0.335 * at.abs[0] - gap(at.head[2], at.affil || at.author, at.abs) : 0),
       'abs-head': font(...at.abs.slice(0, 3)), 'abs-align': align(at.abs[2]), 'abs-case': /u/.test(at.abs[2]) ? 'uppercase' : 'none',
       'abs-font': font(at.abs[4], at.abs[5] * stretch, at.abs[7]), 'abs-inset': px(at.abs[6]), 'abs-below': px(/r/.test(at.abs[2]) ? 0 : gap(at.abs[3], at.abs, at.abs.slice(4))),
-      'abs-after': px(Math.max(0, gap(AFTER[venue] || at.h1[3], at.abs.slice(4), at.h1))),
+      'abs-after': px(Math.max(0, gap(at.after || AFTER[venue] || at.h1[3], at.abs.slice(4), at.h1))),
       'abs-first': px(/n/.test(at.abs[7] + at.abs[2]) ? at.indent : 0),
       'par-gap': px(Math.max(0, gap(wide(at.par[1]), body, body))), 'par-font': `${/i/.test(at.par[0]) ? 'italic' : 'normal'} normal ${/b/.test(at.par[0]) ? 700 : 400} 1em/1 ${family}`, 'par-indent': px(/n/.test(at.par[0]) ? at.indent : 0),
       'list-gap': px(Math.max(0, gap(at.list[0], plain, plain))), 'item-gap': px(Math.max(0, gap(at.list[1], plain, plain))), 'list-inset': px(at.list[2]), 'bullet': at.dash ? '"–"' : at.font === 'times' ? '"•"' : '"\u2219"',
@@ -371,7 +425,9 @@
         [k + '-above']: px(Math.max(0, gap(wide(h[3]), body, h))), [k + '-below']: px(run ? 0 : gap(wide(h[4]), h, body)), [k + '-indent']: px(/n/.test(h[2]) ? at.indent : 0),
       });
     }
-    const classes = [`latex-look-${venue || 'article'}`, at.columns === 2 && 'two', at.rules && 'title-rules', /r/.test(at.abs[2]) && 'abs-run', /r/.test(at.h3[2]) && 'h3-run', at.compact && 'lists-flush'].filter(Boolean);
+    // \IEEEraisesectionheading: above the columns, a line and a half over the text.
+    const raised = venue === 'ieeecs' && /(?:^|[^\\])\\IEEEraisesectionheading\s*\{/m.test(String(source).replace(/(^|[^\\])%[^\n]*/g, '$1')) ? 21.8 + (at.h1[1] - line) / 2 : 0;
+    const classes = [`latex-look-${venue || 'article'}`, at.columns === 2 && 'two', at.rules && 'title-rules', /r/.test(at.abs[2]) && 'abs-run', /r/.test(at.h3[2]) && 'h3-run', at.compact && 'lists-flush', plainCaptions(venue, styles) && 'captions-plain', people.side && 'authors-tables', people.points && 'authors-points', people.last && 'authors-last', box && 'title-boxed', plainUrls(venue, pre) && 'urls-plain'].filter(Boolean);
     // ── For breaking paragraphs into lines ──
     const micro = styles.filter(s => s.name === 'microtype');
     const tex = {
@@ -416,7 +472,11 @@
       foot: at.foot * PT, numbered: at.foot > 0 && !/\\pagestyle\s*\{empty\}/.test(pre),
       floatText: floatText * PT, floatLow: floats[0] * PT, floatGap: floats[1] * PT,
       topFraction: frac[0], floats: frac,
-      title: /^ieee/.test(venue) && at.columns === 2 ? { line: line * PT, norm: (/journal|cs/.test(venue) ? 2.5 : 1) * line * PT, least: (/journal|cs/.test(venue) ? 2 : 0.75) * line * PT, topskip: at.topskip * PT, skip: 5.4 * PT, first: (at.topskip - over(venue === 'ieeecs' ? at.h1 : at.abs)) * PT } : null,
+      titleBox: box && {
+        high: box.high * PT, top: [0, 0, (box.top || 0) * PT], grows: box.grows, end: box.end.map((v, i) => (i === 1 ? v : v * PT)),
+        ...Object.fromEntries([['author', at.title, at.author], ['and', at.author, at.author], ['affil', at.affil || at.author, at.affil || at.author], ['mail', at.affil || at.author, at.affil || at.author]].map(([k, a, b]) => [k, [gap(box[k][0], a, b) * PT, box[k][1], box[k][2] * PT]])),
+      },
+      title: /^ieee/.test(venue) && at.columns === 2 ? { line: line * PT, norm: (/journal|cs/.test(venue) ? 2.5 : 1) * line * PT, least: (/journal|cs/.test(venue) ? 2 : 0.75) * line * PT, topskip: at.topskip * PT, skip: 5.4 * PT, raised: raised * PT, first: (at.topskip - over(raised ? body : venue === 'ieeecs' ? at.h1 : at.abs)) * PT } : null,
       classes, vars: Object.fromEntries(Object.entries(vars).map(([k, v]) => ['--pg-' + k, v])),
     };
   }
@@ -438,7 +498,18 @@
     formats: { section: '\\Roman{section}', subsection: '\\thesection-\\Alph{subsection}', subsubsection: '\\thesubsection\\arabic{subsubsection}', table: '\\Roman{table}' },
     number: (n, kind, count) => (kind === 'section' ? `${n}.` : kind === 'subsection' ? `${String.fromCharCode(64 + ((count - 1) % 26) + 1)}.` : kind === 'subsubsection' ? `${count})` : n),
   };
-  const dialectOf = (source) => DIALECT[venueOf(hx.printing || source)] || {};
+  const MEASURED = /^(?:|cvpr|acl|acm|uai|interspeech|aaai|ijcai)$/; // these load it themselves, or are measured with it
+  // \url is set in typewriter, unless \urlstyle or the class says otherwise.
+  const plainUrls = (venue, pre) => {
+    const own = [...pre.matchAll(/\\urlstyle\s*\{(\w+)\}|\\UrlFont\}?\s*\{(?:[^{}]|\{[^{}]*\})*?\\(rm|sf)/g)].pop();
+    return own ? (own[1] || own[2]) !== 'tt' : /^(?:aaai|acm|corl|ijcai)$/.test(venue);
+  };
+  const plainCaptions = (venue, styles) => !MEASURED.test(venue) && styles.some(s => /^(?:sub)?caption$/.test(s.name) && !/caption\s*=\s*false|compatibility\s*=\s*true/.test(s.options)) && !styles.some(s => s.name === 'eccv');
+  function dialectOf(source) {
+    const from = hx.printing || source, venue = venueOf(from), own = DIALECT[venue] || {}, styles = stylesOf(preamble(from));
+    if (!own.captions || !(styles.some(s => s.name === 'eccv') || plainCaptions(venue, styles))) return own;
+    return { ...own, captions: Object.fromEntries(Object.entries(own.captions).map(([k, v]) => [k, { ...v, sep: ':' }])) };
+  }
 
   // How a document cites, by the packages, class and style it loads:
   //   mode   'numbers', 'authoryear' (natbib), 'named' (IJCAI), or '' when
@@ -500,5 +571,5 @@
     return lists;
   }
 
-  Object.assign(hx, { venueOf, pageSetup, dialectOf, listSettings, citeStyle, numbersOnly });
+  Object.assign(hx, { sizesOf, venueOf, pageSetup, dialectOf, listSettings, citeStyle, numbersOnly });
 })();

@@ -166,7 +166,7 @@ The options are `embedImages`, `tikzSvgBase`, `tikzLive`, `tikzErrors`, `tikzjax
 
 HaTeX is released under the [MIT License](LICENSE): use, copy, modify and sell it for any purpose, as long as the copyright notice travels with it. It is original code, not a modification of another project. KaTeX and Prism (MIT) and TikZJax (GPL-3.0-or-later) are loaded from a CDN at runtime, and none of them is bundled into `dist/`, so their licenses apply to them alone. If you bundle any of them yourself, keep its license with it.
 
-The fonts in `dist/fonts/` have licenses of their own: Latin Modern and TeX Gyre are under the GUST Font License, Linux Libertine and Biolinum under the SIL Open Font License. They were changed (subset, TeX's metrics) and renamed, as both ask; the texts are in that folder.
+The fonts in `dist/fonts/` have licenses of their own: Latin Modern and TeX Gyre are under the GUST Font License, Linux Libertine, Biolinum and Inconsolata under the SIL Open Font License. They were changed (subset, TeX's metrics) and renamed, as both ask; the texts are in that folder. `src/styles.js` holds BibTeX's common styles unchanged, each with its own notice: free to copy unmodified, public domain, or the LaTeX Project Public License.
 
 Nothing more is required. If HaTeX is useful to you, a ⭐ on [GitHub](https://github.com/mejistus/hatex) is the nicest way to say thanks.
 

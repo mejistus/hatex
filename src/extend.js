@@ -259,7 +259,7 @@
       if (g && /^aistats/.test(x[1])) {
         if (x[1] === 'aistatstitle') { if (!p.title) { p.title = g.text; p.at = x.index; } }
         else if (x[1] === 'aistatsauthor') p.author = p.author || g.text;
-        else if (!affil.length) affil.push(...g.text.split(/\\And(?![a-zA-Z])/).map(t => t.replace(/\\hspace\*?\s*\{[^}]*\}/g, '').trim()).filter(Boolean));
+        else p.address = p.address || g.text;
       }
       if (/note/.test(x[1])) marks.push({ at: x.index, kind: x[1], text: g ? g.text : '', n: o ? +o.text || 1 : 1 });
       edit(x.index, g ? g.end : o ? o.end : x.index + x[0].length, '');
@@ -283,20 +283,38 @@
       if (x[1] === 'name') p.author = g.text; else affil.push(...g.text.split(/\\\\/).map(t => t.trim()).filter(Boolean));
       edit(x.index, g.end, '');
     });
+    const speech = /\\documentclass[^\n{]*\{interspeech\}/i.test(m) && /\\author\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}\s*\{/.test(m);
+    if (speech) {
+      const names = [], mails = [], args = (x) => { const o = bracket(m, src, x.index + x[0].length, '[', ']'), got = []; for (let i = o ? o.end : x.index + x[0].length, g; got.length < 3 && /^\s*\{/.test(m.slice(i, i + 40)) && (g = group(m, src, i)); i = got.end) { got.push(g.text.trim()); got.end = g.end; } got.o = o ? o.text : ''; return got; };
+      each(/\\(author|affiliation|email|keywords)(?![a-zA-Z])/g, (x) => {
+        const g = args(x); if (!g.length) return;
+        const n = /affiliation\s*=\s*\{?([^{}]*)\}?/.exec(g.o);
+        if (x[1] === 'author') names.push(`${g.join(' ')}${n ? `\\textsuperscript{${n[1]}}` : ''}`);
+        else if (x[1] === 'affiliation') affil.push((/nocounter/.test(g.o) ? '' : `\\textsuperscript{${affil.length + 1}}`) + g.filter(Boolean).join(', '));
+        else if (x[1] === 'email') mails.push(g[0]);
+        else p.index = g[0];
+        edit(x.index, g.end, '');
+      });
+      p.author = names.join(', ');
+      if (mails.length) p.mail = mails.join(', ');
+      if (p.index) each(/\\end\s*\{abstract\}/g, (x) => edit(x.index, x.index + x[0].length, `${x[0]}\\par\\noindent\\textbf{Index Terms}: ${p.index.replace(/\s*\n\s*/g, ' ')}\\par `));
+    }
     p.affil = affil;
     const authors = []; // every \author, for ACM's one-per-author style
     const acm = p.acm = /\\documentclass[^\n{]*\{(?:acmart|sig-alternate)/.test(m);
     each(/\\(title|author|date|affiliations)(?![a-zA-Z])/g, (x) => {
+      if (speech && x[1] === 'author') return;
       const g = arg(x); if (!g) return;
       const o = x[1] === 'author' && bracket(m, src, x.index + x[0].length, '[', ']');
       const mark = o && /^[\s\d,*†‡a-z]{1,12}$/.test(o.text) && /\\affil(?![a-zA-Z])/.test(m) ? `\\textsuperscript{${o.text.trim()}}` : '';
-      p[x[1]] = g.text + mark;
-      if (x[1] === 'author') authors.push({ at: x.index, name: g.text + mark, lines: [] });
+      const text = g.text.replace(/(^|[^\\])%[^\n]*(?:\n[ \t]*)?/g, '$1');
+      p[x[1]] = text + mark;
+      if (x[1] === 'author') authors.push({ at: x.index, name: text + mark, lines: [] });
       edit(x.index, g.end, '');
     });
     // ACM: \email, \affiliation{\institution{…}\city{…}…} and \orcid follow
     // the \author they belong to.
-    each(/\\(email|affiliation|additionalaffiliation|orcid)(?![a-zA-Z])/g, (x) => {
+    if (!speech) each(/\\(email|affiliation|additionalaffiliation|orcid)(?![a-zA-Z])/g, (x) => {
       // Inside an \author or \institute it belongs to that text.
       if (edits.some(e => x.index >= e[0] && x.index < e[1])) return;
       const g = group(m, src, x.index + x[0].length); if (!g) return;
@@ -345,7 +363,7 @@
       }
       edit(x.index, i, '');
     });
-    each(/\\keywords(?![a-zA-Z])/g, (x) => {
+    if (!speech) each(/\\keywords(?![a-zA-Z])/g, (x) => {
       const g = group(m, src, x.index + x[0].length); if (!g) return;
       if (acm) { edit(x.index, g.end, `\\section*{Keywords}\\noindent ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`); return; }
       edit(x.index, g.end, `\\par\\noindent\\textbf{Keywords:} ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`);
@@ -444,6 +462,7 @@
     });
     each(/\\maketitlesupplementary(?![a-zA-Z])/g, (x) => edit(x.index, x.index + x[0].length,
       `\\newpage ${mark('SPAN')} \\begin{center}\\Large\\textbf{${(p.title || '').replace(/\\thanks\s*\{[^{}]*\}/g, '').replace(/\s*\n\s*/g, ' ')}}\\\\[0.5em]Supplementary Material\\\\[1em]\\end{center} ${mark('SPANEND')} `));
+    if (/\\usepackage\s*\[[^\]]*\baccepted\b[^\]]*\]\s*\{tmlr\}/.test(m) && !/\\usepackage\s*\[[^\]]*\bpreprint\b[^\]]*\]\s*\{tmlr\}/.test(m)) { const r = /\\(?:def\s*\\openreview|(?:re)?newcommand\s*\*?\s*\{?\\openreview\}?)\s*(?=\{)/.exec(m), g = r && group(m, src, r.index + r[0].length); p.review = g ? g.text : ' '; }
     if (p.at >= 0 && info.titleBlock && (p.title || p.author || p.icml || p.authors)) {
       info.paper = p;
       edit(p.at, p.at, mark('TITLEBLOCK'));
@@ -460,6 +479,21 @@
     }
     return null;
   }
+
+  // The rows of a tabular: at each \\ of its own, with the space of \\[2pt].
+  // An empty one is a line too, but not after the last \\.
+  function rowsIn(t) {
+    const rows = [], re = /\\(begin|end)\s*\{[^{}]*\}|\\\\\*?(?:[ \t]*\[([^\]]*)\])?|\\[^]|[{}]/g;
+    let depth = 0, from = 0, skip = '';
+    for (let x; (x = re.exec(t));) {
+      if (x[1]) depth += x[1] === 'begin' ? 1 : -1; else if (x[0] === '{') depth++; else if (x[0] === '}') depth--;
+      else if (/^\\\\/.test(x[0]) && depth <= 0) { rows.push({ text: t.slice(from, x.index).trim(), skip }); skip = x[2] || ''; from = re.lastIndex; }
+    }
+    const last = t.slice(from).trim();
+    if (last || !rows.length) rows.push({ text: last, skip });
+    return rows;
+  }
+  const apart = (skip) => { const k = /^\s*(-?[\d.]+)\s*(pt|bp|em|ex|cm|mm|in|pc)\s*$/.exec(skip); return k ? ` style="margin-top:${+k[1]}${k[2] === 'bp' ? 'pt' : k[2]}"` : ''; };
 
   // IEEE: \IEEEauthorblockN{name}\IEEEauthorblockA{affiliation} → name \\ affiliation
   function ieee(t) {
@@ -479,7 +513,8 @@
   const SYM = ['*', '†', '‡', '§', '¶', '‖'];
   function titleBlock(p, inline) {
     // JMLR's \name, \email and \addr, and IEEE's lists inside \thanks.
-    const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|hfil|break)(?![a-zA-Z])/g, ' ').replace(/\\IEEEcompsocitemizethanks(?![a-zA-Z])/g, '\\thanks').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
+    const venue = hx.venueOf(hx.printing) || '', lined = /^(?:tmlr|jmlr)$/.test(venue);
+    const plain = (t) => t && (lined ? t : t.replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\(?:name|addr|email)(?![a-zA-Z{])/g, ' ')).replace(/\\(?:orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|hfil|break)(?![a-zA-Z])/g, ' ').replace(/\\IEEEcompsocitemizethanks(?![a-zA-Z])/g, '\\thanks');
     // As \maketitle does: a control space at the end of a line is a space, and
     // \footnotemark[1] is the first of the symbols. In front of \thanks both
     // marks are set in one place.
@@ -488,7 +523,7 @@
       .replace(/\\footnotemark\s*\[(\d+)\](?!\s*\\thanks(?![a-zA-Z]))/g, (m, n) => `\\textsuperscript{${markOf(+n)}}`)
       .replace(/\\footnotemark\s*\[\d+\]/g, '');
     p = Object.assign({}, p, { author: marks(plain(p.author)), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: marks(plain(a.name)) })) });
-    const notes = [], ieeeLook = /^ieee/.test(hx.venueOf(hx.printing) || '') || /\\IEEEcompsoc/.test(p.author || '');
+    const notes = [], ieeeLook = /^ieee/.test(venue) || /\\IEEEcompsoc/.test(p.author || '');
     // \thanks{…} becomes a symbol, and its text a note under the authors.
     const thanks = (t) => {
       let out = '', i = 0;
@@ -498,7 +533,7 @@
         const items = g.text.split(/\\IEEEcompsocthanksitem(?![a-zA-Z])/);
         if (ieeeLook) { // without marks; or a list
           if (items[0].trim()) notes.push(inline(items[0].trim()));
-          items.slice(1).forEach(t => notes.push(`<span class="hatex-dot">•</span>${inline(t.trim())}`));
+          items.slice(1).forEach(t => notes.push(`<span class="hatex-dot">•</span>${inline(t.replace(/^\s*\[[^\]]*\]/, '').trim())}`));
           out += t.slice(i, k);
           i = g.end;
           continue;
@@ -521,8 +556,8 @@
       authors = p.icml.authors.map(a => {
         const marks = a.keys.map(k => { if (p.icml.symbols[k]) { used.add(k); return p.icml.symbols[k]; } const n = order.indexOf(k); return n >= 0 ? String(n + 1) : ''; })
           .filter(Boolean).join(',');
-        return `<span class="hatex-author-name">${inline(a.name)}${marks ? `<sup>${marks}</sup>` : ''}</span>`;
-      }).join('<span class="hatex-author-sep">, </span>');
+        return `<span class="hatex-author-name">${inline(a.name)}</span>${marks ? `<sup>${marks}</sup>` : ''}`;
+      }).join(' <span class="hatex-author-sep"></span>');
       authors = `<div class="hatex-authors hatex-authors-inline">${authors}</div>`;
       affils = order.map((k, n) => {
         const af = p.icml.affils.find(a => a.key === k);
@@ -533,6 +568,10 @@
           notes.push(`<span class="hatex-sym">${p.icml.symbols[k]}</span>${k === 'equal' ? 'Equal contribution' : inline(k)}`));
       }
       if (p.icml.corr.length) notes.push('Correspondence to: ' + p.icml.corr.map(c => inline(c)).join(', ') + '.');
+    } else if (p.authors && !p.acm && p.affil && p.affil.length && p.authors.every(a => !a.lines.length)) {
+      // authblk: the names in one paragraph; UAI sets them apart.
+      const names = p.authors.map(a => `<span class="hatex-author-name">${inline(thanks(a.name))}</span>`), k = names.length;
+      authors = `<div class="hatex-authors${venue === 'uai' ? '' : ' hatex-authors-inline'}">${venue === 'uai' ? names.join('') : names.map((n, i) => n + (i < k - 2 ? ', ' : i === k - 2 ? (k > 2 ? ', and ' : ' and ') : '')).join('')}</div>`;
     } else if (p.authors) {
       // acmart: authors that share an affiliation share a box; one, two or
       // three boxes in a row, four in two rows.
@@ -549,22 +588,50 @@
       authors = `<div class="hatex-authors hatex-authors-inline">${thanks(names).split(/\\(?:and|And|AND)(?![a-zA-Z])/).map(n => `<span class="hatex-author-name">${inline(n.trim())}</span>`).join('<span class="hatex-author-sep">, </span>')}</div>`;
       affils = aff.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean).map(l => `<div>${inline(l)}</div>`).join('') +
         (emails && emails.trim() ? `<div>${inline(emails.trim())}</div>` : '');
+    } else if (p.author && lined) {
+      // \name, \addr and \email change the type from there on; \email also
+      // goes to the right end of its line. \AND starts anew.
+      const small = (t, how) => (t.trim() ? `<span class="${how}">${inline(t.trim())}</span>` : '');
+      const people = thanks(p.author.replace(/\\orcidlink\s*\{[^{}]*\}/g, '') + (p.review ? ' \\\\ \\\\ \\hxreview{}' : '')).split(/\\AND(?![a-zA-Z])/);
+      authors = people.map(t => {
+        let how = 'hatex-au-name';
+        return '<div class="hatex-authors hatex-authors-lines">' + rowsIn(t.trim()).map(r => {
+          const parts = r.text.split(/\\(name|addr|email|hxreview)(?![a-zA-Z])/);
+          let out = small(parts[0], how);
+          for (let i = 1; i < parts.length; i += 2) {
+            if (parts[i] === 'hxreview') { out += `<span class="hatex-au-plain">${inline(`\\textbf{Reviewed on OpenReview:} ${p.review}`)}</span>`; continue; }
+            how = `hatex-au-${parts[i]}`;
+            out += small(parts[i + 1], how) || (parts[i] === 'email' ? '' : '');
+          }
+          return `<div${apart(r.skip)}>${out || '&nbsp;'}</div>`;
+        }).join('') + '</div>';
+      }).join('');
     } else if (p.author) {
-      const blocks = thanks(ieee(p.author)).split(/\\(?:and|And|AND)(?![a-zA-Z])/).map(b => b.trim()).filter(Boolean);
-      authors = '<div class="hatex-authors">' + blocks.map(b => {
-        const lines = b.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean);
-        return `<div class="hatex-author"><div class="hatex-author-name">${inline(lines[0] || '')}</div>` +
-          (lines.length > 1 ? `<div class="hatex-author-affil">${lines.slice(1).map(l => inline(l)).join('<br>')}</div>` : '') + '</div>';
-      }).join('') + '</div>';
+      // Each author is a tabular: its rows never break. \And puts the next one
+      // beside it, \AND below.
+      const table = (t) => rowsIn(t.trim()).map((r, i) => {
+        const text = inline(r.text) || '&nbsp;';
+        return i ? `<div${apart(r.skip)}>${text}</div>` : `<div class="hatex-author-name">${text}</div>`;
+      });
+      const box = (t) => { const [name, ...rest] = table(t); return `<div class="hatex-author">${name}${rest.length ? `<div class="hatex-author-affil">${rest.join('')}</div>` : ''}</div>`; };
+      const side = /^(?:acl|aistats)$/.test(venue) ? /\\And(?![a-zA-Z])/ : /\\(?:and|And)(?![a-zA-Z])/;
+      const lines = (t) => t.split(/\\AND(?![a-zA-Z])/).map(l => l.split(side).map(b => b.trim()).filter(Boolean)).filter(l => l.length);
+      const said = thanks(ieee(p.author)).replace(/\\ANDD(?![a-zA-Z])/g, '\\AND');
+      authors = lines(side.test('\\and') ? said : said.replace(/\s*\\and(?![a-zA-Z])\s*/g, ' \\textmd{and} ')).map(l => `<div class="hatex-authors">${l.map(box).join('')}</div>`).join('');
+      // AISTATS: the addresses are a line of tables below the names.
+      if (p.address) authors += lines(thanks(p.address)).map(l => `<div class="hatex-authors hatex-addresses">${l.map(b => `<div class="hatex-author"><div class="hatex-author-affil">${rowsIn(b).map(r => `<div${apart(r.skip)}>${inline(r.text) || '&nbsp;'}</div>`).join('')}</div></div>`).join('')}</div>`).join('');
       if (p.affiliations) affils = p.affiliations.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean).map(l => `<div>${inline(l)}</div>`).join('');
     }
-    if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
+    if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(venue === 'uai' ? a.replace(/\s*\\\\\s*/g, ' , ') : a))}</div>`).join('');
+    if (p.mail) affils += `<div class="hatex-mail">${inline(`\\texttt{${p.mail}}`)}</div>`;
     if (p.boxed) notes.length = 0;
     // \title{\LARGE \bf …}: a size of its own.
     const own = sized ? ` style="--hx-title:${{ small: 0.9, normalsize: 1, large: 1.2, Large: 1.4, LARGE: 1.7, huge: 2, Huge: 2.4 }[sized[1]]}"` : '';
-    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(headline.replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
+    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(headline.trim().replace(/(?:\\\\(?:\s*\[[^\]]*\])?\s*)+$/, ''))}</div>` : '';
     // Without a \date LaTeX's own classes print today's, on a printed page only.
-    const today = !p.icml && (p.date == null ? !hx.venueOf(hx.printing) : /^\\today\s*$/.test(p.date.trim()));
+    // Those of a conference or a journal have no place for it.
+    if (venue) p.date = '';
+    const today = !p.icml && (p.date == null || /^\\today\s*$/.test(p.date.trim()));
     const date = today ? `<div class="hatex-date hatex-today">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>` : p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
     return `<div class="hatex-span hatex-titleblock${p.abstract ? ' with-abstract' : ''}">${title}${authors}` +
       (affils ? `<div class="hatex-affiliations">${affils}</div>` : '') + date +
@@ -573,33 +640,44 @@
 
   // ── Papers: the bibliography from a .bbl or a .bib ──
   // \bibliography{…} (or biblatex's \printbibliography) is replaced by the
-  // .bbl as given, or by a thebibliography built from the .bib with the
-  // entries the text cites: author-year labels for natbib's \citep/\citet
+  // .bbl as given, or by what BibTeX makes of the .bib and the .bst. Without
+  // a style it is a thebibliography with the entries the text cites: author-year labels for natbib's \citep/\citet
   // styles, numbers otherwise. It is set on one line, so the lines after it
   // keep their numbers.
   function prepareBibliography(src, m, info, edit, each, options) {
     const at = /\\(?:bibliography\s*\{[^}]*\}|printbibliography(?:\s*\[[^\]]*\])?)/.exec(m);
     if (!at) return;
     let bib = '';
+    const put = () => { if (bib) edit(at.index, at.index + at[0].length, bib.replace(/\s*\n\s*/g, ' ').trim()); };
     if (options.bbl) {
-      bib = hx.expand(String(options.bbl), options).replace(/(^|[^\\])%[^\n]*/g, '$1');
-      // The definitions before the first entry are for BibTeX's own page.
-      const list = /\\begin\{thebibliography\}\s*\{[^{}]*\}/.exec(bib), first = bib.indexOf('\\bibitem');
-      if (list && first > 0) bib = list[0] + bib.slice(first);
+      bib = listOf(options.bbl, options);
     } else if (hx.Bib) {
+      const cites = [], cited = [];
+      let all = false;
+      each(/\\(?:no)?cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]*)\}/g, (x) => { cites.push([x.index, x[1]]); });
+      // \IEEEtitleabstractindextext is set before the notes of the \author.
+      const front = /\\IEEEtitleabstractindextext(?=\s*\{)/.exec(m), people = front && /\\author(?![a-zA-Z])/.exec(m);
+      if (people && people.index < front.index) {
+        const end = (group(m, src, front.index + front[0].length) || { end: front.index }).end;
+        cites.forEach(c => { if (c[0] > people.index && c[0] < front.index) c[0] = end + c[0] / src.length; });
+        cites.sort((a, b) => a[0] - b[0]);
+      }
+      for (const [, keys] of cites) keys.split(',').map(k => k.trim()).filter(Boolean).forEach(k => {
+        if (k === '*') all = true; else if (!cited.includes(k)) cited.push(k);
+      });
+      const style = (/\\bibliographystyle\s*\{([^}]*)\}/.exec(m) || [])[1] || '';
+      const program = options.bst || (options.bst === undefined && !/^\\print/.test(at[0]) ? hx.bstOf(style.trim()) : '');
+      if (program && !/^\\print/.test(at[0])) {
+        // As BibTeX does it; what it cannot do is done below.
+        try { bib = listOf(hx.bibtex(program, options.bib, cited, { all }).bbl, options); } catch (e) { bib = ''; }
+        if (/\\bibitem/.test(bib)) { put(); return; }
+        bib = '';
+      }
       const entries = hx.Bib.parse(String(options.bib));
       const byKey = new Map(entries.map(e => [e.key, e]));
-      const cited = [];
-      let all = false;
-      each(/\\(?:no)?cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]*)\}/g, (x) => {
-        x[1].split(',').map(k => k.trim()).filter(Boolean).forEach(k => {
-          if (k === '*') all = true; else if (!cited.includes(k)) cited.push(k);
-        });
-      });
       const keys = (all ? cited.concat(entries.map(e => e.key).filter(k => !cited.includes(k))) : cited).filter(k => byKey.has(k));
-      const style = (/\\bibliographystyle\s*\{([^}]*)\}/.exec(m) || [])[1] || '';
-      const cites = hx.citeStyle(hx.printing || src), aaai = hx.venueOf(hx.printing || src) === 'aaai';
-      const numeric = cites.mode ? cites.mode === 'numbers' || (cites.mode === 'authoryear' && cites.nat && hx.numbersOnly(style.trim())) : /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:cvpr|iccv|wacv)\}/.test(m) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
+      const how = hx.citeStyle(hx.printing || src), aaai = hx.venueOf(hx.printing || src) === 'aaai';
+      const numeric = how.mode ? how.mode === 'numbers' || (how.mode === 'authoryear' && how.nat && hx.numbersOnly(style.trim())) : /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:cvpr|iccv|wacv)\}/.test(m) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
         /^(plain|unsrt|abbrv|alpha)$|^(ieee|IEEE|splncs|ACM-Reference-Format)/.test(style.trim());
       const last = (a) => a.replace(/[{}]/g, '').trim().split(/\s+/).pop() || '';
       const year = (e) => (e.fields.year || (e.fields.date || '').slice(0, 4) || '').replace(/[^\d]/g, '') || 'n.d.';
@@ -628,7 +706,7 @@
       const items = list.map(e => {
         const text = hx.Bib.entry(e, style);
         let label = '';
-        if (!numeric || cites.nat) {
+        if (!numeric || how.nat) {
           const t = shortOf(e) + '|' + year(e);
           const suffix = seen[t] > 1 ? String.fromCharCode(97 + (n[t] = (n[t] || 0) + 1) - 1) : '';
           label = `[${shortOf(e)}(${year(e)}${suffix})]`;
@@ -637,7 +715,14 @@
       });
       if (items.length) bib = `\\begin{thebibliography}{${items.length}} ${items.join(' ')} \\end{thebibliography}`;
     }
-    if (bib) edit(at.index, at.index + at[0].length, bib.replace(/\s*\n\s*/g, ' ').trim());
+    put();
+  }
+  // The entries of a .bbl. The definitions before the first are for BibTeX's
+  // own page.
+  function listOf(bbl, options) {
+    const text = hx.expand(String(bbl), options).replace(/(^|[^\\])%[^\n]*/g, '$1');
+    const list = /\\begin\{thebibliography\}\s*\{[^{}]*\}/.exec(text), first = text.indexOf('\\bibitem');
+    return list && first > 0 ? list[0] + text.slice(first) : text;
   }
 
   function prepareBeamer(src, m, info, edit, each) {
@@ -710,7 +795,7 @@
         case 'COLBREAK': return '<div class="hatex-colbreak"></div>';
         case 'SPAN': return '<div class="hatex-span">';
         case 'SPANEND': return '</div>';
-        case 'DIAMOND': return '<div class="hatex-diamond"><span>◆</span></div>';
+        case 'DIAMOND': return '<div class="hatex-diamond"><span>✦</span></div>';
         case 'BLOCK': return `<div class="hatex-block ${arg}">` + (text.trim() ? `<div class="hatex-block-title">${text}</div>` : '') + '<div class="hatex-block-body">';
         case 'BLOCKEND': return '</div></div>';
         case 'COLUMNS': return `<div class="hatex-columns${arg ? ' ' + arg : ''}">`;

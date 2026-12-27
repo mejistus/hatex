@@ -9,6 +9,8 @@ src/extend.js     two columns, multicols, beamer, blocks, guji/vertical, \jiazhu
 src/tikz-nn.js    the nn* TikZ styles (a TeX preamble as a string)
 src/lint.js       lintSource(source) and referencedImages(source)
 src/bib.js        BibTeX parse / format / DOI lookup
+src/bst.js        BibTeX itself: runs a .bst on a .bib
+src/styles.js     the common .bst files, made by scripts/bst.py
 src/embed.js      base64 images and standalone HTML files
 src/html.js       HaTeX.toHTML: files and options in, HTML out (the core)
 src/core.js       the API of dist/hatex.core.js
@@ -40,7 +42,7 @@ HaTeX was taken out of the blog [mejistus.github.io](https://mejistus.github.io)
 | `npm run docs [-- path/to/out]` | Builds this manual into HTML pages (default `../mejistus.github.io/hatex/docs`) |
 | `npm install && npm run prerender` | Renders `examples/document/example.tex` to `examples/document/static.html`, one self-contained file |
 
-`python3 scripts/fonts.py` makes `dist/fonts/`, the text fonts of pdfLaTeX as WOFF2. It needs fonttools, brotli and a TeX Live, and has to run again only when the fonts change.
+`python3 scripts/fonts.py` makes `dist/fonts/`, the text fonts of pdfLaTeX as WOFF2. It needs fonttools, brotli and a TeX Live, and has to run again only when the fonts change. `python3 scripts/bst.py` makes `src/styles.js`, the common `.bst` files, from the same TeX Live.
 
 The build has no dependencies. `npm install` only installs KaTeX, for the prerender example.
 
@@ -49,7 +51,7 @@ The build has no dependencies. `npm install` only installs KaTeX, for the preren
 `scripts/build.mjs` concatenates the modules in this order:
 
 ```
-src/tikz-nn.js → src/tex.js → src/packages.js → src/layout.js → src/running.js → src/latex.js → src/extend.js → src/bib.js → src/html.js
+src/tikz-nn.js → src/tex.js → src/packages.js → src/layout.js → src/running.js → src/latex.js → src/extend.js → src/bib.js → src/bst.js → src/styles.js → src/html.js
   → src/lint.js → src/embed.js → src/archive.js → src/cuts.js → src/typeset.js → src/pages.js → src/lazy.js → src/paper.js → src/runtime.js
 ```
 

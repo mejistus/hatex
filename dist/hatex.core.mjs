@@ -1,4 +1,4 @@
-/*! hatex v3.9.2 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.10.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 const HaTeX = (function (window) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -1846,7 +1846,7 @@ const hx = {};
           out += '\\maketitle ';
           // Under the title, so across the whole page.
           const env = /\\begin\s*\{(?:figure|table)/.test(more) ? 'center' : 'figure*';
-          again(`\\begin{${env}}${more}\\end{${env}}`, at);
+          again(`\\begin{${env}}${env === 'center' ? '' : '[!H!]'}${more}\\end{${env}}`, at);
           continue;
         }
         if (/^(?:acks?|acknowledge?ments?)$/.test(name) && !macros[name]) {
@@ -2168,6 +2168,7 @@ const hx = {};
     helvetica: '"HaTeX Helvetica", Helvetica, "Nimbus Sans", "TeX Gyre Heros", Arial, "Liberation Sans", sans-serif',
     biolinum: '"HaTeX Biolinum", "Linux Biolinum O", Helvetica, Arial, sans-serif',
     courier: '"HaTeX Courier", "Courier New", Courier, monospace',
+    inconsolata: '"HaTeX Inconsolata", Inconsolata, monospace',
   };
   // Computer Modern has a drawing for each size.
   const nearest = (sizes, n) => sizes.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) - 0.01 ? b : a));
@@ -2240,7 +2241,7 @@ const hx = {};
   };
   const AISTATS = {
     page: LETTER, text: [487.8, 668.5], at: [63.2, 72.3], sep: 18.1, columns: 2, font: 'cm', size: [10, 12], indent: 0, skip: 6, foot: 30,
-    title: [14.4, 18, 'b'], author: [10, 12, 'B'], head: [39, 50, 35], rules: [4, 1, 27, 22], abs: [12, 14, 'bm', 27, 10, 12, 20, ''],
+    title: [14.4, 16.3, 'b'], author: [10, 12, 'B'], head: [32.5, 62, 37], rules: [4, 1, 27, 22], abs: [12, 14, 'bm', 27, 10, 12, 20, ''],
     h1: [12, 14, 'b', 28.6, 24.5], h2: [10, 12, 'b', 25.7, 21.4], h3: [10, 12, 'b', 24.5, 20.2], par: ['b', 24.5], list: [26, 20, 20],
     cap: [10, 12, 22], bib: [10, 12, 20], note: [9, 10], tables: 17,
   };
@@ -2250,7 +2251,7 @@ const hx = {};
     corl: { ...NEURIPS, size: [10, 12], head: [24.6, 34, 47], rules: null, abs: [10, 12, 'br', 0, 10, 10.95, 36, ''], h1: [12, 14, 'b', 28.8, 24.2], h2: [10, 12, 'b', 24.5, 21.1], h3: [10, 12, 'b', 23.2, 19.7], par: ['b', 24.2], list: [21.5, 16, 36], cap: [9, 11, 17.9] },
     iclr: ICLR,
     colm: { ...ICLR, font: 'palatino', title: [14.4, 16, 'bl'], head: [10.3, 34.7, 40], abs: [12, 14, 'bm', 25, 10, 11, 36, ''], h1: [12, 14, 'b', 29.4, 24], h2: [10, 11, 'b', 25.4, 20.8], h3: [10, 11, 'bi', 24, 19.3], par: ['b', 24], list: [21, 15, 36] },
-    tmlr: { ...ICLR, font: 'cm', sans: 'cmss', text: [469.8, 650.4], at: [72.3, 82.2], size: [10, 12], title: [17.28, 22, 'bls'], author: [10, 12, 'Bl'], head: [12, 39.7, 40], abs: [12, 14, 'bms', 31, 10, 12, 36, ''], h1: [12, 14, 'bs', 28.6, 24.5], h2: [10, 12, 'bs', 25.7, 21.4], h3: [10, 12, 'bs', 24.5, 20.2], par: ['b', 24.5], list: [26, 20, 36], cap: [10, 12, 22], bib: [10, 12, 20], note: [8, 9.5], tables: 17 },
+    tmlr: { ...ICLR, font: 'cm', sans: 'cmss', text: [469.8, 650.4], at: [72.3, 82.2], size: [10, 12], title: [17.28, 22, 'bls'], author: [10, 12, 'Bl'], head: [12, 39.7, 40], abs: [12, 14, 'bms', 25, 10, 12, 36, ''], h1: [12, 14, 'bs', 28.6, 24.5], h2: [10, 12, 'bs', 25.7, 21.4], h3: [10, 12, 'bs', 24.5, 20.2], par: ['b', 24.5], list: [26, 20, 36], cap: [10, 12, 22], bib: [10, 12, 20], note: [8, 9.5], tables: 17 },
     icml: { ...AISTATS, font: 'times', text: [487.8, 650.4], at: [55.6, 67.3], foot: 25, rules: [1, 1, 26, 19], head: [37, 50, 13], abs: [12, 14, 'bm', 19, 10, 12, 20, ''], h1: [12, 14, 'b', 28.7, 19.4], h2: [10, 12, 'b', 25.2, 18.7], h3: [10, 12, 'c', 23.8, 18.7], par: ['b', 24.7], cap: [9, 11, 21, '', 'i'] },
     aistats: AISTATS,
     uai: { ...AISTATS, font: 'times', at: [54.8, 63.2], head: [39, 56, 40], abs: [12, 14, 'bm', 36, 10, 12, 18, ''], h1: [12, 14, 'bu', 30, 24.5], h2: [10, 12, 'bu', 26.5, 22], h3: [10, 12, 'b', 24, 23.9], par: ['b', 23.9], list: [21.9, 15.9, 20], cap: [10, 12, 18.4] },
@@ -2273,8 +2274,29 @@ const hx = {};
     icassp: { page: LETTER, text: [505.9, 650.4], at: [54.2, 72.3], sep: 17.3, columns: 2, font: 'times', size: [9, 10.8], indent: 15, foot: 0, title: [14.4, 18, 'bmu'], author: [12, 14, 'im'], affil: [12, 14, ''], head: [40, 28, 40], abs: [9, 11, 'bmu', 16, 9, 10.8, 0, ''], h1: [9, 11, 'bmu', 27, 17], h2: [9, 11, 'b', 24, 15], h3: [9, 11, 'i', 22, 14], par: ['b', 22], list: [18, 18, 20], topskip: 10, cap: [9, 10.8, 19, '', 'b'], bib: [9, 10.8, 14], note: [8, 9.5], tables: 15 },
   };
 
+  // How \\maketitle sets the authors. table: each is a tabular whose rows do
+  // not break; row: from one row of authors to the next, less a line; side: how
+  // those of one row stand; pad: the white at both sides of a tabular.
+  const AUTHORS = {
+    neurips: { row: 17.3, side: 'space-evenly', pad: 6 }, corl: { row: 17.3, side: 'space-evenly', pad: 6 },
+    iclr: { row: 17.3, side: 'space-between', pad: 6, last: true }, colm: { row: 17.3, side: 'space-between', pad: 6, last: true },
+    acl: { row: 19, side: 'space-evenly', pad: 0, points: true }, aistats: { row: 19, side: 'space-evenly', pad: 0, points: true },
+    cvpr: { row: 7, side: 'center', pad: 6, between: 10 }, '': { row: 7, side: 'center', pad: 6, between: 10 },
+    tmlr: { row: 8.3 }, jmlr: { row: 5.8 },
+  };
+  // \\vbox to \\titlebox: a title of a set height, whose white space gives.
+  // From baseline to baseline [natural, stretch, shrink]: the title to the
+  // authors, a row of them to the next, to the affiliations, to the addresses,
+  // and under the last line to the end.
+  const BOXES = {
+    acl: { high: 149.6, top: 9, author: [28.05, 1, 7.2], and: [33, 1, 9], affil: [14, 0, 0], mail: [14, 0, 0], end: [22.9, 2, 7.2] },
+    ijcai: { high: 162.6, grows: true, author: [28.4, 1, 7.2], and: [14, 0, 0], affil: [17.6, 0, 3.6], mail: [17.6, 0, 3.6], end: [22.9, 2, 7.2] },
+    uai: { high: 186.6, author: [28, 1, 7.2], and: [14, 0, 0], affil: [24, 0, 0], mail: [14, 0, 0], end: [28, 2, 7.2] },
+    interspeech: { high: 142.3, author: [28, 0, 0], and: [14, 0, 0], affil: [25, 0, 0], mail: [14.3, 0, 0], end: [0, 1, 0] },
+  };
+
   // From the last line of the abstract to the first heading.
-  const AFTER = { cvpr: 36, neurips: 33.5, iclr: 34, icml: 37.7, acl: 24, aaai: 28, ieee: 18.7, ieeejournal: 31.1, ieeecs: 34.8, ieeeconf: 18.7, ijcai: 29, llncs: 34, acm: 20.7, jmlr: 31.3, tmlr: 37.6, colm: 34.4, corl: 28.5, aistats: 37.6, uai: 37.6, interspeech: 34.2, icassp: 30 };
+  const AFTER = { cvpr: 36, neurips: 33.5, iclr: 34, icml: 37.7, acl: 24, aaai: 28, ieee: 18.7, ieeejournal: 31.1, ieeecs: 34.8, ieeeconf: 18.7, ijcai: 29, llncs: 34, acm: 23.7, jmlr: 31.3, tmlr: 32, colm: 34.4, corl: 28.5, aistats: 37.6, uai: 37.6, interspeech: 34.2, icassp: 30 };
   // From a caption above a table to the table's first row.
   const ABOVE = { cvpr: 22.6, neurips: 18.7, iclr: 11.7, icml: 12.3, acl: 24.4, aaai: 11.7, ieee: 19.4, ieeejournal: 19.4, ieeecs: 23.6, ieeeconf: 20.9, ijcai: 11.7, llncs: 19.8, acm: 23.8, jmlr: 11.9, tmlr: 12.1, colm: 12.5, corl: 18.6, aistats: 12.1, uai: 22.8, interspeech: 21.2, icassp: 14 };
 
@@ -2405,6 +2427,26 @@ const hx = {};
     if (o.twocolumn) at.columns = 2;
   }
 
+  // What \tiny … \Huge are, in points: as the class or the style defines them.
+  const NAMES = ['tiny', 'scriptsize', 'footnotesize', 'small', 'normalsize', 'large', 'Large', 'LARGE', 'huge', 'Huge'];
+  const SMALL9 = [6, 7, 9, 9, 10, 12, 14.4, 17.28, 20.74, 24.88], POINTS = {
+    10: [5, 7, 8, 9, 10, 12, 14.4, 17.28, 20.74, 24.88], 11: [6, 8, 9, 10, 10.95, 12, 14.4, 17.28, 20.74, 24.88], 12: [6, 8, 10, 10.95, 12, 14.4, 17.28, 20.74, 24.88, 24.88],
+    neurips: SMALL9, corl: SMALL9, iclr: SMALL9, colm: SMALL9, icml: SMALL9, aistats: SMALL9, acl: [6, 7, 9, 9, 10.95, 12, 14.4, 17.28, 20.74, 24.88],
+    aaai: [6, 7, 9, 9, 10, 10.95, 12, 14.4, 17.28, 20.74], ijcai: [6, 7, 9, 9, 10, 10.95, 12, 14.4, 17.28, 20.74],
+    ieee: [5, 7, 8, 9, 10, 12, 14, 17, 20, 24], ieeecs: [5.02, 7.03, 8.03, 9.03, 9.54, 11.04, 12.05, 14.05, 17.06, 20.08],
+    acm: [5, 6, 7, 8, 9, 10, 10.95, 12, 14.4, 17.28], 'acm-10': [6, 7, 8, 9, 10, 10.95, 12, 14.4, 17.28, 20.74], icassp: [5, 7, 8, 9, 9, 12, 14.4, 17.28, 20.74, 24.88],
+  };
+  // { small: 0.9 … }: of the text's size.
+  function sizesOf(source) {
+    const pre = preamble(source), venue = venueOf(source), { options } = classOf(pre), at = venue && VENUES[venue], size = at ? at.size[0] : options.includes('12pt') ? 12 : options.includes('11pt') ? 11 : 10;
+    const own = POINTS[venue === 'acm' && size > 9.5 ? 'acm-10' : /^ieee(?!cs)/.test(venue) ? 'ieee' : venue] || POINTS[Math.min(12, Math.round(size))] || POINTS[10];
+    const all = Object.fromEntries(NAMES.map((n, i) => [n, +(own[i] / own[4]).toFixed(4)]));
+    // Their \baselineskip, as a part of the size itself.
+    const lead = own[2] === own[3] && own[0] === 6 ? [7 / 6, 8 / 7, 10 / 9, 10 / 9, 1.1] : /^ieee/.test(venue) ? [1.2, 8 / 7, 9 / 8, 10 / 9, 1.2] : venue === 'acm' ? [1.2, 7 / 6, 8 / 7, 1.25, 11 / 9] : size > 11.5 ? [7 / 6, 9.5 / 8, 1.2, 1.242, 1.21] : size > 10.5 ? [7 / 6, 9.5 / 8, 11 / 9, 1.2, 1.242] : [1.2, 8 / 7, 9.5 / 8, 11 / 9, 1.2];
+    Object.defineProperty(all, 'lead', { value: (by) => { const i = own.findIndex(p => Math.abs(p / own[4] - by) < 0.001); return +(lead[i] || 1.2).toFixed(4); } });
+    return all;
+  }
+
   function pageSetup(source, options) {
     const pre = preamble(source), cls = classOf(pre), styles = stylesOf(pre), venue = venueOf(source);
     const has = (re) => styles.some(s => re.test(s.name));
@@ -2424,6 +2466,8 @@ const hx = {};
       if (/^ctex/.test(cls.name) && /\\section|\\begin/.test(source)) at.h1 = [at.h1[0], at.h1[1], 'bm', at.h1[3], at.h1[4]];
     }
     if (venue === 'acm' && !cls.options.some(o => /^(?:sigconf|sigplan|sigchi)$/.test(o))) Object.assign(at, { columns: 1, text: [395.8, 595.8], at: [109.2, 84], size: [10, 12] });
+    // The class of 2025: \baselinestretch 0.95, the addresses as large as the names.
+    if (venue === 'interspeech' && /^interspeech$/i.test(cls.name)) Object.assign(at, { size: [9, 10.45], title: [14.4, 16.6, 'b'], author: [12, 14, 'i'], affil: [12, 14.3, ''], head: [30.7, 26, 34], abs: [12, 14, 'bm', 17.4, 9, 10.45, 0, ''], after: 10.45, cap: [9, 9.9, 18, 'i', ''], bib: [8, 9, 10.5] });
     if (/\bonecolumn\b/.test(cls.options.join(','))) at.columns = 1;
     if (options && options.columns) at.columns = options.columns;
     if (venue === 'cvpr' && !styles.some(s => /^(?:cvpr|iccv|wacv|3dv)/i.test(s.name) && /pagenumbers|review/.test(s.options))) at.foot = 0;
@@ -2447,6 +2491,9 @@ const hx = {};
       if (v != null && set[m[1] || m[3]]) set[m[1] || m[3]](v);
     }
     if (at.text[0] !== width && !at.side && !geo) at.at = [Math.max(20, at.at[0] - (venue ? 0 : (at.text[0] - width) / 2)), at.at[1]];
+    const own = /\\setlength\s*\{?\s*\\titlebox\s*\}?\s*\{?\s*([^{}\n]+)/.exec(pre.replace(/(^|[^\\])%[^\n]*/g, '$1')), box = BOXES[venue] && !(venue === 'uai' && has(/^uai/)) ? { ...BOXES[venue] } : null;
+    if (box && own && length(own[1], at) > 0) box.high = length(own[1], at);
+    const people = venue in AUTHORS ? AUTHORS[venue] : !venue ? AUTHORS[''] : {};
     let stretch = 1;
     for (const m of pre.matchAll(/\\(?:linespread|setstretch)\s*\{([\d.]+)\}|\\renewcommand\s*\{?\\baselinestretch\}?\s*\{([\d.]+)\}|\\(onehalfspacing|doublespacing)/g)) stretch = m[3] ? (m[3][0] === 'o' ? 1.25 : 1.667) : parseFloat(m[1] || m[2]) || 1;
     if (zh) { stretch *= /^ctex/.test(cls.name) || has(/^ctex$/) ? 1.3 : 1.15; at.indent = at.first = 2 * at.size[0]; }
@@ -2454,8 +2501,12 @@ const hx = {};
     const capKeys = [...styles.filter(s => s.name === 'caption').map(s => s.options), ...[...pre.matchAll(/\\captionsetup\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)].map(m => m[1])].map(keysOf);
     let [cs, cl, cd, cstyle = '', cname = ''] = at.cap;
     if (has(/^eccv$/)) cd -= 3.5;
+    // The caption package sets captions its own way, whatever the class does:
+    // in the type of the text, 10pt from the picture.
+    if (plainCaptions(venue, styles)) [cs, cl, cd, cstyle, cname] = [at.size[0], at.size[1], 10 + 0.7 * at.size[1], '', ''];
     for (const k of capKeys) {
-      const sizes = { scriptsize: 0.7, footnotesize: 0.8, small: 0.9, normalsize: 1, large: 1.2 }, f = String(k.font || '');
+      for (const s of ['small', 'footnotesize', 'scriptsize', 'normalsize', 'large']) if (k[s] === true) k.font = s;
+      const { tiny, scriptsize, footnotesize, small, normalsize, large } = sizesOf(source), sizes = { tiny, scriptsize, footnotesize, small, normalsize, large }, f = String(k.font || '');
       for (const s in sizes) if (new RegExp(`\\b${s}\\b`).test(f)) { cs = at.size[0] * sizes[s]; cl = cs * 1.2; }
       const kind = (t) => (/\b(?:bf|bold|bfseries)\b/.test(t) ? 'b' : '') + (/\bit/.test(t) ? 'i' : '') + (/\bsc\b/.test(t) ? 'c' : '');
       if (kind(f)) cname = cstyle = kind(f);
@@ -2475,7 +2526,7 @@ const hx = {};
     const family = fontAt(at.font, size);
     const font = (s, l, style = '') => `${/i/.test(style) ? 'italic' : 'normal'} ${/c/.test(style) ? 'small-caps' : 'normal'} ${/b/.test(style) ? 700 : 400} ${px(s)}/${+(l / s).toFixed(4)} ${fontAt(/s/.test(style) ? at.sans || 'cmss' : at.font, s)}`;
     const align = (style, other = 'left') => (/m/.test(style) ? 'center' : /l/.test(style) ? 'left' : other);
-    const rows = at.tableSize || plain, tableGap = venue ? ABOVE[venue] + (has(/^eccv$/) ? 3.3 : 0) : at.cap[1] + 0.1 + (has(/^(?:sub)?caption$/) ? 10 : 0);
+    const rows = at.tableSize || plain, tableGap = plainCaptions(venue, styles) ? cl + 10.1 : venue ? ABOVE[venue] + (has(/^eccv$/) ? 3.3 : 0) : at.cap[1] + 0.1 + (has(/^(?:sub)?caption$/) ? 10 : 0);
     const rules = at.rules || [0, 0, 0, 0], below = at.title[1] / 2 - 0.335 * at.title[0];
     const disp = (SETTING[venue] || {}).display || [size, size, 0, size < 10.5 ? 6 : 6.5];
     // Where the baseline is in a line of CSS, over its middle; what is left
@@ -2485,18 +2536,21 @@ const hx = {};
     const floats = at.floats || [20, 12, size > 11.5 ? 14 : 12], floatText = floats[0] + (at.topskip || Math.round(size)) - over(body);
     const pack = has(/^(?:sub)?caption$/), eccv = has(/^eccv$/), strut = pack || eccv || STRUTS.test(venue), first = /^ieee/.test(venue) ? 3.3 : !pack && (!venue || FIRST.test(venue)) ? cd - cl : 0;
     const vars = {
-      'font': font(size, line), 'family': family, 'sans': fontAt(at.sans || 'cmss', size), 'mono': fontAt(at.mono || (at.font === 'times' && has(/^(?:times|courier|aaai\d*|ijcai\d*|icml\d*|cvpr|iccv|wacv|acl)$/) ? 'courier' : 'cmtt'), size), 'size': px(size), 'line': px(line),
+      'font': font(size, line), 'family': family, 'sans': fontAt(at.sans || 'cmss', size), 'mono': fontAt(has(/^(?:inconsolata|zi4)$/) ? 'inconsolata' : at.mono || (at.font === 'times' && has(/^(?:times|courier|aaai\d*|ijcai\d*|icml\d*|cvpr|iccv|wacv|acl)$/) ? 'courier' : 'cmtt'), size), 'size': px(size), 'line': px(line),
       'indent': px(at.indent), 'first': px(at.first || 0), 'skip': px(at.skip || 0),
-      'title-font': font(...at.title), 'title-align': align(at.title[2], 'center'), 'title-case': /u/.test(at.title[2]) ? 'uppercase' : 'none',
+      'title-font': font(...at.title), 'title-align': /l/.test(at.title[2]) ? 'justify' : align(at.title[2], 'center'), 'title-case': /u/.test(at.title[2]) ? 'uppercase' : 'none',
+      // TeX puts a big first line higher than CSS does: above the text's top.
       'title-top': px(Math.max(0, at.head[0] - (at.rules ? rules[0] + rules[2] : at.title[1] / 2 + 0.335 * at.title[0]))),
+      'title-rise': px(venue === 'tmlr' ? Math.min(0, at.head[0] - at.title[1] / 2 - 0.335 * at.title[0]) : 0),
       'title-gap': px(at.rules ? at.head[1] - rules[3] - rules[1] - at.author[1] / 2 - 0.335 * at.author[0] : gap(at.head[1], at.title, at.author)),
       'author-font': font(...at.author.slice(0, 2), at.author[2].toLowerCase()), 'author-align': align(at.author[2], 'center'),
       'affil-font': font(...(at.affil ? at.affil : [at.author[0], at.author[1], at.author[2].replace(/B/, '').toLowerCase()])),
-      'abs-gap': px(gap(at.head[2], at.affil || at.author, at.abs)),
-      'title-box': px(at.box ? at.box - at.abs[1] / 2 - 0.335 * at.abs[0] - gap(at.head[2], at.affil || at.author, at.abs) : 0),
+      'abs-gap': px(box ? (at.box || box.high + 11.4) - (at.box ? BOXES[venue].high : box.high) - at.abs[1] / 2 - 0.335 * at.abs[0] : gap(at.head[2], at.affil || at.author, at.abs)),
+      'author-row': px(people.row || 0.6 * at.author[0]), 'author-side': people.side || align(at.author[2], 'center'), 'author-pad': px(people.pad || 0), 'author-between': px(people.between || (people.side ? 0 : 2 * at.author[0])),
+      'title-box': px(box ? 0 : at.box ? at.box - at.abs[1] / 2 - 0.335 * at.abs[0] - gap(at.head[2], at.affil || at.author, at.abs) : 0),
       'abs-head': font(...at.abs.slice(0, 3)), 'abs-align': align(at.abs[2]), 'abs-case': /u/.test(at.abs[2]) ? 'uppercase' : 'none',
       'abs-font': font(at.abs[4], at.abs[5] * stretch, at.abs[7]), 'abs-inset': px(at.abs[6]), 'abs-below': px(/r/.test(at.abs[2]) ? 0 : gap(at.abs[3], at.abs, at.abs.slice(4))),
-      'abs-after': px(Math.max(0, gap(AFTER[venue] || at.h1[3], at.abs.slice(4), at.h1))),
+      'abs-after': px(Math.max(0, gap(at.after || AFTER[venue] || at.h1[3], at.abs.slice(4), at.h1))),
       'abs-first': px(/n/.test(at.abs[7] + at.abs[2]) ? at.indent : 0),
       'par-gap': px(Math.max(0, gap(wide(at.par[1]), body, body))), 'par-font': `${/i/.test(at.par[0]) ? 'italic' : 'normal'} normal ${/b/.test(at.par[0]) ? 700 : 400} 1em/1 ${family}`, 'par-indent': px(/n/.test(at.par[0]) ? at.indent : 0),
       'list-gap': px(Math.max(0, gap(at.list[0], plain, plain))), 'item-gap': px(Math.max(0, gap(at.list[1], plain, plain))), 'list-inset': px(at.list[2]), 'bullet': at.dash ? '"–"' : at.font === 'times' ? '"•"' : '"\u2219"',
@@ -2516,7 +2570,9 @@ const hx = {};
         [k + '-above']: px(Math.max(0, gap(wide(h[3]), body, h))), [k + '-below']: px(run ? 0 : gap(wide(h[4]), h, body)), [k + '-indent']: px(/n/.test(h[2]) ? at.indent : 0),
       });
     }
-    const classes = [`latex-look-${venue || 'article'}`, at.columns === 2 && 'two', at.rules && 'title-rules', /r/.test(at.abs[2]) && 'abs-run', /r/.test(at.h3[2]) && 'h3-run', at.compact && 'lists-flush'].filter(Boolean);
+    // \IEEEraisesectionheading: above the columns, a line and a half over the text.
+    const raised = venue === 'ieeecs' && /(?:^|[^\\])\\IEEEraisesectionheading\s*\{/m.test(String(source).replace(/(^|[^\\])%[^\n]*/g, '$1')) ? 21.8 + (at.h1[1] - line) / 2 : 0;
+    const classes = [`latex-look-${venue || 'article'}`, at.columns === 2 && 'two', at.rules && 'title-rules', /r/.test(at.abs[2]) && 'abs-run', /r/.test(at.h3[2]) && 'h3-run', at.compact && 'lists-flush', plainCaptions(venue, styles) && 'captions-plain', people.side && 'authors-tables', people.points && 'authors-points', people.last && 'authors-last', box && 'title-boxed', plainUrls(venue, pre) && 'urls-plain'].filter(Boolean);
     // ── For breaking paragraphs into lines ──
     const micro = styles.filter(s => s.name === 'microtype');
     const tex = {
@@ -2561,7 +2617,11 @@ const hx = {};
       foot: at.foot * PT, numbered: at.foot > 0 && !/\\pagestyle\s*\{empty\}/.test(pre),
       floatText: floatText * PT, floatLow: floats[0] * PT, floatGap: floats[1] * PT,
       topFraction: frac[0], floats: frac,
-      title: /^ieee/.test(venue) && at.columns === 2 ? { line: line * PT, norm: (/journal|cs/.test(venue) ? 2.5 : 1) * line * PT, least: (/journal|cs/.test(venue) ? 2 : 0.75) * line * PT, topskip: at.topskip * PT, skip: 5.4 * PT, first: (at.topskip - over(venue === 'ieeecs' ? at.h1 : at.abs)) * PT } : null,
+      titleBox: box && {
+        high: box.high * PT, top: [0, 0, (box.top || 0) * PT], grows: box.grows, end: box.end.map((v, i) => (i === 1 ? v : v * PT)),
+        ...Object.fromEntries([['author', at.title, at.author], ['and', at.author, at.author], ['affil', at.affil || at.author, at.affil || at.author], ['mail', at.affil || at.author, at.affil || at.author]].map(([k, a, b]) => [k, [gap(box[k][0], a, b) * PT, box[k][1], box[k][2] * PT]])),
+      },
+      title: /^ieee/.test(venue) && at.columns === 2 ? { line: line * PT, norm: (/journal|cs/.test(venue) ? 2.5 : 1) * line * PT, least: (/journal|cs/.test(venue) ? 2 : 0.75) * line * PT, topskip: at.topskip * PT, skip: 5.4 * PT, raised: raised * PT, first: (at.topskip - over(raised ? body : venue === 'ieeecs' ? at.h1 : at.abs)) * PT } : null,
       classes, vars: Object.fromEntries(Object.entries(vars).map(([k, v]) => ['--pg-' + k, v])),
     };
   }
@@ -2583,7 +2643,18 @@ const hx = {};
     formats: { section: '\\Roman{section}', subsection: '\\thesection-\\Alph{subsection}', subsubsection: '\\thesubsection\\arabic{subsubsection}', table: '\\Roman{table}' },
     number: (n, kind, count) => (kind === 'section' ? `${n}.` : kind === 'subsection' ? `${String.fromCharCode(64 + ((count - 1) % 26) + 1)}.` : kind === 'subsubsection' ? `${count})` : n),
   };
-  const dialectOf = (source) => DIALECT[venueOf(hx.printing || source)] || {};
+  const MEASURED = /^(?:|cvpr|acl|acm|uai|interspeech|aaai|ijcai)$/; // these load it themselves, or are measured with it
+  // \url is set in typewriter, unless \urlstyle or the class says otherwise.
+  const plainUrls = (venue, pre) => {
+    const own = [...pre.matchAll(/\\urlstyle\s*\{(\w+)\}|\\UrlFont\}?\s*\{(?:[^{}]|\{[^{}]*\})*?\\(rm|sf)/g)].pop();
+    return own ? (own[1] || own[2]) !== 'tt' : /^(?:aaai|acm|corl|ijcai)$/.test(venue);
+  };
+  const plainCaptions = (venue, styles) => !MEASURED.test(venue) && styles.some(s => /^(?:sub)?caption$/.test(s.name) && !/caption\s*=\s*false|compatibility\s*=\s*true/.test(s.options)) && !styles.some(s => s.name === 'eccv');
+  function dialectOf(source) {
+    const from = hx.printing || source, venue = venueOf(from), own = DIALECT[venue] || {}, styles = stylesOf(preamble(from));
+    if (!own.captions || !(styles.some(s => s.name === 'eccv') || plainCaptions(venue, styles))) return own;
+    return { ...own, captions: Object.fromEntries(Object.entries(own.captions).map(([k, v]) => [k, { ...v, sep: ':' }])) };
+  }
 
   // How a document cites, by the packages, class and style it loads:
   //   mode   'numbers', 'authoryear' (natbib), 'named' (IJCAI), or '' when
@@ -2645,7 +2716,7 @@ const hx = {};
     return lists;
   }
 
-  Object.assign(hx, { venueOf, pageSetup, dialectOf, listSettings, citeStyle, numbersOnly });
+  Object.assign(hx, { sizesOf, venueOf, pageSetup, dialectOf, listSettings, citeStyle, numbersOnly });
 })();
 
 // ── src/running.js ──
@@ -2911,7 +2982,9 @@ const hx = {};
     }
 
     // \pagestyle and \thispagestyle{empty}; plain takes the heads away.
-    const later = (/\\pagestyle\s*\{(\w+)\}/.exec(m) || [])[1], here = (/\\thispagestyle\s*\{(\w+)\}/.exec(m) || [])[1];
+    // acl.sty numbers the pages of a submission and of a preprint only.
+    const acl = styles.find(s => s.name === 'acl'), bare = acl && !/review|preprint/.test(acl.options);
+    const later = (/\\pagestyle\s*\{(\w+)\}/.exec(m) || [])[1] || (bare ? 'empty' : ''), here = (/\\thispagestyle\s*\{(\w+)\}/.exec(m) || [])[1];
     if (later === 'empty') { out.first = out.odd = out.even = both(NONE, NONE); }
     if (later === 'plain' && venue !== 'acm') { const f = ['', PAGE, '']; all(NONE, f); }
     if (here === 'empty') out.first = both(NONE, NONE);
@@ -2966,10 +3039,14 @@ const hx = {};
     },
   };
 
-  const SIZES = {
+  // Of the size of the text; for a printed page as its class has them.
+  let SIZES = {
     tiny: 0.6, scriptsize: 0.7, footnotesize: 0.8, small: 0.9, normalsize: 1,
     smaller: 0.9, larger: 1.2, large: 1.2, Large: 1.44, LARGE: 1.73, huge: 2.07, Huge: 2.49,
   };
+  const WEB_SIZES = SIZES;
+  const ofPaper = () => /\\documentclass/.test(hx.printing || ''); // not a post
+  let leadOf = () => 1.15; // the line of a size, of that size
   const DECLARATIONS = {
     bf: ['<strong>', '</strong>'], bfseries: ['<strong>', '</strong>'],
     it: ['<em>', '</em>'], itshape: ['<em>', '</em>'], em: ['<em>', '</em>'],
@@ -3086,7 +3163,8 @@ const hx = {};
       if (parts.length > 1) return { short: parts[parts.length - 2], year: parts[parts.length - 1] };
     }
     const m = /^([\s\S]*?)\(([^()]*)\)[\s\S]*$/.exec(l);
-    if (m && m[1].trim() && m[2].trim()) return { short: m[1].trim(), year: m[2].trim() };
+    // Without a year natbib still has the name: "GPT()".
+    if (m && m[1].trim()) return { short: m[1].trim(), year: m[2].trim() };
     // apalike's "Rashid et al., 2018a"
     const a = /^([^]*\S)\s*,\s*(\d{4}[a-z]?|to appear|in press)$/i.exec(l);
     return a ? { short: a[1], year: a[2] } : null;
@@ -3133,7 +3211,10 @@ const hx = {};
     const g = readGroup(s, i);
     if (g) return g;
     let j = i;
-    while (j < s.length && /[ \t\n]/.test(s[j])) j++;
+    for (; j < s.length; j++) {
+      if (s[j] === '\u0005') j = s.indexOf('\u0005', j + 1);
+      else if (!/[ \t\n]/.test(s[j])) break;
+    }
     if (j >= s.length) return { content: '', end: j };
     if (s[j] === '\\') {
       const m = /^\\([a-zA-Z]+|.)/.exec(s.slice(j));
@@ -3243,6 +3324,9 @@ const hx = {};
       zh: false,
     };
 
+    const sizes = ofPaper() && hx.sizesOf ? hx.sizesOf(hx.printing) : null;
+    SIZES = sizes ? { ...WEB_SIZES, ...sizes } : WEB_SIZES;
+    leadOf = sizes ? sizes.lead : () => 1.15;
     ctx.katexMacros = katexMacros(ctx, String(source || ''));
     const own = ctx.dialect = hx.dialectOf(source);
     if (own.captions) for (const k in own.captions) ctx.captions[k] = { ...own.captions[k] };
@@ -3263,8 +3347,9 @@ const hx = {};
     for (let m, re = /\\(lstdefinestyle|lstset|setminted|fvset)(?![a-zA-Z])\s*(?:\[[^\]]*\])?\s*(?=\{)/g; (m = re.exec(s));) {
       let g = readGroup(s, re.lastIndex);
       if (!g) continue;
-      if (m[1] === 'lstdefinestyle') { const b = readGroup(s, g.end); if (b) styles[stripMarks(g.content).trim()] = stripMarks(b.content); }
-      else general[m[1] === 'lstset' ? 'listing' : 'minted'] += ',' + stripMarks(g.content);
+      const said = (t) => stripMarks(t).replace(/(^|[^\\])%[^\n]*/g, '$1').replace(/\s*\n\s*/g, ' ');
+      if (m[1] === 'lstdefinestyle') { const b = readGroup(s, g.end); if (b) styles[stripMarks(g.content).trim()] = said(b.content); }
+      else general[m[1] === 'lstset' ? 'listing' : 'minted'] += ',' + said(g.content);
     }
     const codeSize = (env, opts) => {
       const listing = env === 'lstlisting', sizeIn = (t) => {
@@ -3272,35 +3357,89 @@ const hx = {};
         for (const [, key, v] of t.matchAll(/(?:^|,)\s*(basicstyle|fontsize|style)\s*=\s*((?:\{(?:[^{}]|\{[^{}]*\})*\}|[^,{}]|\{[^{}]*\})*)/g)) {
           if (key === 'style') { const own = styles[v.replace(/[{}]/g, '').trim()]; size = own && sizeIn(own.replace(/(^|,)\s*style\s*=[^,]*/g, '$1')) || size; continue; }
           const w = /\\(tiny|scriptsize|footnotesize|small|normalsize|large)(?![a-zA-Z])/.exec(v);
-          size = w ? { tiny: 0.5, scriptsize: 0.7, footnotesize: 0.8, small: 0.9, normalsize: 1, large: 1.2 }[w[1]] : key === 'basicstyle' ? 1 : size;
+          size = w ? (w[1] === 'tiny' && SIZES === WEB_SIZES ? 0.5 : SIZES[w[1]]) : key === 'basicstyle' ? 1 : size;
         }
         return size;
       };
       return sizeIn(stripMarks(opts)) || (/^verb/.test(env) ? 0 : sizeIn(general[listing ? 'listing' : 'minted']));
     };
 
+    // \\tcbset{…}: for all boxes, and "name/.style={…}" for those that ask.
+    ctx.boxStyles = { '': '' };
+    for (let m, re = /\\tcbset\s*(?=\{)/g; (m = re.exec(s));) {
+      const g = readGroup(s, re.lastIndex);
+      if (!g) continue;
+      for (const [k, v] of keysIn(stripMarks(g.content).replace(/(^|[^\\])%[^\n]*/g, '$1'))) {
+        const own = /^(.*?)\/\.(?:append )?style(?: args| \d args| n args)?$/.exec(k);
+        if (own) ctx.boxStyles[own[1].trim()] = v; else ctx.boxStyles[''] += `,${k}${v === null ? '' : `={${v}}`}`;
+      }
+    }
+
+    const sizeName = (v) => { const w = /\\(tiny|scriptsize|footnotesize|small|normalsize|large)(?![a-zA-Z])/.exec(v); return w ? (w[1] === 'tiny' && SIZES === WEB_SIZES ? 0.5 : SIZES[w[1]]) : 0; };
+    // What is around a listing and whether its lines break: backgroundcolor,
+    // frame, breaklines and breakindent, from the same places.
+    const codeLook = (env, opts) => {
+      const flat = (t, deep = 0) => t.replace(/(^|,)\s*style\s*=\s*\{?([^,{}]*)\}?/g, (x, c, n) => (deep < 4 && styles[n.trim()] ? c + flat(styles[n.trim()], deep + 1) : c));
+      const t = flat(general[env === 'lstlisting' ? 'listing' : 'minted']) + ',' + flat(stripMarks(opts)), last = (key) => { const all = [...t.matchAll(new RegExp(`(?:^|,)\\s*${key}\\s*(?:=\\s*((?:\\{(?:[^{}]|\\{[^{}]*\\})*\\}|[^,{}]|\\{[^{}]*\\})*))?(?=,|$)`, 'g'))]; return all.length ? (all[all.length - 1][1] === undefined ? 'true' : all[all.length - 1][1].trim()) : null; };
+      const colour = (v) => { const c = /\\color\s*(?:\[([^\]]*)\]\s*)?\{([^{}]*)\}/.exec(v || ''); return c ? [c[2], c[1]] : v && !/\\/.test(v) ? [v.replace(/[{}]/g, '')] : null; };
+      const frame = last('frame'), listing = env === 'lstlisting';
+      if (/^verb/.test(env)) return { wrap: false };
+      const kind = listing ? 'latex-lst' : env === 'minted' ? 'latex-minted' : '', bare = (v) => (v || '').replace(/^\{([^]*)\}$/, '$1').trim();
+      const look = { kind, wrap: last('breaklines') === 'true', indent: listing ? last('breakindent') || '20pt' : '0pt', back: colour(last(listing ? 'backgroundcolor' : 'bgcolor')), frame: frame && frame !== 'none' ? frame.replace(/[{}]/g, '') : '', rule: colour(last('rulecolor')), sep: last('framesep') };
+      const numbers = listing ? last('numbers') : last('linenos') === 'true' ? 'left' : last('numbers');
+      if (numbers && /left|right/.test(numbers)) look.number = { side: bare(numbers), first: parseInt(last('firstnumber'), 10) || 1, step: parseInt(last('stepnumber') || last('stepnumber'), 10) || 1, sep: last('numbersep') || (listing ? '10pt' : '12pt'), size: sizeName(last('numberstyle') || '') || (listing ? 0 : SIZES.tiny), colour: colour(last('numberstyle')) };
+      if (!listing) return look;
+      Object.assign(look, { spaces: last('breakatwhitespace') === 'true', left: last('xleftmargin'), right: last('xrightmargin'), inLeft: last('framexleftmargin'), inRight: last('framexrightmargin') });
+      const lang = /^\{?\s*(?:\[[^\]]*\])?\s*([\w+#-]+)/.exec(last('language') || '');
+      if (lang) look.lang = lang[1];
+      // Fixed columns: each letter stands in a box of basewidth.
+      const columns = last('columns') || '', width = bare(last('basewidth')).split(',')[0];
+      if (!/flexible/.test(columns) && last('flexiblecolumns') !== 'true') look.cell = /^[\d.]+(?:em|pt|ex)$/.test(width) ? width : '0.6em';
+      look.styles = ['keywordstyle', 'commentstyle', 'stringstyle'].map(k => { const v = last(k); return v === null ? null : { colour: colour(v), bold: /\\(?:bfseries|textbf)/.test(v), italic: /\\(?:itshape|slshape|textit|em)(?![a-z])/.test(v) }; });
+      // escapeinside, escapechar, mathescape: LaTeX within the code.
+      const marks = last('escapeinside'), two = marks && /^\{(?:\{([^{}]+)\}\{([^{}]+)\}|([^{}]+)\}\{([^{}]+))\}$|^\{?([^{}\s])\s*([^{}\s])\}?$/.exec(marks), one = bare(last('escapechar') || '').replace(/^\\/, '');
+      look.escapes = [...(two ? [[two[1] || two[3] || two[5], two[2] || two[4] || two[6]].map(x => x.replace(/\\([%#&_$\\])/g, '$1'))] : []), ...(one ? [[one, one]] : []), ...(last('mathescape') === 'true' ? [['$', '$', true]] : [])];
+      return look;
+    };
+
+    // The colours a listing may ask for.
+    userColors = {};
+    for (const [, name, model, val] of s.matchAll(/\\(?:define|provide|xdefine)color\s*(?:\[[^\]]*\]\s*)?\{([^}]*)\}\s*\{([^}]*)\}\s*\{([^}]*)\}/g)) { const css = safeColor(val, model); if (css !== 'inherit') userColors[name.trim()] = css; }
+
     // 1. Verbatim-like content first, before comments or math touch it.
     s = s.replace(/\\begin\{([vV]erbatim\*?|lstlisting|minted)\}([\s\S]*?)\\end\{\1\}/g, (m, env, body) => {
-      let lang = '', caption = '', label = '', place = '', size = codeSize(env, '');
+      let lang = '', caption = '', label = '', place = '', size = codeSize(env, ''), look = codeLook(env, '');
       if (env === 'lstlisting') {
         const opt = readOptional(body, 0);
         if (opt) {
           body = body.slice(opt.end);
+          opt.content = stripMarks(opt.content).replace(/\s*\n\s*/g, ' ');
           const l = /language\s*=\s*(?:\[[^\]]*\])?\s*\{?([\w+#-]+)/i.exec(opt.content);
           if (l) lang = l[1];
           size = codeSize(env, opt.content);
+          look = codeLook(env, opt.content);
           caption = optionOf(opt.content, 'caption');
           label = optionOf(opt.content, 'label');
           const f = /(?:^|,)\s*float(\*)?\s*(?:=\s*\{?\s*(\*)?\s*([!htbpH]*)\s*\}?\s*)?(?=,|$)/.exec(opt.content);
           if (f) place = (f[1] || f[2] || '') + (f[3] || 'tbp');
         }
-      } else if (/^V/.test(env)) body = body.replace(/^\s*\[([^\]]*)\]/, (o, x) => { size = codeSize(env, x); return ''; });
+      } else if (/^V/.test(env)) body = body.replace(/^\s*\[([^\]]*)\]/, (o, x) => { size = codeSize(env, x); look = codeLook(env, x); return ''; });
       else if (env === 'minted') {
         const opt = /^\s*(\[[^\]]*\])?\s*\{([^}]*)\}/.exec(body);
-        if (opt) { body = body.slice(opt[0].length); lang = opt[2]; size = codeSize(env, (opt[1] || '').slice(1, -1)); }
+        if (opt) { body = body.slice(opt[0].length); lang = opt[2]; size = codeSize(env, (opt[1] || '').slice(1, -1)); look = codeLook(env, (opt[1] || '').slice(1, -1)); }
       }
       body = stripMarks(body);
-      const code = slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang, size), true);
+      const inner = [];
+      for (const [from, to, maths] of look.escapes || []) {
+        for (let at = 0, i, j; (i = body.indexOf(from, at)) >= 0 && (j = body.indexOf(to, i + from.length)) >= 0; at = i + 1) {
+          const tex = body.slice(i + from.length, j);
+          body = body.slice(0, i) + String.fromCharCode(0xE100 + inner.length) + body.slice(j + to.length);
+          inner.push(maths ? `$${tex}$` : tex);
+          if (inner.length > 3000) break;
+        }
+      }
+      let code = slot(ctx, codeBlock(body.replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, ''), lang || look.lang, size, look), true);
+      if (inner.length) code = `\\begin{hxcode}${code}${inner.map(t => `{${t}}`).join('')}\\end{hxcode}`;
       if (!caption && !label && !place) return code;
       // A listing with a caption: numbered like a figure, once macros are known.
       return `\\begin{hxlisting}{${stripMarks(caption)}}{${stripMarks(label)}}{${place}}${code}\\end{hxlisting}`;
@@ -3385,8 +3524,6 @@ const hx = {};
       s = out + s.slice(i);
     }
 
-    s = collectTitles(ctx, s);
-
     // Bibliography numbers are needed before any \cite is rendered. A natbib
     // label, \bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, …]{key} (as in a
     // .bbl file, sometimes wrapped in braces), makes the entry author-year.
@@ -3404,6 +3541,8 @@ const hx = {};
     // The " of plain TeX's fonts is a closing quote; T1's and other engines' is straight.
     if (/\\documentclass/.test(hx.printing || s) && !/\\documentclass[^{}]*\{acmart\}|\\usepackage\s*\[[^\]]*T1[^\]]*\]\s*\{fontenc\}|\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:[^{}]*,)?\s*(?:fontspec|ctex|xeCJK|CJKutf8)/.test((hx.printing || s).replace(/(^|[^\\])%.*/g, '$1'))) ctx.quote = '”';
     if (ctx.citing.mode !== 'numbers' && (ctx.citing.mode !== 'authoryear' || Object.keys(ctx.bibNames).length === Object.keys(ctx.bib).length)) { ctx.bibAY = ctx.bibNames; if (!ctx.citing.mode) Object.assign(ctx.citing, { open: '(', close: ')' }); }
+
+    s = collectTitles(ctx, s);
 
     // 3. Preamble: keep only the document body when there is one.
     const docStart = s.indexOf('\\begin{document}');
@@ -3540,8 +3679,12 @@ const hx = {};
     const list = ctx.toc.filter(e => e.level <= ctx.counters.tocdepth);
     if (!list.length) return '';
     const least = Math.min(...list.map(e => e.level));
-    return `<div class="latex-toc" role="navigation"><p class="latex-toc-title">${esc(ctx.names.contents)}</p>` + list.map(e =>
-      `<p class="latex-toc-entry latex-toc-${Math.min(4, e.level - least + 1)}"><a href="#${esc(e.id)}">${e.num ? `<span class="latex-toc-num">${esc(e.num)}</span>` : ''}${e.html}</a></p>`).join('') + '</div>';
+    // On pages the title is a heading of the paper, and each entry ends with
+    // dots and the number of its page, which the pages fill in.
+    const title = ofPaper() ? `<h${ctx.chapters ? 3 : 2} class="latex-toc-title">${esc(ctx.names.contents)}</h${ctx.chapters ? 3 : 2}>` : `<p class="latex-toc-title">${esc(ctx.names.contents)}</p>`;
+    const end = (e) => (ofPaper() ? `<span class="latex-fill latex-toc-dots"></span><span class="latex-toc-page" data-page-of="${esc(e.id)}"></span>` : '');
+    return `<div class="latex-toc" role="navigation">${title}` + list.map(e =>
+      `<p class="latex-toc-entry latex-toc-${Math.min(4, e.level - least + 1)}"><a href="#${esc(e.id)}">${e.num ? `<span class="latex-toc-num">${esc(e.num)}</span>` : ''}${e.html}</a>${end(e)}</p>`).join('') + '</div>';
   }
 
   // ── Counters ──
@@ -3658,6 +3801,17 @@ const hx = {};
   }
   const capAttr = (ctx, kind, tex) => { const c = capClasses(ctx, kind, tex).trim(); return c ? ` class="${c}"` : ''; };
 
+  // What a scaling comes to, for a printed page: w=0.9 of the line, m=1 at
+  // most the line, s=0.8 times, p=291 or h=113 pixels wide or high.
+  function scaleOf(name, said, other) {
+    const line = (v) => { const x = /^\s*([\d.]*)\s*\\(?:line|text|column|h)(?:width|size)\s*$/.exec(v); return x && +(x[1] || 1); };
+    const px = (v) => { const x = /^\s*([\d.]+)\s*(pt|bp|in|cm|mm|pc)\s*$/.exec(v); return x && +(x[1] * { pt: 1.3284, bp: 1.3333, in: 96, cm: 37.795, mm: 3.7795, pc: 15.94 }[x[2]]).toFixed(2); };
+    if (name === 'scalebox') return parseFloat(said) > 0 ? `s=${parseFloat(said)}` : '';
+    if (name !== 'adjustbox') return line(said) ? `w=${line(said)}` : px(said) ? `p=${px(said)}` : px(other) ? `h=${px(other)}` : '';
+    const key = (k) => (new RegExp(`(?:^|,)\\s*${k}\\s*=\\s*([^,]*)`).exec(said) || [])[1] || '';
+    const w = key('width'), most = key('max\\s+width'), by = key('scale');
+    return line(w) ? `w=${line(w)}` : px(w) ? `p=${px(w)}` : line(most) ? `m=${line(most)}` : parseFloat(by) > 0 ? `s=${parseFloat(by)}` : px(key('height')) ? `h=${px(key('height'))}` : '';
+  }
   // \resizebox{w}{h}{X}, \scalebox{s}{X}, \adjustbox{opts}{X}, \rotatebox{a}{X} → X
   function unwrapBoxes(s) {
     const re = /\\(resizebox\*?|scalebox|adjustbox|rotatebox)(?![a-zA-Z])/g;
@@ -3672,10 +3826,8 @@ const hx = {};
       if (/^(?:rotatebox|scalebox)$/.test(m[1]) && !/\\(?:includegraphics|begin|input|item)(?![a-zA-Z])/.test(body.content)) continue; // words: renderCommand
       const fit = m[1].startsWith('resizebox') || m[1] === 'adjustbox';
       // What the scaling comes to, for a printed page: w=0.9 of the line, s=0.8.
-      const arg = readGroup(s, m.index + m[0].length), said = arg ? arg.content : '';
-      const wide = m[1] === 'adjustbox' ? /(?:^|,)\s*(?:max\s+)?width\s*=\s*([\d.]*)\s*\\(?:line|text|column)width/.exec(said) : fit && /^\s*([\d.]*)\s*\\(?:line|text|column)width\s*$/.exec(said);
-      const times = m[1] === 'scalebox' && /\\begin\s*\{(?:tabular|tabu|array)/.test(body.content) && parseFloat(said);
-      const by = wide && !/max\s+width/.test(said) ? `w=${wide[1] || 1}` : times > 0 ? `s=${times}` : '';
+      const arg = readGroup(s, m.index + m[0].length), other = m[1].startsWith('resizebox') && arg && readGroup(s, arg.end);
+      const by = m[1] !== 'scalebox' || /\\begin\s*\{(?:tabular|tabu|array)/.test(body.content) ? scaleOf(m[1], arg ? arg.content : '', other ? other.content : '') : '';
       s = s.slice(0, m.index) +
         (fit || by ? `\\begin{latexfit}[${by}]` + body.content + '\\end{latexfit}' : body.content) + s.slice(body.end);
       re.lastIndex = m.index;
@@ -3781,13 +3933,30 @@ const hx = {};
     return SLOT + (ctx.slots.length - 1) + SLOT;
   }
 
-  function codeBlock(code, lang, size) {
+  function codeBlock(code, lang, size, look = {}) {
     lang = String(lang || '').toLowerCase();
     const P = window.Prism;
     const grammar = P && P.languages[lang];
-    const body = grammar ? P.highlight(code, grammar, lang) : esc(code);
+    // breakatwhitespace: no line ends at the hyphen of a word.
+    const body = grammar ? P.highlight(code, grammar, lang) : look.spaces ? esc(code).replace(/[^\s<>&;]{1,30}-[^\s<>&;]{1,30}/g, '<span class="latex-code-word">$&</span>') : esc(code);
     const cls = 'language-' + (grammar ? lang : 'plaintext');
-    return `<pre class="${cls}"${size && size !== 1 ? ` style="--hx-code:${size}"` : ''}><code class="${cls}">${body}</code></pre>`;
+    const css = [], paint = (c) => { const v = c && safeColor(c[0], c[1]); return v && v !== 'inherit' ? v : ''; }, dim = (v, or) => (/^-?[\d.]+(?:pt|em|ex|cm|mm|in)$/.test(v || '') ? v : or);
+    if (size && size !== 1) css.push(`--hx-code:${size}`, `--hx-code-line:${leadOf(size)}`);
+    if (look.wrap && look.indent && dim(look.indent, '')) css.push(`--hx-hang:${dim(look.indent, '0pt')}`);
+    if (paint(look.back)) css.push(`--hx-code-back:${paint(look.back)}`);
+    if (look.frame) css.push(`--hx-code-rule:${paint(look.rule) || 'currentColor'}`);
+    if (look.sep || look.frame || look.back) css.push(`--hx-code-sep:${dim(look.sep, '3pt')}`);
+    const sides = /^(?:single|shadowbox|TRBL|trbl)$/.test(look.frame) ? 'box' : /^(?:lines|tb|bt)$/.test(look.frame) ? 'lines' : look.frame === 'leftline' || look.frame === 'l' ? 'left' : look.frame ? 'box' : '';
+    for (const [k, v] of [['left', look.left], ['right', look.right], ['in-left', look.inLeft], ['in-right', look.inRight]]) if (dim(v, '')) css.push(`--hx-code-${k}:${v}`);
+    if (look.cell) css.push(`--hx-cell:${look.cell}`);
+    ['key', 'note', 'text'].forEach((k, i) => {
+      const how = look.styles && look.styles[i];
+      if (how) css.push(`--hx-${k}:${paint(how.colour) || 'inherit'}`, `--hx-${k}-w:${how.bold ? 700 : 400}`, `--hx-${k}-s:${how.italic ? 'italic' : 'normal'}`);
+    });
+    const n = look.number, right = n && n.side === 'right';
+    if (n) css.push(`--hx-num-sep:${dim(n.sep, '10pt')}`, ...(n.size ? [`--hx-num-size:${+(n.size / (size || 1)).toFixed(3)}em`, `--hx-num-top:${+(0.87 * ((size || 1) / n.size - 1)).toFixed(3)}em`] : []), ...(paint(n.colour) ? [`--hx-num-ink:${paint(n.colour)}`] : []));
+    const kinds = [look.kind, look.wrap === false ? 'latex-code-long' : '', sides && `latex-code-${sides}`, paint(look.back) && 'latex-code-back', look.cell && 'latex-code-fixed', n && 'latex-code-num', right && 'right'].filter(Boolean).join(' ');
+    return `<pre class="${cls}${kinds ? ' ' + kinds : ''}"${css.length ? ` style="${css.join(';')}"` : ''}><code class="${cls}"${n ? ` data-first="${n.first}" data-step="${n.step}"` : ''}>${body}</code></pre>`;
   }
 
   const joined = (tokens) => tokens.map(t => (/^\\[a-zA-Z]+$/.test(t.text) ? t.text + ' ' : t.text)).join('');
@@ -3941,6 +4110,24 @@ const hx = {};
   }
 
   // The value of `name` in "a=1, name={x, y}".
+  // [key, value] of each "key=value"; null for a key alone.
+  function keysIn(text) {
+    const out = [];
+    let depth = 0, at = 0;
+    for (let i = 0; i <= text.length; i++) {
+      const c = text[i];
+      if (c === '\\') { i++; continue; }
+      if (c === '{') depth++; else if (c === '}') depth--;
+      if (i < text.length && (c !== ',' || depth > 0)) continue;
+      const part = text.slice(at, i).trim(), eq = part.indexOf('=');
+      at = i + 1;
+      if (!part) continue;
+      let v = eq < 0 ? null : part.slice(eq + 1).trim();
+      if (v && v[0] === '{') { const g = readGroup(v, 0); if (g && g.end === v.length) v = g.content; }
+      out.push([(eq < 0 ? part : part.slice(0, eq)).trim().replace(/\s+/g, ' '), v]);
+    }
+    return out;
+  }
   function optionOf(opts, name) {
     const h = new RegExp(`(?:^|,)\\s*${name}\\s*=\\s*`).exec(opts);
     if (!h) return '';
@@ -4374,7 +4561,16 @@ const hx = {};
 
   // Boxes that stand side by side: minipages, subfigures. TeX sets them like
   // words: on one line while they fit, \hfill taking what is left of it.
-  const BOX = /^<(?:div|figure)[^>]* class="latex-(?:minipage|subfloat)/;
+  const BOX = /^<(?:div|figure)[^>]* class="latex-(?:minipage|subfloat|table-wrap)/;
+  // A tabular (or a scaled one) is a box in the line as well: with another
+  // before or after it, and no paragraph between them, they stand side by side.
+  const LINE_BOX = /^(?:tabular|NiceTabular|latexfit)$/, BEFORE_BOX = /^(?:[ \t]|\n(?![ \t]*\n)|\\(?:hfill|hfil|quad|qquad|[;, ])(?![a-zA-Z])|\\hspace\*?\s*\{[^}]*\}|~)*\\begin\{(tabular|NiceTabular|latexfit|minipage|subfigure|subtable)\}/;
+  function besideBox(ctx, para, s, end) {
+    const before = /(?:^|\s|\u0001)\u0001(\d+)\u0001$/.exec(stripMarks(para).replace(BOX_TAIL, ''));
+    if (before && ctx.slots[+before[1]].block && BOX.test(ctx.slots[+before[1]].html)) return true;
+    return BEFORE_BOX.test(stripMarks(s.slice(end, end + 300)));
+  }
+  const BOX_TAIL = /(?:\s|~|\\(?:hfill|hfil|quad|qquad|[;, ])(?![a-zA-Z])|\\hspace\*?\s*\{[^}]*\})*$/;
   const BOX_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|noindent)(?![a-zA-Z])|\\hspace\*?\s*\{[^}]*\}|~|\\\\(?:\s*\[[^\]]*\])?|\u0005\d+\u0005|\u0001\d+\u0001|\s+/y;
   // The boxes at the start of a paragraph, and where the rest of it begins.
   function boxRows(ctx, text) {
@@ -4480,9 +4676,12 @@ const hx = {};
         const env = m[1].trim();
         const { bodyEnd, end } = findEnd(s, env, re.lastIndex);
         const body = s.slice(re.lastIndex, bodyEnd);
-        if (SUBFLOAT_ENVS.includes(env)) {
+        if (SUBFLOAT_ENVS.includes(env) || (LINE_BOX.test(env) && besideBox(ctx, para, s, end))) {
           if (stripMarks(para).replace(LAYOUT_GLUE, '').replace(/\u0001(\d+)\u0001/g, (x, n) => (ctx.slots[n].block ? '' : x)).trim()) flush();
-          para += slot(ctx, tagLine(renderEnvironment(ctx, env, body), line), true);
+          // \resizebox{0.48\linewidth}{!}{…}: a box of that width, which it fills.
+          const part = env === 'latexfit' && /^\s*\[w=(0?\.\d+)\]/.exec(body);
+          const box = part ? `<div class="latex-minipage" style="width:${+(part[1] * 100).toFixed(2)}%">${renderEnvironment(ctx, env, body.replace(part[1], '1'))}</div>` : renderEnvironment(ctx, env, body);
+          para += slot(ctx, tagLine(box, line), true);
           last = re.lastIndex = end;
           continue;
         }
@@ -4650,6 +4849,71 @@ const hx = {};
       words + `</h${level}>`;
   }
 
+  // The keys of a tcolorbox (and of mdframed): its colours, rules and room, as
+  // a style that printed pages use. The numbers are those of the packages.
+  const BOX_SIZES = {
+    normal: 'boxrule=0.5mm,boxsep=1mm,left=4mm,right=4mm,top=2mm,bottom=2mm,toptitle=0pt,bottomtitle=0pt,arc=1mm',
+    title: 'boxrule=0.4mm,boxsep=1mm,left=2mm,right=2mm,top=0.25mm,bottom=0.25mm,toptitle=0pt,bottomtitle=0pt,arc=0.75mm',
+    small: 'boxrule=0.3mm,boxsep=1mm,left=1mm,right=1mm,top=0pt,bottom=0pt,toptitle=0pt,bottomtitle=0pt,arc=0.5mm',
+    fbox: 'boxrule=0.4pt,boxsep=3pt,left=0pt,right=0pt,top=0pt,bottom=0pt,toptitle=0pt,bottomtitle=0pt,arc=1pt',
+    tight: 'boxrule=0.4pt,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt,toptitle=0pt,bottomtitle=0pt,arc=0pt',
+    minimal: 'boxrule=0pt,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt,toptitle=0pt,bottomtitle=0pt,arc=0pt',
+  };
+  function boxLook(ctx, env, opts) {
+    const set = new Map(), styles = ctx.boxStyles || {}, tcb = env === 'tcolorbox' || env === 'mybox';
+    const read = (text, deep) => keysIn(text).forEach(([k, v]) => {
+      if (k === 'size' && BOX_SIZES[v]) read(BOX_SIZES[v], deep);
+      else if (deep < 6 && k && styles[k]) read(styles[k].replace(/#1/g, v || ''), deep + 1);
+      else if (/^(?:sharp|sharpish) corners$/.test(k)) set.set('arc', '0pt');
+      else if (/^(?:top|bottom|left|right)rule$/.test(k)) set.set(k, v);
+      else if (k === 'boxrule') { ['toprule', 'bottomrule', 'leftrule', 'rightrule'].forEach(r => set.delete(r)); set.set(k, v); }
+      else if (k === 'frame hidden') set.set('hidden', true);
+      else if (k === 'center title') set.set('center title', true);
+      else set.set(k, v === null ? true : v);
+    });
+    if (tcb) read(`size=normal,colback=black!5!white,colframe=black!75!white,coltitle=white${styles[''] || ''}`, 0);
+    read(opts, 0);
+    const get = (...names) => { for (const n of names) if (typeof set.get(n) === 'string') return set.get(n).trim(); return ''; };
+    const css = [], ink = (v) => { const c = v && safeColor(v); return c && c !== 'inherit' ? c : ''; };
+    const size = (v) => { const m = /^(-?[\d.]+)\s*(pt|bp|mm|cm|in|em|ex|pc|\\baselineskip)$/.exec(v || ''); return m ? (m[2] === '\\baselineskip' ? `calc(${m[1]} * var(--pg-line))` : m[1] + ({ bp: 'px', pc: 'pc' }[m[2]] === 'px' ? 'pt' : m[2])) : /^0+$/.test(v || '') ? '0pt' : ''; };
+    const put = (name, v) => { if (v) css.push(`--bx-${name}:${v}`); };
+    if (tcb) {
+      const sep = size(get('boxsep')), hidden = set.get('hidden') || set.get('frame empty');
+      put('back', set.get('interior hidden') || set.get('interior empty') ? 'transparent' : ink(get('colback', 'colbackback')));
+      put('frame', ink(get('colframe')));
+      put('ink', ink(get('coltext', 'colupper')));
+      put('title-ink', ink(get('coltitle')));
+      put('title-back', ink(get('colbacktitle')));
+      for (const side of ['top', 'right', 'bottom', 'left']) put('rule-' + side, hidden ? '0pt' : size(get(side + 'rule', 'boxrule')));
+      put('arc', size(get('arc')));
+      put('sep', sep);
+      for (const side of ['left', 'right', 'top', 'bottom', 'toptitle', 'bottomtitle']) put(side, size(get(side)));
+      put('above', size(get('before skip', 'beforeafter skip', 'beforeafter skip balanced')));
+      put('below', size(get('after skip', 'beforeafter skip', 'beforeafter skip balanced')));
+      const wide = cssWidth(get('width'));
+      if (wide && wide !== '100%') css.push(`width:${wide}`);
+    } else if (env === 'mdframed') {
+      put('back', ink(get('backgroundcolor')));
+      put('frame', ink(get('linecolor')) || 'currentColor');
+      for (const side of ['top', 'right', 'bottom', 'left']) put('rule-' + side, set.get('hidealllines') === 'true' || get(side + 'line') === 'false' ? '0pt' : size(get('linewidth')) || '0.4pt');
+      put('arc', size(get('roundcorner')));
+      for (const [side, or] of [['left', '10pt'], ['right', '10pt'], ['top', '5pt'], ['bottom', '5pt']]) put(side, size(get(`inner${side}margin`)) || or);
+      put('above', size(get('skipabove')));
+      put('below', size(get('skipbelow')));
+    } else if (env === 'framed') css.push('--bx-frame:currentColor;--bx-rule-top:0.8pt;--bx-rule-right:0.8pt;--bx-rule-bottom:0.8pt;--bx-rule-left:0.8pt;--bx-top:9pt;--bx-bottom:9pt;--bx-left:9pt;--bx-right:9pt');
+    else { css.push('--bx-top:3pt;--bx-bottom:3pt;--bx-left:3pt;--bx-right:3pt'); put('back', ink('shadecolor')); }
+    const breaks = env !== 'tcolorbox' && env !== 'mybox' ? true : set.has('breakable') && set.get('breakable') !== 'false';
+    return {
+      style: css.join(';').replace(/"/g, "'"), kind: get('hxbox'), label: get('label'), title: get('title', 'adjusted title', 'frametitle'), fontTitle: get('fonttitle', 'frametitlefont'),
+      fontUpper: get('fontupper') ? get('fontupper') + ' ' : '',
+      classes: `${tcb ? ' tcb' : ''}${breaks ? '' : ' whole'}${set.has('enhanced') || set.has('enhanced jigsaw') ? ' open' : ''}${set.get('center title') || /center/.test(get('halign title')) ? ' mid' : ''}${/center/.test(get('halign', 'halign upper')) || set.has('center upper') ? ' latex-centered' : ''}`,
+    };
+  }
+  function fitBox(ctx, by, body) {
+    const x = /^([wsmph])=([\d.]+)$/.exec(by), name = x && { w: 'width', s: 'scale', m: 'most', p: 'wide', h: 'high' }[x[1]];
+    return `<div class="latex-fit"${x ? ` data-${name}="${x[2]}"` : ''}><div>` + renderBlocks(ctx, body) + '</div></div>';
+  }
+
   // One environment that can't be rendered must not take the page with it:
   // its words are shown instead.
   function renderEnvironment(ctx, env, body) {
@@ -4698,23 +4962,29 @@ const hx = {};
       if (key) ctx.labels[key] = { num, type: 'listing' };
       return `<figure class="latex-float latex-listing"${place[0] === '*' ? ' data-wide=""' : ''}${place ? ` data-place="${esc(place.replace('*', ''))}"` : ''}${key ? ` id="${esc(ctx.uid + '-' + key)}"` : ''}>` +
         (c.content.trim() ? `<figcaption><span class="latex-cap-label">${ctx.names.listing} ${num}${ctx.zh ? '' : ':'}</span> ${renderInline(ctx, c.content)}</figcaption>` : '') +
-        `${body.slice(p.end).trim()}</figure>`;
+        `${/\\begin\{hxcode\}/.test(body) ? renderBlocks(ctx, body.slice(p.end).trim()) : body.slice(p.end).trim()}</figure>`;
+    }
+    if (env === 'hxcode') { // the LaTeX in a listing, once the macros are known
+      const at = /\u0001(\d+)\u0001/.exec(body), inner = [];
+      for (let g, k = at.index + at[0].length; (g = readGroup(body, k)); k = g.end) inner.push(g.content);
+      const code = ctx.slots[+at[1]];
+      code.html = code.html.replace(/[\ue100-\uf000]/g, (c) => { const t = inner[c.charCodeAt(0) - 0xE100]; return t === undefined ? c : `<span class="latex-code-tex">${renderInline(ctx, t)}</span>`; });
+      return at[0];
     }
     if (env === 'appendices') return renderBlocks(ctx, '\\appendix ' + body);
     if (/^(?:acks?|acknowledg(?:e)?ments?)$/i.test(env)) return `<h2>${esc(ctx.zh ? '致谢' : 'Acknowledgments')}</h2>` + renderBlocks(ctx, body);
     if (env === 'IEEEkeywords') return `<div class="latex-indexterms">${renderBlocks(ctx, `\\textbf{\\textit{Index Terms}}---${body.trim()}`)}</div>`;
-    if (/^(?:keywords?|CCSdesc)$/i.test(env)) return renderBlocks(ctx, `\\textbf{${ctx.zh ? '关键词：' : 'Keywords:'}} ` + body.trim().replace(/\s*\\(?:sep|and|quad|qquad)(?![a-zA-Z])\s*/g, ', '));
+    if (/^(?:keywords?|CCSdesc)$/i.test(env)) return `<div class="latex-keywords">` + renderBlocks(ctx, `\\textbf{${ctx.zh ? '关键词：' : 'Keywords:'}} ` + body.trim().replace(/\s*\\(?:sep|and|quad|qquad)(?![a-zA-Z])\s*/g, ', ')) + '</div>';
     if (env === 'tcolorbox' || env === 'mdframed' || env === 'framed' || env === 'shaded' || env === 'mybox') {
-      const o = readOptional(body, 0);
-      const opts = o ? stripMarks(o.content) : '';
-      let title = optionOf(opts, 'title') || optionOf(opts, 'frametitle');
-      const label = optionOf(opts, 'label'), kind = optionOf(opts, 'hxbox');
-      if (kind && (label || /\\thetcbcounter/.test(title))) {
-        const num = ctx.counters['box-' + kind] = (ctx.counters['box-' + kind] || 0) + 1;
+      const o = readOptional(body, 0), look = boxLook(ctx, env, o ? stripMarks(o.content).replace(/\s*\n\s*/g, ' ') : '');
+      let { title, label } = look;
+      if (look.kind && (label || /\\thetcbcounter/.test(title))) {
+        const num = ctx.counters['box-' + look.kind] = (ctx.counters['box-' + look.kind] || 0) + 1;
         title = title.replace(/\\thetcbcounter(?![a-zA-Z])/g, () => String(num));
         if (label) ctx.labels[label] = { num: String(num), type: 'box' };
       }
-      return `<div class="latex-box"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, title)}</div>` : ''}<div class="latex-box-body">${renderBlocks(ctx, o ? body.slice(o.end) : body)}</div></div>`;
+      const bare = title.trim() && look.fontTitle ? `{${look.fontTitle} ${title}}` : title;
+      return `<div class="latex-box${look.classes}"${label ? ` id="${esc(ctx.uid + '-' + label)}"` : ''}${look.style ? ` style="${look.style}"` : ''}>${title.trim() ? `<div class="latex-box-title">${renderInline(ctx, bare)}</div>` : ''}<div class="latex-box-body">${renderBlocks(ctx, look.fontUpper + (o ? body.slice(o.end) : body))}</div></div>`;
     }
     if (env === 'overpic') return renderOverpic(ctx, body);
     if (ENV_ARGS[base]) { // lengths, before the text
@@ -4730,11 +5000,11 @@ const hx = {};
     }
     if (env === 'adjustbox') {
       const g = readGroup(body, 0);
-      return '<div class="latex-fit"><div>' + renderBlocks(ctx, g ? body.slice(g.end) : body) + '</div></div>';
+      return fitBox(ctx, scaleOf('adjustbox', g ? g.content : ''), g ? body.slice(g.end) : body);
     }
     if (env === 'latexfit') {
-      const o = readOptional(body, 0), by = o && /^([ws])=([\d.]+)$/.exec(o.content.trim());
-      return `<div class="latex-fit"${by ? ` data-${by[1] === 'w' ? 'width' : 'scale'}="${by[2]}"` : ''}><div>` + renderBlocks(ctx, o ? body.slice(o.end) : body) + '</div></div>';
+      const o = readOptional(body, 0);
+      return fitBox(ctx, o ? o.content.trim() : '', o ? body.slice(o.end) : body);
     }
     if (env === 'minipage') {
       const w = readGroup(body, afterOptions(body, 0));
@@ -4910,7 +5180,7 @@ const hx = {};
         } else if (pattern) label = pattern;
         return listItem(ctx, raw, lines[n], label, tag, value);
       }).join('');
-      const type = tag === 'ol' ? ` type="${types[(ctx.listDepth - 1) % 4]}"` : '';
+      const type = tag === 'ol' ? ` type="${types[depth - 1]}" data-level="${depth}"` : '';
       const inside = [...(chunks[0] + (items[0] || '').split('\\begin')[0]).matchAll(/\\hxlist\{([^{}]*)\}/g)].map(m => m[1]).join(',');
       const widest = tag === 'dl' ? '' : pattern ? plainText(ctx, numbered ? labelOf() : pattern) || '•' : tag === 'ol' ? `${numbered ? ctx.counters[counter] : 1}.` : '•';
       html = `<${tag} class="latex-list"${listStyle(env, ctx.listDepth, opts, inside, widest)}${type}${tag === 'ol' && first !== 1 && !pattern ? ` start="${first}"` : ''}>${inner}</${tag}>`;
@@ -5021,8 +5291,8 @@ const hx = {};
     }
     top += body.slice(i);
 
-    const hasCaption = /\\caption(?!\*|setup|of\*)/.test(top), of = /\\captionof\s*\{\s*(figure|table|algorithm)\s*\}/.exec(top);
-    if (of) kind = of[1];
+    const hasCaption = /\\caption(?!\*|setup|of\*)/.test(top), of = /\\caption(?!\*|setup)(?:of\s*\{\s*(figure|table|algorithm)\s*\})?/.exec(top), kind0 = kind;
+    if (of && of[1]) kind = of[1];
     if (/\\ContinuedFloat(?![a-zA-Z])/.test(top)) ctx.counters[kind] = Math.max(0, ctx.counters[kind] - 1);
     else ctx.subCounter = 0;
     if (/\\(?:hxthe|setcounter|addtocounter|stepcounter)(?![a-zA-Z])/.test(top.split('\\caption')[0])) top = counterCommands(ctx, top.split('\\caption')[0]) + top.slice(top.split('\\caption')[0].length);
@@ -5044,7 +5314,7 @@ const hx = {};
     if (n && more.length) {
       const first = ctx.currentRef, state = { ...ctx.captions };
       const parts = more.map((m, k) => {
-        return { own: ctx.names[m[1]] && ctx.counters[m[1]] !== undefined ? m[1] : kind, from: m.index, end: more[k + 1] ? more[k + 1].index : top.length };
+        return { own: ctx.names[m[1]] && ctx.counters[m[1]] !== undefined ? m[1] : kind0, from: m.index, end: more[k + 1] ? more[k + 1].index : top.length };
       });
       const whole = top;
       top = whole.slice(0, more[0].index);
@@ -5103,6 +5373,13 @@ const hx = {};
     return abs ? abs[1] + abs[2] : '';
   }
 
+  // \hspace{0.5\parindent}, \hspace{-2pt}: what it is in CSS, or ''.
+  function skipOf(w) {
+    const x = /^\s*(-?)\s*([\d.]*)\s*\\(parindent|tabcolsep|columnsep|labelsep|baselineskip)\s*$/.exec(w);
+    if (!x) { const v = /^\s*-/.test(w) ? '-' + cssWidth(w.replace(/^\s*-/, '')) : cssWidth(w); return parseFloat(v) ? v : ''; }
+    const of = { parindent: 'var(--pg-indent, 1.5em)', tabcolsep: '6pt', columnsep: '10pt', labelsep: '0.5em', baselineskip: 'var(--pg-line, 1.2em)' }[x[3]], by = (x[1] ? -1 : 1) * (x[2] ? +x[2] : 1);
+    return by === 1 ? of : by < 0 ? `-${of}`.replace(/^-var.*/, `calc(${by} * ${of})`) : `calc(${by} * ${of})`;
+  }
   const signedWidth = (w) => { const m = /^\s*-/.test(w), v = cssWidth(w.replace(/^\s*[-+]/, '')); return v && !/%/.test(v) ? (m ? '-' : '') + v : ''; };
   // \makebox[w][l]{…} and its kin around words.
   function boxed(name, dim, opts, inner) {
@@ -5425,7 +5702,7 @@ const hx = {};
       const color = /\\columncolor\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}(?:\s*\[[^\]]*\]){0,2}/.exec(pre);
       if (color) pre = pre.replace(color[0], '');
       pre = pre.replace(/\\(?:centering|raggedleft|raggedright|arraybackslash|Centering|RaggedLeft|RaggedRight|collectcell\s*\S*|hspace\*?\s*\{[^}]*\})(?![a-zA-Z])/g, '').trim();
-      cols.push({ align, left: rule, right: false, pre, post: '', lead, tail: '', tightL: tight, tightR: false, width, wrap: /[pmbPMXQJ]/.test(c), bg: color ? safeColor(color[2], color[1]) : null });
+      cols.push({ align, left: rule, right: false, pre, post: '', lead, tail: '', tightL: tight, tightR: false, width, wrap: /[pmbPMXQJ]/.test(c), mid: /[mM]/.test(c), bg: color ? safeColor(color[2], color[1]) : null });
       rule = tight = false; pre = lead = '';
     }
     if (lead && cols.length) cols[cols.length - 1].tail = lead;
@@ -5597,6 +5874,7 @@ const hx = {};
     ctx.tab = { ...tab, size: 1 };
     const rowspanLeft = [];
     const lastRules = ruleClass(bottomRules).replace(/rule-top/g, 'rule-bottom');
+    const bare = (rules) => rules.length > 0 && rules.every(x => x.kind === 'hline' || x.kind === 'cline'); // no white at them
     const covered = (raw) => !raw.replace(/\\cellcolor\s*(?:\[[^\]]*\])?\s*\{[^}]*\}/g, '').trim();
     const tint = (rules) => (rules.find(x => !x.range && x.color) || {}).color;
     const styled = (row, r) => {
@@ -5679,6 +5957,7 @@ const hx = {};
         }
         if (align !== 'left') cls.push('a-' + align);
         const text = renderInline(ctx, content);
+        if (rowspan > 1 || (colSpec && colSpec.mid) || /latex-minipage/.test(text)) cls.push('mid');
         if (wraps || (colSpec && colSpec.wrap) || isLong(content) || /<(?:p|div|ul|ol|dl|figure)\b/.test(text)) cls.push('wraps');
         cells.push(`<${tag}${span > 1 ? ` colspan="${span}"` : ''}${rowspan > 1 ? ` rowspan="${rowspan}"` : ''}` +
           `${cls.length ? ` class="${cls.join(' ')}"` : ''}${cellBg ? ` style="background-color:${cellBg}"` : ''}>` +
@@ -5686,7 +5965,8 @@ const hx = {};
         col += span;
       });
       // class stays first: the bottom-rule pass below merges into it.
-      const near = [topClass, rows[r + 1] && rows[r + 1].rules.length && 'rule-next'].filter(Boolean).join(' ');
+      const next = r === rows.length - 1 ? bottomRules : rows[r + 1].rules;
+      const near = [topClass, rows[r + 1] && next.length && 'rule-next', booktabs && bare(row.rules) && 'top-line', booktabs && bare(next) && 'low-line'].filter(Boolean).join(' ');
       return `<tr${near ? ` class="${near}"` : ''}${row.line ? ` data-line="${row.line}"` : ''}${styled(row, r)}>${cells.join('')}</tr>`;
     });
 
@@ -5721,6 +6001,7 @@ const hx = {};
       const c = s[i];
       if (c === '\u0005') {
         const j = s.indexOf('\u0005', i + 1);
+        if (j < 0) continue;
         out += lineAnchor(s.slice(i + 1, j));
         i = j;
         continue;
@@ -6185,7 +6466,10 @@ const hx = {};
       try { return { html: renderInline(ctx, body), end }; } finally { ctx.nested--; }
     }
 
-    if (/^hspace\*?$/.test(name)) { const a = readGroup(s, end); if (a && /^\s*\\(?:fill|stretch)(?![a-zA-Z])/.test(a.content)) return { html: ' '+SYMBOLS.hfill.trim(), end: a.end }; }
+    if (/^hspace\*?$/.test(name)) { const a = readGroup(s, end); if (a && /^\s*\\(?:fill|stretch)(?![a-zA-Z])/.test(a.content)) return { html: ' '+SYMBOLS.hfill.trim(), end: a.end };
+      const w = a && skipOf(a.content);
+      if (w) return { html: `<span class="latex-skip" style="${/^(?:calc\()?-/.test(w) ? `margin-left:${w}` : `width:${w}`}"></span>`, end: a.end };
+    }
     if (DROP_ARGS[name] != null) {
       const o = readOptional(s, end); if (o) end = o.end;
       for (let k = 0; k < DROP_ARGS[name]; k++) {
@@ -6249,7 +6533,8 @@ const hx = {};
     else {
       // Of the page's height or width: those of letter paper.
       const part = /(?:^|,)\s*height\s*=\s*([\d.]*)\s*\\(textheight|textwidth|linewidth|columnwidth)/.exec(opts);
-      if (part) style.push(`height:${Math.round(parseFloat(part[1] || '1') * { textheight: 9, textwidth: 6.5 }[part[2]] * 100 || parseFloat(part[1] || '1') * 330) / 100}in`);
+      const own = part && width && /keepaspectratio(?!\s*=\s*false)/.test(opts); // at most so high, and so wide
+      if (part) style.push(`${own ? 'max-' : ''}height:${Math.round(parseFloat(part[1] || '1') * { textheight: 9, textwidth: 6.5 }[part[2]] * 100 || parseFloat(part[1] || '1') * 330) / 100}in`);
     }
     const scale = /(?:^|,)\s*scale\s*=\s*([\d.]+)/.exec(opts);
     if (scale && !width) style.push(`width:${Math.min(100, Math.round(parseFloat(scale[1]) * 100))}%`);
@@ -6523,7 +6808,7 @@ const hx = {};
       if (g && /^aistats/.test(x[1])) {
         if (x[1] === 'aistatstitle') { if (!p.title) { p.title = g.text; p.at = x.index; } }
         else if (x[1] === 'aistatsauthor') p.author = p.author || g.text;
-        else if (!affil.length) affil.push(...g.text.split(/\\And(?![a-zA-Z])/).map(t => t.replace(/\\hspace\*?\s*\{[^}]*\}/g, '').trim()).filter(Boolean));
+        else p.address = p.address || g.text;
       }
       if (/note/.test(x[1])) marks.push({ at: x.index, kind: x[1], text: g ? g.text : '', n: o ? +o.text || 1 : 1 });
       edit(x.index, g ? g.end : o ? o.end : x.index + x[0].length, '');
@@ -6547,20 +6832,38 @@ const hx = {};
       if (x[1] === 'name') p.author = g.text; else affil.push(...g.text.split(/\\\\/).map(t => t.trim()).filter(Boolean));
       edit(x.index, g.end, '');
     });
+    const speech = /\\documentclass[^\n{]*\{interspeech\}/i.test(m) && /\\author\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}\s*\{/.test(m);
+    if (speech) {
+      const names = [], mails = [], args = (x) => { const o = bracket(m, src, x.index + x[0].length, '[', ']'), got = []; for (let i = o ? o.end : x.index + x[0].length, g; got.length < 3 && /^\s*\{/.test(m.slice(i, i + 40)) && (g = group(m, src, i)); i = got.end) { got.push(g.text.trim()); got.end = g.end; } got.o = o ? o.text : ''; return got; };
+      each(/\\(author|affiliation|email|keywords)(?![a-zA-Z])/g, (x) => {
+        const g = args(x); if (!g.length) return;
+        const n = /affiliation\s*=\s*\{?([^{}]*)\}?/.exec(g.o);
+        if (x[1] === 'author') names.push(`${g.join(' ')}${n ? `\\textsuperscript{${n[1]}}` : ''}`);
+        else if (x[1] === 'affiliation') affil.push((/nocounter/.test(g.o) ? '' : `\\textsuperscript{${affil.length + 1}}`) + g.filter(Boolean).join(', '));
+        else if (x[1] === 'email') mails.push(g[0]);
+        else p.index = g[0];
+        edit(x.index, g.end, '');
+      });
+      p.author = names.join(', ');
+      if (mails.length) p.mail = mails.join(', ');
+      if (p.index) each(/\\end\s*\{abstract\}/g, (x) => edit(x.index, x.index + x[0].length, `${x[0]}\\par\\noindent\\textbf{Index Terms}: ${p.index.replace(/\s*\n\s*/g, ' ')}\\par `));
+    }
     p.affil = affil;
     const authors = []; // every \author, for ACM's one-per-author style
     const acm = p.acm = /\\documentclass[^\n{]*\{(?:acmart|sig-alternate)/.test(m);
     each(/\\(title|author|date|affiliations)(?![a-zA-Z])/g, (x) => {
+      if (speech && x[1] === 'author') return;
       const g = arg(x); if (!g) return;
       const o = x[1] === 'author' && bracket(m, src, x.index + x[0].length, '[', ']');
       const mark = o && /^[\s\d,*†‡a-z]{1,12}$/.test(o.text) && /\\affil(?![a-zA-Z])/.test(m) ? `\\textsuperscript{${o.text.trim()}}` : '';
-      p[x[1]] = g.text + mark;
-      if (x[1] === 'author') authors.push({ at: x.index, name: g.text + mark, lines: [] });
+      const text = g.text.replace(/(^|[^\\])%[^\n]*(?:\n[ \t]*)?/g, '$1');
+      p[x[1]] = text + mark;
+      if (x[1] === 'author') authors.push({ at: x.index, name: text + mark, lines: [] });
       edit(x.index, g.end, '');
     });
     // ACM: \email, \affiliation{\institution{…}\city{…}…} and \orcid follow
     // the \author they belong to.
-    each(/\\(email|affiliation|additionalaffiliation|orcid)(?![a-zA-Z])/g, (x) => {
+    if (!speech) each(/\\(email|affiliation|additionalaffiliation|orcid)(?![a-zA-Z])/g, (x) => {
       // Inside an \author or \institute it belongs to that text.
       if (edits.some(e => x.index >= e[0] && x.index < e[1])) return;
       const g = group(m, src, x.index + x[0].length); if (!g) return;
@@ -6609,7 +6912,7 @@ const hx = {};
       }
       edit(x.index, i, '');
     });
-    each(/\\keywords(?![a-zA-Z])/g, (x) => {
+    if (!speech) each(/\\keywords(?![a-zA-Z])/g, (x) => {
       const g = group(m, src, x.index + x[0].length); if (!g) return;
       if (acm) { edit(x.index, g.end, `\\section*{Keywords}\\noindent ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`); return; }
       edit(x.index, g.end, `\\par\\noindent\\textbf{Keywords:} ${g.text.replace(/\s*\n\s*/g, ' ')}\\par`);
@@ -6708,6 +7011,7 @@ const hx = {};
     });
     each(/\\maketitlesupplementary(?![a-zA-Z])/g, (x) => edit(x.index, x.index + x[0].length,
       `\\newpage ${mark('SPAN')} \\begin{center}\\Large\\textbf{${(p.title || '').replace(/\\thanks\s*\{[^{}]*\}/g, '').replace(/\s*\n\s*/g, ' ')}}\\\\[0.5em]Supplementary Material\\\\[1em]\\end{center} ${mark('SPANEND')} `));
+    if (/\\usepackage\s*\[[^\]]*\baccepted\b[^\]]*\]\s*\{tmlr\}/.test(m) && !/\\usepackage\s*\[[^\]]*\bpreprint\b[^\]]*\]\s*\{tmlr\}/.test(m)) { const r = /\\(?:def\s*\\openreview|(?:re)?newcommand\s*\*?\s*\{?\\openreview\}?)\s*(?=\{)/.exec(m), g = r && group(m, src, r.index + r[0].length); p.review = g ? g.text : ' '; }
     if (p.at >= 0 && info.titleBlock && (p.title || p.author || p.icml || p.authors)) {
       info.paper = p;
       edit(p.at, p.at, mark('TITLEBLOCK'));
@@ -6724,6 +7028,21 @@ const hx = {};
     }
     return null;
   }
+
+  // The rows of a tabular: at each \\ of its own, with the space of \\[2pt].
+  // An empty one is a line too, but not after the last \\.
+  function rowsIn(t) {
+    const rows = [], re = /\\(begin|end)\s*\{[^{}]*\}|\\\\\*?(?:[ \t]*\[([^\]]*)\])?|\\[^]|[{}]/g;
+    let depth = 0, from = 0, skip = '';
+    for (let x; (x = re.exec(t));) {
+      if (x[1]) depth += x[1] === 'begin' ? 1 : -1; else if (x[0] === '{') depth++; else if (x[0] === '}') depth--;
+      else if (/^\\\\/.test(x[0]) && depth <= 0) { rows.push({ text: t.slice(from, x.index).trim(), skip }); skip = x[2] || ''; from = re.lastIndex; }
+    }
+    const last = t.slice(from).trim();
+    if (last || !rows.length) rows.push({ text: last, skip });
+    return rows;
+  }
+  const apart = (skip) => { const k = /^\s*(-?[\d.]+)\s*(pt|bp|em|ex|cm|mm|in|pc)\s*$/.exec(skip); return k ? ` style="margin-top:${+k[1]}${k[2] === 'bp' ? 'pt' : k[2]}"` : ''; };
 
   // IEEE: \IEEEauthorblockN{name}\IEEEauthorblockA{affiliation} → name \\ affiliation
   function ieee(t) {
@@ -6743,7 +7062,8 @@ const hx = {};
   const SYM = ['*', '†', '‡', '§', '¶', '‖'];
   function titleBlock(p, inline) {
     // JMLR's \name, \email and \addr, and IEEE's lists inside \thanks.
-    const plain = (t) => t && t.replace(/\\(?:name|addr|orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|hfil|break)(?![a-zA-Z])/g, ' ').replace(/\\IEEEcompsocitemizethanks(?![a-zA-Z])/g, '\\thanks').replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\email(?![a-zA-Z{])/g, ' ');
+    const venue = hx.venueOf(hx.printing) || '', lined = /^(?:tmlr|jmlr)$/.test(venue);
+    const plain = (t) => t && (lined ? t : t.replace(/\\email(?=\s*\{)/g, '\\texttt').replace(/\\(?:name|addr|email)(?![a-zA-Z{])/g, ' ')).replace(/\\(?:orcidlink\s*\{[^{}]*\}|orcidID\s*\{[^{}]*\}|hfil|break)(?![a-zA-Z])/g, ' ').replace(/\\IEEEcompsocitemizethanks(?![a-zA-Z])/g, '\\thanks');
     // As \maketitle does: a control space at the end of a line is a space, and
     // \footnotemark[1] is the first of the symbols. In front of \thanks both
     // marks are set in one place.
@@ -6752,7 +7072,7 @@ const hx = {};
       .replace(/\\footnotemark\s*\[(\d+)\](?!\s*\\thanks(?![a-zA-Z]))/g, (m, n) => `\\textsuperscript{${markOf(+n)}}`)
       .replace(/\\footnotemark\s*\[\d+\]/g, '');
     p = Object.assign({}, p, { author: marks(plain(p.author)), authors: p.authors && p.authors.map(a => Object.assign({}, a, { name: marks(plain(a.name)) })) });
-    const notes = [], ieeeLook = /^ieee/.test(hx.venueOf(hx.printing) || '') || /\\IEEEcompsoc/.test(p.author || '');
+    const notes = [], ieeeLook = /^ieee/.test(venue) || /\\IEEEcompsoc/.test(p.author || '');
     // \thanks{…} becomes a symbol, and its text a note under the authors.
     const thanks = (t) => {
       let out = '', i = 0;
@@ -6762,7 +7082,7 @@ const hx = {};
         const items = g.text.split(/\\IEEEcompsocthanksitem(?![a-zA-Z])/);
         if (ieeeLook) { // without marks; or a list
           if (items[0].trim()) notes.push(inline(items[0].trim()));
-          items.slice(1).forEach(t => notes.push(`<span class="hatex-dot">•</span>${inline(t.trim())}`));
+          items.slice(1).forEach(t => notes.push(`<span class="hatex-dot">•</span>${inline(t.replace(/^\s*\[[^\]]*\]/, '').trim())}`));
           out += t.slice(i, k);
           i = g.end;
           continue;
@@ -6785,8 +7105,8 @@ const hx = {};
       authors = p.icml.authors.map(a => {
         const marks = a.keys.map(k => { if (p.icml.symbols[k]) { used.add(k); return p.icml.symbols[k]; } const n = order.indexOf(k); return n >= 0 ? String(n + 1) : ''; })
           .filter(Boolean).join(',');
-        return `<span class="hatex-author-name">${inline(a.name)}${marks ? `<sup>${marks}</sup>` : ''}</span>`;
-      }).join('<span class="hatex-author-sep">, </span>');
+        return `<span class="hatex-author-name">${inline(a.name)}</span>${marks ? `<sup>${marks}</sup>` : ''}`;
+      }).join(' <span class="hatex-author-sep"></span>');
       authors = `<div class="hatex-authors hatex-authors-inline">${authors}</div>`;
       affils = order.map((k, n) => {
         const af = p.icml.affils.find(a => a.key === k);
@@ -6797,6 +7117,10 @@ const hx = {};
           notes.push(`<span class="hatex-sym">${p.icml.symbols[k]}</span>${k === 'equal' ? 'Equal contribution' : inline(k)}`));
       }
       if (p.icml.corr.length) notes.push('Correspondence to: ' + p.icml.corr.map(c => inline(c)).join(', ') + '.');
+    } else if (p.authors && !p.acm && p.affil && p.affil.length && p.authors.every(a => !a.lines.length)) {
+      // authblk: the names in one paragraph; UAI sets them apart.
+      const names = p.authors.map(a => `<span class="hatex-author-name">${inline(thanks(a.name))}</span>`), k = names.length;
+      authors = `<div class="hatex-authors${venue === 'uai' ? '' : ' hatex-authors-inline'}">${venue === 'uai' ? names.join('') : names.map((n, i) => n + (i < k - 2 ? ', ' : i === k - 2 ? (k > 2 ? ', and ' : ' and ') : '')).join('')}</div>`;
     } else if (p.authors) {
       // acmart: authors that share an affiliation share a box; one, two or
       // three boxes in a row, four in two rows.
@@ -6813,22 +7137,50 @@ const hx = {};
       authors = `<div class="hatex-authors hatex-authors-inline">${thanks(names).split(/\\(?:and|And|AND)(?![a-zA-Z])/).map(n => `<span class="hatex-author-name">${inline(n.trim())}</span>`).join('<span class="hatex-author-sep">, </span>')}</div>`;
       affils = aff.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean).map(l => `<div>${inline(l)}</div>`).join('') +
         (emails && emails.trim() ? `<div>${inline(emails.trim())}</div>` : '');
+    } else if (p.author && lined) {
+      // \name, \addr and \email change the type from there on; \email also
+      // goes to the right end of its line. \AND starts anew.
+      const small = (t, how) => (t.trim() ? `<span class="${how}">${inline(t.trim())}</span>` : '');
+      const people = thanks(p.author.replace(/\\orcidlink\s*\{[^{}]*\}/g, '') + (p.review ? ' \\\\ \\\\ \\hxreview{}' : '')).split(/\\AND(?![a-zA-Z])/);
+      authors = people.map(t => {
+        let how = 'hatex-au-name';
+        return '<div class="hatex-authors hatex-authors-lines">' + rowsIn(t.trim()).map(r => {
+          const parts = r.text.split(/\\(name|addr|email|hxreview)(?![a-zA-Z])/);
+          let out = small(parts[0], how);
+          for (let i = 1; i < parts.length; i += 2) {
+            if (parts[i] === 'hxreview') { out += `<span class="hatex-au-plain">${inline(`\\textbf{Reviewed on OpenReview:} ${p.review}`)}</span>`; continue; }
+            how = `hatex-au-${parts[i]}`;
+            out += small(parts[i + 1], how) || (parts[i] === 'email' ? '' : '');
+          }
+          return `<div${apart(r.skip)}>${out || '&nbsp;'}</div>`;
+        }).join('') + '</div>';
+      }).join('');
     } else if (p.author) {
-      const blocks = thanks(ieee(p.author)).split(/\\(?:and|And|AND)(?![a-zA-Z])/).map(b => b.trim()).filter(Boolean);
-      authors = '<div class="hatex-authors">' + blocks.map(b => {
-        const lines = b.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean);
-        return `<div class="hatex-author"><div class="hatex-author-name">${inline(lines[0] || '')}</div>` +
-          (lines.length > 1 ? `<div class="hatex-author-affil">${lines.slice(1).map(l => inline(l)).join('<br>')}</div>` : '') + '</div>';
-      }).join('') + '</div>';
+      // Each author is a tabular: its rows never break. \And puts the next one
+      // beside it, \AND below.
+      const table = (t) => rowsIn(t.trim()).map((r, i) => {
+        const text = inline(r.text) || '&nbsp;';
+        return i ? `<div${apart(r.skip)}>${text}</div>` : `<div class="hatex-author-name">${text}</div>`;
+      });
+      const box = (t) => { const [name, ...rest] = table(t); return `<div class="hatex-author">${name}${rest.length ? `<div class="hatex-author-affil">${rest.join('')}</div>` : ''}</div>`; };
+      const side = /^(?:acl|aistats)$/.test(venue) ? /\\And(?![a-zA-Z])/ : /\\(?:and|And)(?![a-zA-Z])/;
+      const lines = (t) => t.split(/\\AND(?![a-zA-Z])/).map(l => l.split(side).map(b => b.trim()).filter(Boolean)).filter(l => l.length);
+      const said = thanks(ieee(p.author)).replace(/\\ANDD(?![a-zA-Z])/g, '\\AND');
+      authors = lines(side.test('\\and') ? said : said.replace(/\s*\\and(?![a-zA-Z])\s*/g, ' \\textmd{and} ')).map(l => `<div class="hatex-authors">${l.map(box).join('')}</div>`).join('');
+      // AISTATS: the addresses are a line of tables below the names.
+      if (p.address) authors += lines(thanks(p.address)).map(l => `<div class="hatex-authors hatex-addresses">${l.map(b => `<div class="hatex-author"><div class="hatex-author-affil">${rowsIn(b).map(r => `<div${apart(r.skip)}>${inline(r.text) || '&nbsp;'}</div>`).join('')}</div></div>`).join('')}</div>`).join('');
       if (p.affiliations) affils = p.affiliations.split(/\\\\(?:\s*\[[^\]]*\])?/).map(l => l.trim()).filter(Boolean).map(l => `<div>${inline(l)}</div>`).join('');
     }
-    if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(a))}</div>`).join('');
+    if (p.affil && p.affil.length) affils += p.affil.map(a => `<div>${inline(plain(venue === 'uai' ? a.replace(/\s*\\\\\s*/g, ' , ') : a))}</div>`).join('');
+    if (p.mail) affils += `<div class="hatex-mail">${inline(`\\texttt{${p.mail}}`)}</div>`;
     if (p.boxed) notes.length = 0;
     // \title{\LARGE \bf …}: a size of its own.
     const own = sized ? ` style="--hx-title:${{ small: 0.9, normalsize: 1, large: 1.2, Large: 1.4, LARGE: 1.7, huge: 2, Huge: 2.4 }[sized[1]]}"` : '';
-    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(headline.replace(/\\\\(?:\s*\[[^\]]*\])?/g, ' '))}</div>` : '';
+    const title = p.title ? `<div class="hatex-title${sized ? ' sized' : ''}"${own} role="heading" aria-level="1">${inline(headline.trim().replace(/(?:\\\\(?:\s*\[[^\]]*\])?\s*)+$/, ''))}</div>` : '';
     // Without a \date LaTeX's own classes print today's, on a printed page only.
-    const today = !p.icml && (p.date == null ? !hx.venueOf(hx.printing) : /^\\today\s*$/.test(p.date.trim()));
+    // Those of a conference or a journal have no place for it.
+    if (venue) p.date = '';
+    const today = !p.icml && (p.date == null || /^\\today\s*$/.test(p.date.trim()));
     const date = today ? `<div class="hatex-date hatex-today">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>` : p.date && p.date.trim() && !/^\\today\s*$/.test(p.date.trim()) ? `<div class="hatex-date">${inline(p.date)}</div>` : '';
     return `<div class="hatex-span hatex-titleblock${p.abstract ? ' with-abstract' : ''}">${title}${authors}` +
       (affils ? `<div class="hatex-affiliations">${affils}</div>` : '') + date +
@@ -6837,33 +7189,44 @@ const hx = {};
 
   // ── Papers: the bibliography from a .bbl or a .bib ──
   // \bibliography{…} (or biblatex's \printbibliography) is replaced by the
-  // .bbl as given, or by a thebibliography built from the .bib with the
-  // entries the text cites: author-year labels for natbib's \citep/\citet
+  // .bbl as given, or by what BibTeX makes of the .bib and the .bst. Without
+  // a style it is a thebibliography with the entries the text cites: author-year labels for natbib's \citep/\citet
   // styles, numbers otherwise. It is set on one line, so the lines after it
   // keep their numbers.
   function prepareBibliography(src, m, info, edit, each, options) {
     const at = /\\(?:bibliography\s*\{[^}]*\}|printbibliography(?:\s*\[[^\]]*\])?)/.exec(m);
     if (!at) return;
     let bib = '';
+    const put = () => { if (bib) edit(at.index, at.index + at[0].length, bib.replace(/\s*\n\s*/g, ' ').trim()); };
     if (options.bbl) {
-      bib = hx.expand(String(options.bbl), options).replace(/(^|[^\\])%[^\n]*/g, '$1');
-      // The definitions before the first entry are for BibTeX's own page.
-      const list = /\\begin\{thebibliography\}\s*\{[^{}]*\}/.exec(bib), first = bib.indexOf('\\bibitem');
-      if (list && first > 0) bib = list[0] + bib.slice(first);
+      bib = listOf(options.bbl, options);
     } else if (hx.Bib) {
+      const cites = [], cited = [];
+      let all = false;
+      each(/\\(?:no)?cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]*)\}/g, (x) => { cites.push([x.index, x[1]]); });
+      // \IEEEtitleabstractindextext is set before the notes of the \author.
+      const front = /\\IEEEtitleabstractindextext(?=\s*\{)/.exec(m), people = front && /\\author(?![a-zA-Z])/.exec(m);
+      if (people && people.index < front.index) {
+        const end = (group(m, src, front.index + front[0].length) || { end: front.index }).end;
+        cites.forEach(c => { if (c[0] > people.index && c[0] < front.index) c[0] = end + c[0] / src.length; });
+        cites.sort((a, b) => a[0] - b[0]);
+      }
+      for (const [, keys] of cites) keys.split(',').map(k => k.trim()).filter(Boolean).forEach(k => {
+        if (k === '*') all = true; else if (!cited.includes(k)) cited.push(k);
+      });
+      const style = (/\\bibliographystyle\s*\{([^}]*)\}/.exec(m) || [])[1] || '';
+      const program = options.bst || (options.bst === undefined && !/^\\print/.test(at[0]) ? hx.bstOf(style.trim()) : '');
+      if (program && !/^\\print/.test(at[0])) {
+        // As BibTeX does it; what it cannot do is done below.
+        try { bib = listOf(hx.bibtex(program, options.bib, cited, { all }).bbl, options); } catch (e) { bib = ''; }
+        if (/\\bibitem/.test(bib)) { put(); return; }
+        bib = '';
+      }
       const entries = hx.Bib.parse(String(options.bib));
       const byKey = new Map(entries.map(e => [e.key, e]));
-      const cited = [];
-      let all = false;
-      each(/\\(?:no)?cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]*)\}/g, (x) => {
-        x[1].split(',').map(k => k.trim()).filter(Boolean).forEach(k => {
-          if (k === '*') all = true; else if (!cited.includes(k)) cited.push(k);
-        });
-      });
       const keys = (all ? cited.concat(entries.map(e => e.key).filter(k => !cited.includes(k))) : cited).filter(k => byKey.has(k));
-      const style = (/\\bibliographystyle\s*\{([^}]*)\}/.exec(m) || [])[1] || '';
-      const cites = hx.citeStyle(hx.printing || src), aaai = hx.venueOf(hx.printing || src) === 'aaai';
-      const numeric = cites.mode ? cites.mode === 'numbers' || (cites.mode === 'authoryear' && cites.nat && hx.numbersOnly(style.trim())) : /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:cvpr|iccv|wacv)\}/.test(m) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
+      const how = hx.citeStyle(hx.printing || src), aaai = hx.venueOf(hx.printing || src) === 'aaai';
+      const numeric = how.mode ? how.mode === 'numbers' || (how.mode === 'authoryear' && how.nat && hx.numbersOnly(style.trim())) : /\\usepackage\s*(?:\[[^\]]*\])?\s*\{(?:cvpr|iccv|wacv)\}/.test(m) || !/\\cite[pt]\b|\\citeauthor\b|\\citealp\b/.test(m) ||
         /^(plain|unsrt|abbrv|alpha)$|^(ieee|IEEE|splncs|ACM-Reference-Format)/.test(style.trim());
       const last = (a) => a.replace(/[{}]/g, '').trim().split(/\s+/).pop() || '';
       const year = (e) => (e.fields.year || (e.fields.date || '').slice(0, 4) || '').replace(/[^\d]/g, '') || 'n.d.';
@@ -6892,7 +7255,7 @@ const hx = {};
       const items = list.map(e => {
         const text = hx.Bib.entry(e, style);
         let label = '';
-        if (!numeric || cites.nat) {
+        if (!numeric || how.nat) {
           const t = shortOf(e) + '|' + year(e);
           const suffix = seen[t] > 1 ? String.fromCharCode(97 + (n[t] = (n[t] || 0) + 1) - 1) : '';
           label = `[${shortOf(e)}(${year(e)}${suffix})]`;
@@ -6901,7 +7264,14 @@ const hx = {};
       });
       if (items.length) bib = `\\begin{thebibliography}{${items.length}} ${items.join(' ')} \\end{thebibliography}`;
     }
-    if (bib) edit(at.index, at.index + at[0].length, bib.replace(/\s*\n\s*/g, ' ').trim());
+    put();
+  }
+  // The entries of a .bbl. The definitions before the first are for BibTeX's
+  // own page.
+  function listOf(bbl, options) {
+    const text = hx.expand(String(bbl), options).replace(/(^|[^\\])%[^\n]*/g, '$1');
+    const list = /\\begin\{thebibliography\}\s*\{[^{}]*\}/.exec(text), first = text.indexOf('\\bibitem');
+    return list && first > 0 ? list[0] + text.slice(first) : text;
   }
 
   function prepareBeamer(src, m, info, edit, each) {
@@ -6974,7 +7344,7 @@ const hx = {};
         case 'COLBREAK': return '<div class="hatex-colbreak"></div>';
         case 'SPAN': return '<div class="hatex-span">';
         case 'SPANEND': return '</div>';
-        case 'DIAMOND': return '<div class="hatex-diamond"><span>◆</span></div>';
+        case 'DIAMOND': return '<div class="hatex-diamond"><span>✦</span></div>';
         case 'BLOCK': return `<div class="hatex-block ${arg}">` + (text.trim() ? `<div class="hatex-block-title">${text}</div>` : '') + '<div class="hatex-block-body">';
         case 'BLOCKEND': return '</div></div>';
         case 'COLUMNS': return `<div class="hatex-columns${arg ? ' ' + arg : ''}">`;
@@ -7280,6 +7650,585 @@ const hx = {};
   hx.Bib = { parse, format, entry, key, lookup, isLookup, authorList };
 })();
 
+// ── src/bst.js ──
+// BibTeX: a .bib and a .bst (the style's own program) → the .bbl.
+//
+// A port of bibtex.web's behaviour: the same reading of the .bib (@string,
+// #, @preamble, crossref), the same stack language and built-in functions,
+// the same sorting. Two things differ on purpose. Text is Unicode and not
+// bytes, so "É" shortens to "É." and not to half a letter; and the output is
+// not broken at column 79, which TeX does not see.
+//
+// hx.bibtex(bst, bib, keys, { all }) → { bbl, warnings }
+(function () {
+  'use strict';
+
+  const WHITE = /\s/, ALPHA = /[A-Za-z\u0080-\uffff]/, UPPER = /[A-Z]/, LOWER = /[a-z]/;
+  const white = (c) => c === ' ' || c === '\n' || (c !== undefined && WHITE.test(c) && c !== '\u00a0');
+  const alpha = (c) => c !== undefined && ALPHA.test(c);
+  const digit = (c) => c >= '0' && c <= '9';
+  const lower = (s) => s.replace(/[A-Z]+/g, x => x.toLowerCase());
+  const upper = (s) => s.replace(/[a-z]+/g, x => x.toUpperCase());
+  const FOREIGN = new Set(['i', 'j', 'o', 'O', 'oe', 'OE', 'ae', 'AE', 'aa', 'AA', 'l', 'L', 'ss']);
+  // The widths of cmr10 from the space to the tilde, as BibTeX has them.
+  const WIDTHS = [278, 278, 500, 833, 500, 833, 778, 278, 389, 389, 500, 778, 278, 333, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 278, 778, 472, 472, 778, 750, 708, 722, 764, 681, 653, 785, 750, 361, 514, 778, 625, 917, 750, 778, 681, 778, 736, 556, 722, 750, 750, 1028, 750, 750, 611, 278, 500, 278, 500, 278, 278, 500, 556, 444, 556, 444, 306, 500, 556, 278, 306, 528, 278, 833, 556, 500, 556, 528, 392, 394, 389, 556, 528, 722, 528, 528, 444, 500, 1000, 500, 500];
+  const widthOf = (c) => WIDTHS[c.charCodeAt(0) - 32] || 0;
+  const ENTRY_MAX = 500, GLOBAL_MAX = 200000, STEPS = 4e7;
+
+  // ── The built-in functions on text ──
+  // From the "{" of a special character ({\'e}) to after its "}".
+  function pastSpecial(s, i) {
+    let level = 1;
+    for (i++; i < s.length && level > 0; i++) { if (s[i] === '}') level--; else if (s[i] === '{') level++; }
+    return i;
+  }
+
+  function changeCase(s, how) {
+    const conv = how === 'u' ? upper : lower;
+    let out = '', level = 0, colon = false;
+    for (let i = 0; i < s.length;) {
+      const c = s[i], stays = how === 't' && (i === 0 || (colon && white(s[i - 1])));
+      if (c === '{') {
+        level++;
+        if (level === 1 && i + 4 <= s.length && s[i + 1] === '\\' && !stays) {
+          out += c; i++;
+          while (i < s.length && level > 0) {
+            let j = i + 1;
+            while (alpha(s[j])) j++;
+            const name = s.slice(i + 1, j);
+            if (FOREIGN.has(name) && how === 'u' && /^(?:i|j|ss)$/.test(name)) { out += upper(name); while (white(s[j])) j++; }
+            else if (FOREIGN.has(name) && name !== 'i' && name !== 'j' && name !== 'ss') out += '\\' + conv(name);
+            else out += '\\' + name;
+            i = j;
+            while (i < s.length && level > 0 && s[i] !== '\\') { if (s[i] === '}') level--; else if (s[i] === '{') level++; i++; }
+            out += conv(s.slice(j, i));
+          }
+          colon = false;
+          continue;
+        }
+        colon = false; out += c;
+      } else if (c === '}') { if (level > 0) level--; colon = false; out += c; }
+      else if (level === 0) {
+        out += stays ? c : conv(c);
+        if (c === ':') colon = true; else if (!white(c)) colon = false;
+      } else out += c;
+      i++;
+    }
+    return out;
+  }
+
+  function purify(s) {
+    let out = '', level = 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (white(c) || c === '~' || c === '-') out += ' ';
+      else if (alpha(c) || digit(c)) out += c;
+      else if (c === '{') {
+        level++;
+        if (level === 1 && s[i + 1] === '\\') {
+          i++;
+          while (i < s.length && level > 0) {
+            const x = ++i;
+            while (alpha(s[i])) i++;
+            const name = s.slice(x, i);
+            if (FOREIGN.has(name)) out += /^(?:oe|ae|ss)$/i.test(name) ? name : name[0];
+            for (; i < s.length && level > 0 && s[i] !== '\\'; i++) {
+              if (alpha(s[i]) || digit(s[i])) out += s[i]; else if (s[i] === '}') level--; else if (s[i] === '{') level++;
+            }
+          }
+          i--;
+        }
+      } else if (c === '}' && level > 0) level--;
+    }
+    return out;
+  }
+
+  // The letters of a text, where {\'e} is one and braces are none: how many
+  // there are, or the index after the first n.
+  function letters(s, n) {
+    let count = 0, level = 0, i = 0;
+    while (i < s.length && count < n) {
+      const c = s[i++];
+      if (c === '{') { level++; if (level === 1 && s[i] === '\\') { i = pastSpecial(s, i - 1); level = 0; count++; } }
+      else if (c === '}') { if (level > 0) level--; } else count++;
+    }
+    return { count, at: i, level };
+  }
+
+  function width(s) {
+    let sum = 0, level = 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (c === '{') {
+        level++;
+        if (level === 1 && s[i + 1] === '\\') {
+          i++;
+          while (i < s.length && level > 0) {
+            const x = ++i;
+            while (alpha(s[i])) i++;
+            if (i < s.length && i === x) i++;
+            else { const name = s.slice(x, i); if (FOREIGN.has(name)) sum += { ss: 500, ae: 722, oe: 778, AE: 903, OE: 1014 }[name] || widthOf(name[0]); }
+            while (white(s[i])) i++;
+            for (; i < s.length && level > 0 && s[i] !== '\\'; i++) { if (s[i] === '}') level--; else if (s[i] === '{') level++; else sum += widthOf(s[i]); }
+          }
+          i--;
+        } else sum += 500;
+      } else if (c === '}') { if (level > 0) level--; sum += 500; } else sum += widthOf(c);
+    }
+    return sum;
+  }
+
+  // ── Names ──
+  const namesIn = new Map();
+  function names(list) {
+    let out = namesIn.get(list);
+    if (out) return out;
+    out = [];
+    let level = 0, from = 0;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (c === '{') level++; else if (c === '}') { if (level > 0) level--; }
+      else if (level === 0 && white(c) && /^and\s/i.test(list.substr(i + 1, 4))) { out.push(list.slice(from, i)); from = i + 4; i += 3; }
+    }
+    out.push(list.slice(from));
+    if (namesIn.size > 400) namesIn.clear();
+    namesIn.set(list, out);
+    return out;
+  }
+
+  // Does the token begin in lower case ("van", "{\'e}lan")?
+  function isVon(t) {
+    for (let i = 0; i < t.length;) {
+      if (UPPER.test(t[i])) return false;
+      if (LOWER.test(t[i])) return true;
+      if (t[i] !== '{') { i++; continue; }
+      if (t[i + 1] === '\\') {
+        const name = /^[A-Za-z]*/.exec(t.slice(i + 2))[0];
+        if (FOREIGN.has(name)) return LOWER.test(name[0]);
+        const rest = /[A-Za-z]/.exec(t.slice(i + 2 + name.length, pastSpecial(t, i)));
+        return !!rest && LOWER.test(rest[0]);
+      }
+      i = pastSpecial(t, i);
+    }
+    return false;
+  }
+
+  function partsOf(name) {
+    const s = name.trim().replace(/[\s,]+$/, '');
+    const tok = [], sep = [], commas = [];
+    let starting = true;
+    for (let i = 0; i < s.length;) {
+      const c = s[i];
+      if (c === ',') { if (commas.length < 2) { commas.push(tok.length); sep[tok.length] = ','; } starting = true; i++; }
+      else if (white(c)) { if (!starting) sep[tok.length] = ' '; starting = true; i++; }
+      else if (c === '~' || c === '-') { if (!starting) sep[tok.length] = c; starting = true; i++; }
+      else if (c === '}') i++;
+      else {
+        if (starting) tok.push('');
+        starting = false;
+        const j = c === '{' ? pastSpecial(s, i) : i + 1;
+        tok[tok.length - 1] += s.slice(i, j); i = j;
+      }
+    }
+    const n = tok.length, p = { tok, sep };
+    let von = 0, vonEnd, first, firstEnd, last, jr;
+    const lastOf = () => { vonEnd = last - 1; while (vonEnd > von && !isVon(tok[vonEnd - 1])) vonEnd--; if (vonEnd < von) vonEnd = von; };
+    if (!commas.length) {
+      first = 0; last = jr = n;
+      while (von < last - 1 && !isVon(tok[von])) von++;
+      if (von < last - 1) lastOf();
+      else { while (von > 0 && sep[von] === '-') von--; vonEnd = von; }
+      firstEnd = von;
+    } else {
+      last = commas[0]; jr = commas.length > 1 ? commas[1] : last;
+      first = jr; firstEnd = n;
+      lastOf();
+    }
+    p.f = [first, firstEnd]; p.v = [von, vonEnd]; p.l = [vonEnd, last]; p.j = [last, jr];
+    return p;
+  }
+
+  // At least n characters; BibTeX counts the braces here.
+  function enough(s, n) {
+    let level = 0, count = 0;
+    for (let i = 0; i < s.length && count < n; count++) {
+      const c = s[i++];
+      if (c === '{') { level++; if (level === 1 && s[i] === '\\') { i = pastSpecial(s, i - 1); level = 0; } }
+      else if (c === '}') level--;
+    }
+    return count >= n;
+  }
+
+  const layouts = new Map(); // "{ff~}{vv~}{ll}" → its pieces
+  function layoutOf(f) {
+    let out = layouts.get(f);
+    if (out) return out;
+    out = [];
+    for (let i = 0; i < f.length;) {
+      if (f[i] === '}') { i++; continue; }
+      if (f[i] !== '{') { out.push(f[i++]); continue; }
+      const end = pastSpecial(f, i), s = f.slice(i + 1, end - 1);
+      i = end;
+      let level = 0, at = -1;
+      for (let k = 0; k < s.length && at < 0; k++) { if (s[k] === '{') level++; else if (s[k] === '}') level--; else if (!level && /[A-Za-z]/.test(s[k])) at = k; }
+      if (at < 0) { out.push({ before: s }); continue; }
+      const which = s[at].toLowerCase(), full = (s[at + 1] || '').toLowerCase() === which;
+      let k = at + (full ? 2 : 1), between = null;
+      if (s[k] === '{') { const e = pastSpecial(s, k); between = s.slice(k + 1, e - 1); k = e; }
+      out.push({ before: s.slice(0, at), which, full, between, after: s.slice(k) });
+    }
+    layouts.set(f, out);
+    return out;
+  }
+
+  function initial(t) {
+    for (let i = 0; i < t.length; i++) {
+      if (alpha(t[i])) return String.fromCodePoint(t.codePointAt(i));
+      if (t[i] === '{' && t[i + 1] === '\\') return t.slice(i, pastSpecial(t, i));
+    }
+    return '';
+  }
+
+  function formatName(list, n, f) {
+    const all = names(list);
+    if (n < 1 || n > all.length) return '';
+    const p = partsOf(all[n - 1]);
+    let out = '';
+    for (const x of layoutOf(f)) {
+      if (typeof x === 'string') { out += x; continue; }
+      let s = x.before;
+      if (x.which) {
+        const part = p[x.which];
+        if (!part || part[0] >= part[1]) continue;
+        for (let k = part[0]; k < part[1];) {
+          s += x.full ? p.tok[k] : initial(p.tok[k]);
+          if (++k >= part[1]) break;
+          if (x.between !== null) { s += x.between; continue; }
+          if (!x.full) s += '.';
+          const c = p.sep[k];
+          s += c === '-' || c === '~' ? c : k === part[1] - 1 || !enough(s, 3) ? '~' : ' ';
+        }
+        s += x.after;
+      }
+      // A tie at the end is one only after something short, or when doubled.
+      if (s.endsWith('~')) { s = s.slice(0, -1); if (!s.endsWith('~')) s += enough(s, 3) ? ' ' : '~'; }
+      out += s;
+    }
+    return out;
+  }
+
+  // ── The style ──
+  function tokens(text) {
+    const out = [];
+    const re = /%[^\n]*|\s+|"([^"\n]*)"|#([+-]?\d+)|'([^\s"#%'(){}]+)|([{}])|([^\s"#%'{}]+)|[^]/g;
+    for (let m; (m = re.exec(text));) {
+      if (m[1] !== undefined) out.push({ text: m[1] });
+      else if (m[2] !== undefined) out.push({ number: +m[2] });
+      else if (m[3] !== undefined) out.push({ quote: m[3].toLowerCase() });
+      else if (m[4]) out.push(m[4]);
+      else if (m[5]) out.push({ name: m[5].toLowerCase() });
+    }
+    return out;
+  }
+
+  // ── The database ──
+  function readBib(text, bst, cites, all, warn) {
+    const { fields, macros, types } = bst;
+    const list = [], at = new Map(); // the entries wanted, and by key in lower case
+    const add = (key, parent) => {
+      const k = lower(key);
+      let e = at.get(k);
+      if (!e) { e = { key, fields: Object.create(null), type: null, asked: !parent, children: 0, strings: Object.create(null), numbers: Object.create(null) }; at.set(k, e); list.push(e); }
+      return e;
+    };
+    for (const k of cites) add(k, false);
+    let preamble = '', i = 0;
+    const n = text.length;
+    const space = () => { while (i < n && white(text[i])) i++; };
+    const word = /[^\s"#%'(),={}]*/y, mark = /[{}"]/g;
+    const ident = () => { word.lastIndex = i; const w = word.exec(text)[0]; i += w.length; return lower(w); };
+    // {…}, "…", a number or a @string's name, joined by #; null: an error.
+    const value = () => {
+      let v = '';
+      for (;;) {
+        space();
+        const c = text[i];
+        if (c === '{' || c === '"') {
+          const x = ++i;
+          let level = 0;
+          for (;; i++) {
+            mark.lastIndex = i;
+            const at = mark.exec(text), d = at && at[0];
+            i = at ? at.index : n;
+            if (!at) break;
+            if (d === '{') level++;
+            else if (d === '}') { if (level === 0) { if (c === '{') break; return null; } level--; }
+            else if (d === '"' && c === '"' && level === 0) break;
+          }
+          if (i >= n) return null;
+          v += text.slice(x, i++);
+        } else if (c !== undefined && digit(c)) { const x = i; while (digit(text[i])) i++; v += text.slice(x, i); }
+        else {
+          const name = ident();
+          if (!name) return null;
+          if (name in macros) v += macros[name]; else warn(`string name "${name}" is undefined`);
+        }
+        space();
+        if (text[i] !== '#') return v.replace(/\s+/g, ' ').trim();
+        i++;
+      }
+    };
+    while ((i = text.indexOf('@', i)) >= 0) {
+      i++; space();
+      const type = ident();
+      if (type === 'comment' || !type) continue;
+      space();
+      const open = text[i];
+      if (open !== '{' && open !== '(') { warn(`@${type}: a { or ( is missing`); continue; }
+      const close = open === '{' ? '}' : ')';
+      i++; space();
+      if (type === 'preamble') { const v = value(); if (v !== null) { preamble += v; space(); if (text[i] === close) i++; } continue; }
+      if (type === 'string') {
+        const name = ident(); space();
+        if (text[i] !== '=') { warn('@string without ='); continue; }
+        i++;
+        const v = value();
+        if (v !== null && name) macros[name] = v;
+        space(); if (text[i] === close) i++;
+        continue;
+      }
+      const x = i;
+      while (i < n && text[i] !== ',' && !white(text[i]) && !(open === '{' && text[i] === '}')) i++;
+      const key = text.slice(x, i);
+      const known = at.get(lower(key));
+      let e = known || (all ? add(key, false) : null);
+      if (e && e.type !== null) { warn(`repeated entry ${key}`); e = null; }
+      if (e) { e.type = types.has(type) ? type : ''; if (!e.type) warn(`entry type for "${key}" isn't style-file defined`); }
+      const skip = !e;
+      if (skip) e = { fields: Object.create(null) };
+      for (;;) {
+        space();
+        if (text[i] === close) { i++; break; }
+        if (text[i] !== ',') { if (!skip) warn(`I was expecting a , or a ${close} in ${key}`); break; }
+        i++; space();
+        if (text[i] === close) { i++; break; }
+        const name = ident(); space();
+        if (!name || text[i] !== '=') { if (!skip) warn(`I was expecting an = in ${key}`); break; }
+        i++;
+        const v = value();
+        if (v === null) { if (!skip) warn(`a field of ${key} does not end`); break; }
+        if (skip || !fields.has(name) || name in e.fields) continue;
+        e.fields[name] = v;
+        if (name === 'crossref') {
+          const had = at.has(lower(v)), p = add(v, true);
+          p.children++; e.parent = p;
+          if (had) e.fields[name] = p.key;
+        }
+      }
+    }
+    // What a child lacks its parent has.
+    for (const e of list) if (e.parent && e.parent.type !== null) for (const f in e.parent.fields) if (!(f in e.fields)) e.fields[f] = e.parent.fields[f];
+    const kept = list.filter(e => {
+      if (e.type === null) { if (e.asked) warn(`I didn't find a database entry for "${e.key}"`); return false; }
+      return e.asked || e.children >= 2;
+    });
+    const stays = new Set(kept);
+    for (const e of kept) if (e.parent && !stays.has(e.parent)) delete e.fields.crossref;
+    return { entries: kept, preamble };
+  }
+
+  // ── The program ──
+  function bibtex(style, bib, cites, { all = false } = {}) {
+    const warnings = [], warn = (w) => { if (warnings.length < 200) warnings.push(w); };
+    const toks = tokens(String(style));
+    const fns = new Map(), fields = new Set(['crossref']), macros = Object.create(null), types = new Set();
+    const strings = Object.create(null), numbers = Object.create(null);
+    const stack = [];
+    let entry = null, entries = [], preamble = '', steps = 0;
+    const out = [];
+    const MISSING = { missing: true };
+
+    const pop = () => { if (!stack.length) { warn('you can\'t pop an empty literal stack'); return MISSING; } return stack.pop(); };
+    const text = () => { const v = pop(); if (typeof v === 'string') return v; if (v !== MISSING) warn('a string was expected'); return ''; };
+    const int = () => { const v = pop(); return typeof v === 'number' ? v : (warn('an integer was expected'), 0); };
+    const run = (f) => { if (++steps > STEPS) throw new Error('the bibliography style does not end'); f(); };
+    const call = (v) => { if (typeof v === 'function') run(v); else warn('a function was expected'); };
+    const push = (v) => { stack.push(v); };
+    const words = {
+      '>': () => { const b = int(), a = int(); push(a > b ? 1 : 0); },
+      '<': () => { const b = int(), a = int(); push(a < b ? 1 : 0); },
+      '=': () => { const b = pop(), a = pop(); push(a === b && a !== MISSING ? 1 : 0); },
+      '+': () => { const b = int(), a = int(); push(a + b); },
+      '-': () => { const b = int(), a = int(); push(a - b); },
+      '*': () => { const b = text(), a = text(); push(a + b); },
+      ':=': () => { const to = pop(), v = pop(); if (to && to.set) to.set(v); else warn('you can\'t assign to that'); },
+      'add.period$': () => { const s = text(), c = s.replace(/\}+$/, '').slice(-1); push(!s || /[.?!]/.test(c) ? s : s + '.'); },
+      'call.type$': () => { const f = fns.get(entry.type || 'default.type') || fns.get('default.type'); if (f) run(f); },
+      'change.case$': () => { const how = text().toLowerCase(), s = text(); push(/^[tlu]$/.test(how) ? changeCase(s, how) : s); },
+      'chr.to.int$': () => { push(text().charCodeAt(0) || 0); },
+      'cite$': () => { push(entry.key); },
+      'duplicate$': () => { const v = pop(); push(v); push(v); },
+      'empty$': () => { const v = pop(); push(v === MISSING || (typeof v === 'string' && !v.trim()) ? 1 : 0); },
+      'format.name$': () => { const f = text(), n = int(), s = text(); push(formatName(s, n, f)); },
+      'if$': () => { const no = pop(), yes = pop(); call(int() > 0 ? yes : no); },
+      'int.to.chr$': () => { push(String.fromCharCode(int())); },
+      'int.to.str$': () => { push(String(int())); },
+      'missing$': () => { push(pop() === MISSING ? 1 : 0); },
+      'newline$': () => { out.push('\n'); },
+      'num.names$': () => { const s = text(); push(s ? names(s).length : 0); },
+      'pop$': () => { pop(); },
+      'preamble$': () => { push(preamble); },
+      'purify$': () => { push(purify(text())); },
+      'quote$': () => { push('"'); },
+      'skip$': () => {},
+      'stack$': () => { stack.length = 0; },
+      'substring$': () => {
+        const len = int(), at = int(), s = text(), n = s.length;
+        if (len <= 0 || at === 0 || at > n || at < -n) push('');
+        else if (at > 0) push(s.substr(at - 1, len));
+        else { const end = n + at + 1; push(s.slice(Math.max(0, end - len), end)); }
+      },
+      'swap$': () => { const b = pop(), a = pop(); push(b); push(a); },
+      'text.length$': () => { push(letters(text(), Infinity).count); },
+      'text.prefix$': () => { const n = int(), s = text(); if (n <= 0) { push(''); return; } const x = letters(s, n); push(s.slice(0, x.at) + '}'.repeat(x.level)); },
+      'top$': () => { warn(String(pop())); },
+      'type$': () => { push(entry.type); },
+      'warning$': () => { warn(text()); },
+      'while$': () => { const body = pop(), test = pop(); for (;;) { call(test); if (int() <= 0) break; call(body); } },
+      'width$': () => { push(width(text())); },
+      'write$': () => { out.push(text()); },
+    };
+    for (const name in words) fns.set(name, words[name]);
+    const variable = (name, get, set) => { get.set = set; fns.set(name, get); };
+    const number = (name, box) => { variable(name, () => push(box()[name] || 0), v => { box()[name] = typeof v === 'number' ? v : 0; }); };
+    const string = (name, box, max) => { variable(name, () => push(box()[name] || ''), v => { box()[name] = typeof v === 'string' ? v.slice(0, max) : ''; }); };
+    const ownStrings = () => entry.strings, ownNumbers = () => entry.numbers;
+    string('sort.key$', ownStrings, ENTRY_MAX);
+    fns.set('entry.max$', () => push(ENTRY_MAX)); fns.set('global.max$', () => push(GLOBAL_MAX));
+    const field = (name) => { fields.add(name); fns.set(name, () => { const v = entry.fields[name]; push(v === undefined ? MISSING : v); }); };
+    field('crossref');
+
+    let p = 0;
+    const group = () => { const list = []; if (toks[p] !== '{') return list; for (p++; p < toks.length && toks[p] !== '}'; p++) if (toks[p].name) list.push(toks[p].name); p++; return list; };
+    // From after a "{" to its "}": one function.
+    const body = () => {
+      const code = [];
+      for (; p < toks.length && toks[p] !== '}'; p++) {
+        const t = toks[p];
+        if (t === '{') { p++; const f = body(); code.push(() => { stack.push(f); }); }
+        else if (t.text !== undefined) code.push(() => { stack.push(t.text); });
+        else if (t.number !== undefined) code.push(() => { stack.push(t.number); });
+        else {
+          const name = t.name || t.quote, f = fns.get(name);
+          if (!f) { warn(`${name} is an unknown function`); continue; }
+          code.push(t.quote ? () => { stack.push(f); } : f);
+        }
+      }
+      if (code.length === 1) return code[0].set ? () => code[0]() : code[0];
+      return () => { if ((steps += code.length) > STEPS) throw new Error('the bibliography style does not end'); for (let i = 0; i < code.length; i++) code[i](); };
+    };
+    const one = () => { const f = fns.get(group()[0]); return f || (() => {}); };
+    while (p < toks.length) {
+      const t = toks[p++], command = t.name;
+      if (command === 'entry') { group().forEach(field); group().forEach(x => number(x, ownNumbers)); group().forEach(x => string(x, ownStrings, ENTRY_MAX)); }
+      else if (command === 'integers') group().forEach(x => number(x, () => numbers));
+      else if (command === 'strings') group().forEach(x => string(x, () => strings, GLOBAL_MAX));
+      else if (command === 'function') { const name = group()[0]; if (toks[p] === '{') { p++; const f = body(); p++; fns.set(name, f); types.add(name); } }
+      else if (command === 'macro') { const name = group()[0]; if (toks[p] === '{') { p++; if (toks[p].text !== undefined) macros[name] = toks[p].text; while (p < toks.length && toks[p] !== '}') p++; p++; } }
+      else if (command === 'read') { const db = readBib(String(bib), { fields, macros, types }, cites, all, warn); entries = db.entries; preamble = db.preamble; }
+      else if (command === 'execute') run(one());
+      else if (command === 'iterate' || command === 'reverse') {
+        const f = one();
+        for (const e of command === 'reverse' ? entries.slice().reverse() : entries) { entry = e; run(f); if (stack.length) { stack.length = 0; warn(`the literal stack isn't empty for entry ${e.key}`); } }
+        entry = null;
+      } else if (command === 'sort') {
+        const key = (e) => e.strings['sort.key$'] || '';
+        entries.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+      }
+    }
+    return { bbl: out.join(''), warnings };
+  }
+
+  // An editor asks for the same list again with every key that is pressed.
+  let last = null;
+  hx.bibtex = (style, bib, cites, { all = false } = {}) => {
+    const id = cites.join('\n');
+    if (last && last.all === all && last.id === id && last.style === style && last.bib === bib) return last.made;
+    const made = bibtex(style, bib, cites, { all });
+    last = { all, id, style, bib, made };
+    return made;
+  };
+})();
+
+// ── src/styles.js ──
+// Built by scripts/bst.py: BibTeX's styles as TeX Live has them, for papers that
+// name one and do not bring it. Each holds its own copyright notice: plain,
+// abbrv, unsrt, alpha, acm, siam, ieeetr and apalike may be copied freely
+// unchanged; natbib's, Elsevier's, IEEEtran's, Springer's and ACM's are under
+// the LaTeX Project Public License.
+//
+// hx.bstOf('plainnat') → its text, or null
+(function () {
+  'use strict';
+  const NAMES = ['plain', 'abbrv', 'unsrt', 'alpha', 'acm', 'siam', 'ieeetr', 'apalike', 'plainnat', 'abbrvnat', 'unsrtnat', 'elsarticle-num-names', 'elsarticle-num', 'elsarticle-harv', 'splncs04', 'IEEEtran', 'IEEEtranN', 'ACM-Reference-Format'];
+  const DATA = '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';
+  let texts = null;
+
+  // RFC 1951, at once: rendering does not wait for a stream.
+  function inflate(b) {
+    const out = [];
+    let at = 0, bit = 0;
+    const bits = (n) => { let v = 0; for (let i = 0; i < n; i++) { v |= ((b[at] >> bit) & 1) << i; if (++bit === 8) { bit = 0; at++; } } return v; };
+    const tree = (lengths) => {
+      const count = new Array(16).fill(0), next = [0], codes = [];
+      for (const n of lengths) if (n) count[n]++;
+      for (let i = 1; i < 16; i++) next[i] = next[i - 1] + count[i - 1];
+      lengths.forEach((n, s) => { if (n) codes[next[n]++] = s; });
+      return { count, codes };
+    };
+    const read = (t) => {
+      let code = 0, first = 0, index = 0;
+      for (let n = 1; n < 16; n++) {
+        code |= bits(1);
+        const c = t.count[n];
+        if (code - c < first) return t.codes[index + code - first];
+        index += c; first = (first + c) << 1; code <<= 1;
+      }
+      throw new Error('bad data');
+    };
+    const LEN = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+    const FAR = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+    for (let last = 0; !last;) {
+      last = bits(1);
+      if (bits(2) !== 2) throw new Error('bad data');
+      const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, c = new Array(19).fill(0);
+      for (let i = 0; i < nc; i++) c[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][i]] = bits(3);
+      const t = tree(c), l = [];
+      while (l.length < nl + nd) {
+        const s = read(t);
+        if (s < 16) l.push(s);
+        else { const v = s === 16 ? l[l.length - 1] : 0; for (let n = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); n--;) l.push(v); }
+      }
+      const lit = tree(l.slice(0, nl)), dist = tree(l.slice(nl));
+      for (;;) {
+        const s = read(lit);
+        if (s < 256) { out.push(s); continue; }
+        if (s === 256) break;
+        const k = s - 257, n = LEN[k] + (k < 8 || k === 28 ? 0 : bits((k >> 2) - 1)), d = read(dist), far = FAR[d] + (d < 4 ? 0 : bits((d >> 1) - 1));
+        for (let i = 0; i < n; i++) out.push(out[out.length - far]);
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  hx.bstOf = (name) => {
+    const i = NAMES.findIndex(n => n.toLowerCase() === String(name).toLowerCase());
+    if (i < 0) return null;
+    if (!texts) texts = new TextDecoder().decode(inflate(Uint8Array.from(atob(DATA), c => c.charCodeAt(0)))).split('\0');
+    return texts[i];
+  };
+})();
+
 // ── src/html.js ──
 // The core of HaTeX: LaTeX in, an HTML string out. It reads no files and
 // touches no page; everything it needs is handed in. Finding files (paper.js),
@@ -7493,7 +8442,27 @@ const hx = {};
     const own = cls && find.get(cls[1].trim() + '.cls');
     if (own && /\\LoadClass\s*\[[^\]]*\btwocolumn\b/.test(hx.mask(own))) o.classIsTwoColumn = true;
     bibliography(joined, file, o, find, get, problem);
+    if (o.bib && o.bst === undefined) o.bst = styleOf(joined, file, find, get);
     return { source: joined, lines: lineMap(pieces), file, o };
+  }
+
+  // The \bibliographystyle's program: the paper's own .bst, or TeX's. A class
+  // or package that comes with the paper can name it too.
+  function styleOf(source, file, find, get) {
+    const named = (t) => (/\\bibliographystyle\s*\{([^{}#\\]+)\}/.exec(hx.mask(t)) || [])[1];
+    let name = named(source);
+    if (!name && find.names) {
+      const used = [...hx.mask(source).matchAll(/\\(?:documentclass|usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g)].flatMap(x => x[1].split(',').map(n => n.trim().split('/').pop()));
+      for (const n of find.names) {
+        const x = /([^/]+)\.(?:sty|cls)$/i.exec(n);
+        if (x && used.includes(x[1])) name = name || named(find.get(n) || '');
+      }
+    }
+    if (!name) return '';
+    name = name.trim().replace(/\.bst$/i, '');
+    const last = name.split('/').pop() + '.bst';
+    const own = !find.names ? null : get(name + '.bst', file, true) || find.names.filter(n => n.split('/').pop() === last).map(n => find.get(n)).find(Boolean);
+    return own || hx.bstOf(name) || (find.names ? '' : get(name + '.bst', file, true) || '');
   }
 
   // `bib` and `bbl` may be file names. Without them, the .bib files that
@@ -7665,7 +8634,7 @@ const hx = {};
 (function () {
   'use strict';
   const HaTeX = {
-    version: '3.9.2',
+    version: '3.10.0',
     Error: hx.Error,
     toHTML: hx.toHTML,
     pageSetup: hx.pageSetup,

@@ -287,10 +287,10 @@ For text set vertically, see [Vertical Chinese](vertical-chinese.md).
 These produce nothing, and their arguments are consumed so that they don't appear in the text:
 
 - **Title block:** `\title`, `\author`, `\date`, `\thanks` in an article without `\maketitle` (see [Title, author and date](#title-author-and-date))
-- **Page layout:** `\vspace`, `\hspace`, `\newpage`, `\clearpage`, `\cleardoublepage`, `\pagestyle`, `\thispagestyle`, `\pagenumbering`, `\linespread`, `\bigskip`, `\medskip`, `\smallskip`, `\vfill`
+- **Page layout:** `\vspace`, `\newpage`, `\clearpage`, `\cleardoublepage`, `\pagestyle`, `\thispagestyle`, `\pagenumbering`, `\linespread`, `\bigskip`, `\medskip`, `\smallskip`, `\vfill`
 - **Settings:** `\setlength`, `\addtolength`, `\geometry`, `\hypersetup`, `\lstset`, `\setminted`, `\graphicspath`
 - **Structure:** `\listoffigures`, `\listoftables`, `\frontmatter`, `\mainmatter`, `\backmatter`
-- **Bibliography files:** `\bibliographystyle`, `\addbibresource`, `\nocite`; and `\bibliography`, `\printbibliography` unless there is a `.bib` or `.bbl` ([Papers](papers.md#citations-and-the-bibliography))
+- **Bibliography files:** `\addbibresource`, `\nocite`; and `\bibliography`, `\printbibliography` unless there is a `.bib` or `.bbl` ([Papers](papers.md#citations-and-the-bibliography))
 - **Files and packages:** `\input` and `\include` (except with [`HaTeX.create`](api.md#hatexcreate), which reads them), `\usepackage`, `\documentclass` (after reading its options)
 - **Other:** `\index`, `\phantom`, `\protect`, `\relax`
 - **Float placement:** `[htbp]`, `[H]` and similar after `\begin{figure}` or `\begin{table}`

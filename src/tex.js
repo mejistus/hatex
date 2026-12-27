@@ -580,7 +580,7 @@
           out += '\\maketitle ';
           // Under the title, so across the whole page.
           const env = /\\begin\s*\{(?:figure|table)/.test(more) ? 'center' : 'figure*';
-          again(`\\begin{${env}}${more}\\end{${env}}`, at);
+          again(`\\begin{${env}}${env === 'center' ? '' : '[!H!]'}${more}\\end{${env}}`, at);
           continue;
         }
         if (/^(?:acks?|acknowledge?ments?)$/.test(name) && !macros[name]) {

@@ -210,7 +210,27 @@
     const own = cls && find.get(cls[1].trim() + '.cls');
     if (own && /\\LoadClass\s*\[[^\]]*\btwocolumn\b/.test(hx.mask(own))) o.classIsTwoColumn = true;
     bibliography(joined, file, o, find, get, problem);
+    if (o.bib && o.bst === undefined) o.bst = styleOf(joined, file, find, get);
     return { source: joined, lines: lineMap(pieces), file, o };
+  }
+
+  // The \bibliographystyle's program: the paper's own .bst, or TeX's. A class
+  // or package that comes with the paper can name it too.
+  function styleOf(source, file, find, get) {
+    const named = (t) => (/\\bibliographystyle\s*\{([^{}#\\]+)\}/.exec(hx.mask(t)) || [])[1];
+    let name = named(source);
+    if (!name && find.names) {
+      const used = [...hx.mask(source).matchAll(/\\(?:documentclass|usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g)].flatMap(x => x[1].split(',').map(n => n.trim().split('/').pop()));
+      for (const n of find.names) {
+        const x = /([^/]+)\.(?:sty|cls)$/i.exec(n);
+        if (x && used.includes(x[1])) name = name || named(find.get(n) || '');
+      }
+    }
+    if (!name) return '';
+    name = name.trim().replace(/\.bst$/i, '');
+    const last = name.split('/').pop() + '.bst';
+    const own = !find.names ? null : get(name + '.bst', file, true) || find.names.filter(n => n.split('/').pop() === last).map(n => find.get(n)).find(Boolean);
+    return own || hx.bstOf(name) || (find.names ? '' : get(name + '.bst', file, true) || '');
   }
 
   // `bib` and `bbl` may be file names. Without them, the .bib files that

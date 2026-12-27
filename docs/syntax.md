@@ -170,7 +170,7 @@ Code is highlighted when Prism and the language's component are loaded, and show
 | `\citealp` `\citeauthor` `\citeyear` `\citeyearpar` | natbib's other forms, with author–year entries. |
 | `\begin{thebibliography}{9} \bibitem{key} … \end{thebibliography}` | A numbered reference list, in the order of the `\bibitem`s. `\bibitem[Author(Year)…]{key}` makes an entry author–year. |
 | `\input{file}` `\include{file}` | The file, read from the workdir ([`HaTeX.create`](manual/api.md#hatexcreate) only). |
-| `\bibliography{refs}` | The bibliography from the paper's `.bib` or `.bbl` ([Papers](manual/papers.md)). |
+| `\bibliography{refs}` | The bibliography from the paper's `.bib` and `.bst`, or its `.bbl` ([Papers](manual/papers.md)). |
 | `\title` `\author` `\date` `\maketitle` | A title block; `\and` `\And` `\AND` separate authors, `\thanks` adds a note. |
 
 Every link scrolls to its target and flashes it, and the URL doesn't change.
@@ -230,4 +230,4 @@ Every link scrolls to its target and flashes it, and the URL doesn't change.
 
 These produce nothing, but their arguments are still consumed so they don't leak into the text:
 
-`\tableofcontents` `\vspace` `\hspace` `\newpage` `\clearpage` `\pagestyle` `\setlength` `\setcounter` `\bibliographystyle` `\addbibresource` (and `\bibliography`, `\printbibliography` without a `.bib` or `.bbl`) `\hypersetup` `\geometry` `\captionsetup` `\lstset` `\newenvironment` `\index` `\phantom` and float placement options such as `[htbp]`. `\title`, `\author` and `\date` produce nothing in an article without `\maketitle`.
+`\tableofcontents` `\vspace` `\newpage` `\clearpage` `\pagestyle` `\setlength` `\setcounter` `\addbibresource` (and `\bibliography`, `\printbibliography` without a `.bib` or `.bbl`) `\hypersetup` `\geometry` `\captionsetup` `\lstset` `\newenvironment` `\index` `\phantom` and float placement options such as `[htbp]`. `\title`, `\author` and `\date` produce nothing in an article without `\maketitle`.
