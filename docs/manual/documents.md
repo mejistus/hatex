@@ -60,7 +60,7 @@ The renderer ignores it, since it's a comment. Your own code can read it (the [p
 | `\IEEEPARstart{T}{his}`, `\lettrine[lines=3]{T}{his}` | A large first letter with the lines beside it |
 | `\noindent`, `\indent`, `\centering`, `\raggedright`, … | Nothing: web paragraphs aren't indented |
 
-A paragraph made only of block elements (a table, a picture, a figure) is emitted without a `<p>` around it. Layout glue between blocks (`\hfill`, `\quad`, `\hspace{…}`, `~`, `\\`) is dropped, so two `minipage`s separated by `\hfill` simply sit side by side.
+A paragraph made only of block elements (a table, a picture, a figure) is emitted without a `<p>` around it. Layout glue between blocks (`\hfill`, `\quad`, `\hspace{…}`, `~`, `\\`) is dropped, except between `minipage`s and sub-figures: those stand in a row, as [Figures](figures.md) tells.
 
 ## Headings
 

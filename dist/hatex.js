@@ -1,4 +1,4 @@
-/*! hatex v3.9.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.9.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 (function (window, hatexUrl) {
 const hx = {};
 // ── src/tikz-nn.js ──
@@ -4349,16 +4349,70 @@ const hx = {};
 
   const LAYOUT_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|par|medskip|bigskip|smallskip|vfill|noindent)(?![a-zA-Z])|\\[hv]space\*?\s*\{[^}]*\}|~|\\\\/g;
 
+  // Boxes that stand side by side: minipages, subfigures. TeX sets them like
+  // words: on one line while they fit, \hfill taking what is left of it.
+  const BOX = /^<(?:div|figure)[^>]* class="latex-(?:minipage|subfloat)/;
+  const BOX_GLUE = /\\(?:hfill|hfil|quad|qquad|centering|noindent)(?![a-zA-Z])|\\hspace\*?\s*\{[^}]*\}|~|\\\\(?:\s*\[[^\]]*\])?|\u0005\d+\u0005|\u0001\d+\u0001|\s+/y;
+  // The boxes at the start of a paragraph, and where the rest of it begins.
+  function boxRows(ctx, text) {
+    let at = 0, end = 0, html = '', line = '', row = [], glue = { gap: 0, fill: false };
+    const close = () => {
+      if (!row.length) return;
+      const inner = row.slice(1).some(b => b.fill), ends = row[0].fill && glue.fill, gap = Math.max(0, ...row.slice(1).map(b => (b.fill ? 0 : b.gap)));
+      const cls = inner ? (ends ? ' even' : ' spread') : row[0].fill && !ends ? ' right' : glue.fill && !ends ? ' left' : '';
+      html += `<div class="latex-row${cls}"${gap ? ` style="column-gap:${+gap.toFixed(2)}em"` : ''}>${row.map(b => b.html).join('')}</div>`;
+      row = [];
+    };
+    for (let m; (BOX_GLUE.lastIndex = at, m = BOX_GLUE.exec(text)); at = BOX_GLUE.lastIndex) {
+      const t = m[0];
+      if (t[0] === '\u0005') line = t.slice(1, -1);
+      else if (t[0] === '\u0001') {
+        const box = ctx.slots[+t.slice(1, -1)];
+        if (!box.block || !BOX.test(box.html)) break;
+        row.push({ ...glue, html: line && !/^<[^>]* data-line=/.test(box.html) ? box.html.replace(/^<\w+/, x => `${x} data-line="${line}"`) : box.html });
+        glue = { gap: 0, fill: false }; line = '';
+        end = BOX_GLUE.lastIndex;
+      } else if (/^\\\\/.test(t)) { close(); glue = { gap: 0, fill: false }; }
+      else if (/^\\hfil|\\(?:fill|stretch)(?![a-zA-Z])/.test(t)) glue.fill = true;
+      else if (/^\\hspace/.test(t)) {
+        const w = /\{\s*(-?[\d.]+)\s*(pt|em|ex|cm|mm|in)/.exec(t);
+        if (w) glue.gap += w[1] * { pt: 0.1, em: 1, ex: 0.45, cm: 2.85, mm: 0.285, in: 7.2 }[w[2]];
+      } else if (/^(?:\s|~)/.test(t)) glue.gap += 0.17; // a space, shrunk as far as TeX does
+      else if (/quad$/.test(t)) glue.gap += t === '\\qquad' ? 2 : 1;
+    }
+    if (!end) return null;
+    close();
+    return { html, rest: text.slice(end) };
+  }
+
+  const FULL_PICTURE = /\\includegraphics\s*\[(?:[^\]]*,)?\s*width\s*=\s*(?:1(?:\.0*)?)?\s*\\(?:linewidth|textwidth|columnwidth|hsize)\s*(?:,[^\]]*)?\]\s*\{[^{}]*\}\s+$/;
+  const FULL_BOX = /^\s*(?:\[w=1(?:\.0*)?\]|\{\s*width\s*=\s*(?:1(?:\.0*)?)?\s*\\(?:linewidth|textwidth|columnwidth)\s*\})/;
+
   function renderBlocks(ctx, s) {
     // joined: what follows goes on in the same paragraph, so it has no indent
     // of its own ('first': it is the one under a heading).
-    let out = '', para = '', joined = '', later = '';
+    let out = '', para = '', joined = '', later = '', wide = false;
+    // A picture as wide as the line, a space, \vspace, and the paragraph ends:
+    // TeX has begun another line for the space, and it stays empty.
+    const emptyLine = (before, after) => {
+      const t = stripMarks(before);
+      if (!/\s$/.test(t) || !(t.trim() ? FULL_PICTURE.test(t) : wide && out)) return false;
+      wide = false;
+      return /^(?:[ \t]*\n?[ \t]*\\vspace\*?\s*\{[^{}]*\})*\s*(?:\n[ \t]*\n|\\par(?![a-zA-Z])|$)/.test(stripMarks(after));
+    };
     const flush = () => { paragraph(); out += later; later = ''; };
     const paragraph = () => {
-      const text = para.trim();
-      let cls = joined ? ` class="latex-${joined}"` : '';
+      let text = para.trim();
       para = '';
       if (!text) return;
+      const boxes = boxRows(ctx, text);
+      if (boxes) {
+        out += boxes.html;
+        joined = 'noindent';
+        text = boxes.rest.trim();
+        if (!text) return;
+      }
+      let cls = joined ? ` class="latex-${joined}"` : '';
       // A paragraph made only of block-level slots is emitted bare.
       // Layout glue between them (\hfill, \quad, ...) is dropped, as on paper.
       const glueless = text.replace(LAYOUT_GLUE, '');
@@ -4401,9 +4455,16 @@ const hx = {};
         const env = m[1].trim();
         const { bodyEnd, end } = findEnd(s, env, re.lastIndex);
         const body = s.slice(re.lastIndex, bodyEnd);
+        if (SUBFLOAT_ENVS.includes(env)) {
+          if (stripMarks(para).replace(LAYOUT_GLUE, '').replace(/\u0001(\d+)\u0001/g, (x, n) => (ctx.slots[n].block ? '' : x)).trim()) flush();
+          para += slot(ctx, tagLine(renderEnvironment(ctx, env, body), line), true);
+          last = re.lastIndex = end;
+          continue;
+        }
         const inText = para.trim(), was = joined;
         flush();
         out += tagLine(renderEnvironment(ctx, env, body), line);
+        wide = (env === 'latexfit' || env === 'adjustbox') && FULL_BOX.test(stripMarks(body));
         // A float only interrupts the text around it.
         joined = FLOAT_ENVS[env.replace(/\*$/, '')] || ctx.floats[env.replace(/\*$/, '')] ? (inText ? 'noindent' : was) : 'noindent';
         last = end;
@@ -4459,7 +4520,7 @@ const hx = {};
         flush();
         if (joined === 'noindent') joined = '';
       } else if (/^\\(?:vspace|(?:small|med|big)skip)/.test(tok)) {
-        const v = vskip(tok), text = stripMarks(para).trim();
+        const text = stripMarks(para).trim(), v = (!/1lh/.test(later) && emptyLine(para, s.slice(re.lastIndex)) ? '<div class="latex-vskip latex-vskip-down" style="--v:1lh"></div>' : '') + vskip(tok);
         if (v && text) later += v; // under the line it stands in
         else out += v;
         if (line) para += `\u0005${line}\u0005`;
@@ -4653,7 +4714,7 @@ const hx = {};
     if (env === 'minipage') {
       const w = readGroup(body, afterOptions(body, 0));
       const width = w ? cssWidth(w.content) : '';
-      return `<div class="latex-minipage${/\\(?:centering|centerline)(?![a-zA-Z])/.test(body) ? ' latex-centered' : ''}"${width ? ` style="width:${width}"` : ''}>` +
+      return `<div class="latex-minipage${boxAt(body)}${/\\(?:centering|centerline)(?![a-zA-Z])/.test(body) ? ' latex-centered' : ''}"${width ? ` style="width:${width}"` : ''}>` +
         renderBlocks(ctx, w ? body.slice(w.end) : body) + '</div>';
     }
     if (ctx.theorems[env] || ctx.theorems[base]) return renderTheorem(ctx, ctx.theorems[env] || ctx.theorems[base], env, body);
@@ -4813,7 +4874,7 @@ const hx = {};
       const inner = items.map((raw, n) => {
         const own = readOptional(raw, 0);
         let label = own ? own.content : null, value = '';
-        if (own) raw = raw.slice(own.end);
+        if (own) { raw = raw.slice(own.end); next++; } // the browser counts it, LaTeX does not
         else if (numbered) {
           step(ctx, counter);
           const at = ctx.counters[counter];
@@ -4826,7 +4887,7 @@ const hx = {};
       }).join('');
       const type = tag === 'ol' ? ` type="${types[(ctx.listDepth - 1) % 4]}"` : '';
       const inside = [...(chunks[0] + (items[0] || '').split('\\begin')[0]).matchAll(/\\hxlist\{([^{}]*)\}/g)].map(m => m[1]).join(',');
-      const widest = tag === 'dl' ? '' : pattern ? plainText(ctx, numbered ? labelOf() : pattern) || '•' : tag === 'ol' ? `${next - 1}.` : '•';
+      const widest = tag === 'dl' ? '' : pattern ? plainText(ctx, numbered ? labelOf() : pattern) || '•' : tag === 'ol' ? `${numbered ? ctx.counters[counter] : 1}.` : '•';
       html = `<${tag} class="latex-list"${listStyle(env, ctx.listDepth, opts, inside, widest)}${type}${tag === 'ol' && first !== 1 && !pattern ? ` start="${first}"` : ''}>${inner}</${tag}>`;
       ctx.listDepth--;
     }
@@ -4846,6 +4907,9 @@ const hx = {};
   }
 
   const SUBFLOAT_ENVS = ['subfigure', 'subtable', 'minipage'];
+
+  // [t], [b]: the first or the last lines of the boxes in a row are level.
+  const boxAt = (body, or = 'c') => { const o = /^\s*\[\s*([tbcTB])\s*\]/.exec(body), at = (o ? o[1] : or).toLowerCase(); return at === 'c' ? '' : ` at-${at}`; };
 
   // \caption{...} → a block slot rendered in place (above or below the content).
   function replaceCaptions(ctx, body, label, kind) {
@@ -4962,13 +5026,14 @@ const hx = {};
     const of = /\\captionof\s*\{\s*(figure|table|algorithm)\s*\}/.exec(body);
     if (of) kind = of[1];
     const inner = renderFloat(ctx, kind, 'minipage', w ? body.slice(w.end) : body);
-    return inner.replace('<figure class="latex-float', `<figure${width ? ` style="width:${width}"` : ''} class="latex-subfloat latex-float`);
+    return inner.replace('<figure class="latex-float', `<figure${width ? ` style="width:${width}"` : ''} class="latex-subfloat${boxAt(body)} latex-float`);
   }
 
   // subfigure / subtable: "(a) caption", referenced as "1a".
   function renderSubfloat(ctx, kind, parentNum, body) {
     const w = readGroup(body, afterOptions(body, 0));
     const width = w ? cssWidth(w.content) : '';
+    const at = boxAt(body, 'b');
     body = w ? body.slice(w.end) : body;
     const n = ++ctx.subCounter, own = ctx.formats['sub' + kind];
     ctx.counters['sub' + kind] = n;
@@ -4979,7 +5044,7 @@ const hx = {};
     const lab = takeLabels(ctx, body, parentNum + letter, kind);
     const html = renderBlocks(ctx, lab.body);
     ctx.currentRef = prev;
-    return `<figure class="latex-subfloat"${width ? ` style="width:${width}"` : ''}${lab.id ? ` id="${esc(lab.id)}"` : ''}>${html}</figure>`;
+    return `<figure class="latex-subfloat${at}"${width ? ` style="width:${width}"` : ''}${lab.id ? ` id="${esc(lab.id)}"` : ''}>${html}</figure>`;
   }
 
   // "0.45\linewidth" → "45%", "5cm" → "5cm"
@@ -7193,15 +7258,17 @@ const hx = {};
   ].map(r => r.source).join('|'), 'g');
   // Style files that lay out the page: HaTeX has its own way of doing that.
   const LAYOUT_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|coling|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|interspeech|spconf|icassp|miccai|llncs|splncs|acmart|ieee|conference|natbib|fancyhdr|algorithm|algpseudo|times|subfig|subcaption|booktabs|multirow|hyperref|cleveref|caption|titlesec|geometry|microtype|xcolor|enumitem|tcolorbox|graphicx|ams|math(?:tools|rsfs)|bbm|bm|arxiv|preprint)/i;
-  // Of a venue's style only the colours of its links matter.
+  // Of a venue's style only the colours of its links matter, and the answers
+  // of its checklist (\answerYes, \justificationTODO).
   const VENUE_STYLE = /^(?:neurips|nips|iclr|icml|cvpr|iccv|eccv|wacv|acl|emnlp|naacl|aaai|ijcai|colm|corl|aistats|uai|jmlr|tmlr|arxiv|preprint)/i;
   function linkColoursOf(sty) {
     const src = hx.mask(sty.replace(/\r\n?/g, '\n'));
     const set = [...src.matchAll(/\\hypersetup\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g)]
       .map(m => [...m[1].matchAll(/(?:^|[,\s])((?:colorlinks|hidelinks|allcolors|(?:cite|link|url)color)\s*(?:=\s*(?:\{[^{}]*\}|[^,{}\s]+))?)/g)].map(x => x[1]).join(',')).filter(Boolean);
-    if (!set.length) return '';
+    const answers = [...src.matchAll(/^[ \t]*(\\newcommand\*?\s*\{?\\(?:answer|justification)[A-Za-z]+\}?.*\})[ \t]*$/gm)].map(m => m[1]).join(' ');
+    if (!set.length) return answers;
     const used = [...src.matchAll(/\\definecolor\s*\{([^{}]*)\}\s*\{[^{}]*\}\s*\{[^{}]*\}/g)].filter(m => set.some(s => s.includes(m[1]))).map(m => m[0]);
-    return used.join(' ') + set.map(s => `\\hypersetup{${s}}`).join('');
+    return answers + used.join(' ') + set.map(s => `\\hypersetup{${s}}`).join('');
   }
   const base = (n) => n.replace(/^.*\//, ''); // ext/icml/icml2026 → icml2026
   const slash = (p) => p.replace(/\\/g, '/').split('/').reduce((out, part) => {
@@ -8787,7 +8854,7 @@ hx.cuts = (() => {
   // A listing with a caption stands in the text, unless it asks to float.
   const FLOAT = '.latex-float:not(.latex-listing:not([data-place]))';
   // Never cut open.
-  const ATOMIC = `img, svg, .katex, .katex-display, .latex-tikz, ${FLOAT}, .latex-fit, .latex-minipage, .latex-subfloat, ` +
+  const ATOMIC = `img, svg, .katex, .katex-display, .latex-tikz, ${FLOAT}, .latex-fit, .latex-row, .latex-minipage, .latex-subfloat, ` +
     '.hatex-cols, .hatex-guji, .hatex-vertical, .hatex-titleblock, tr, hr, button, iframe, video, canvas';
   const rect = (n) => n.getBoundingClientRect();
   const blank = (n) => n.nodeType === 3 ? !n.data.trim() : n.nodeType !== 1;
@@ -12432,7 +12499,7 @@ hx.paging = (() => {
 
   hx.fitDisplays = fitDisplays;
   const HaTeX = {
-    version: '3.9.0',
+    version: '3.9.1',
     Error: hx.Error,
     toHTML, pageSetup: hx.pageSetup, create, open, pack, use, parse, render, pages, enhance, layout, lint, images, embedImages, standalone, tikzSvgs,
     Bib: hx.Bib,

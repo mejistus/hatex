@@ -156,3 +156,40 @@ test('acmart: marks and notes of the authors', () => {
   assert.match(html, /B<sup>\*<\/sup>/);
   assert.match(html, /hatex-sym">\*<\/span>Both\./);
 });
+
+test('boxes side by side: one row, \\hfill between them, a blank line ends it', () => {
+  const mini = (o, x) => `\\begin{minipage}${o}{0.49\\linewidth}${x}\\end{minipage}`;
+  const cap = (x) => `\\includegraphics{${x}.png}\\captionof{figure}{${x}.}\\vspace{0pt}`;
+  const two = toHTML(`\\begin{figure}[tb!]\\centering\n  ${mini('[t]', cap('A'))}\n  \\hfill\n  ${mini('[t]', cap('B'))}\n\\end{figure}`);
+  assert.match(two, /<div class="latex-row spread"><figure[^>]*latex-subfloat at-t latex-float[^]*Figure 1:[^]*<\/figure><figure[^>]*latex-subfloat at-t latex-float[^]*Figure 2:/);
+  const rows = (s) => (toHTML(s).match(/class="latex-row/g) || []).length;
+  assert.equal(rows(`${mini('', 'a')}\n${mini('', 'b')}`), 1);
+  assert.equal(rows(`${mini('', 'a')}\n\n${mini('', 'b')}`), 2);
+  assert.equal(rows(`${mini('', 'a')}${mini('', 'b')}\\\\[2mm]${mini('', 'c')}`), 2);
+  const after = toHTML(`${mini('', 'a')} Words after it.`);
+  assert.match(after, /<\/div><\/div><p[^>]*>Words after it\.<\/p>/);
+  const legend = toHTML('\\begin{figure}\\begin{minipage}{\\textwidth}\\includegraphics{l.png}\\vspace{2mm}\\begin{subfigure}{.3\\textwidth}x\\end{subfigure}%\n\\hfill%\n\\begin{subfigure}{.3\\textwidth}y\\end{subfigure}\\end{minipage}\\end{figure}');
+  assert.match(legend, /<div class="latex-row spread"><figure[^>]*>[^]*x[^]*<\/figure><figure[^>]*>[^]*y/);
+});
+
+test('a checklist: \\item[] has no number, the answers come from the style file', async () => {
+  const html = toHTML('\\begin{enumerate}\n\\item A\n\\item[] Question\n\\item[] Answer\n\\item B\n\\item C\n\\end{enumerate}');
+  assert.match(html, /<li[^>]* value="2">B<\/li><li(?![^>]*value)[^>]*>C/);
+  const main = '\\documentclass{article}\\usepackage[final]{neurips_2025}\\begin{document}Answer: \\answerYes{} \\answerNA[why]\\end{document}';
+  const sty = '\\newcommand{\\answerYes}[1][]{\\textcolor{blue}{[Yes] #1}}\n\\newcommand{\\answerNA}[1][]{\\textcolor{gray}{[NA] #1}}\n';
+  assert.match(textOf(toHTML(main, { files: { 'neurips_2025.sty': sty } })), /Answer: \[Yes\] \[NA\] why/);
+});
+
+test('a full-width picture, a space and \\vspace: TeX leaves one empty line', () => {
+  const lines = (x) => (toHTML(`\\begin{figure}\\centering\n${x}\n\\caption{C}\\end{figure}`).match(/--v:1lh/g) || []).length;
+  const pic = (w) => `\\includegraphics[width=${w}\\linewidth]{a.png}`;
+  assert.equal(lines(`${pic('')}\n\\vspace{-10pt}`), 1);
+  assert.equal(lines(`${pic('')}\n\\vspace{-10pt}\n\\vspace{-3pt}`), 1);
+  assert.equal(lines(`${pic('')}\\vspace{-10pt}`), 0);
+  assert.equal(lines(`${pic('')}%\n  \\vspace{-10pt}`), 0);
+  assert.equal(lines(`${pic('0.98')}\n\\vspace{-10pt}`), 0);
+  assert.equal(lines(`${pic('')}\n\n\\vspace{-10pt}`), 0);
+  assert.equal(lines(`${pic('')}\n\\vspace{-10pt}\n${pic('')}`), 0);
+  assert.equal(lines('\\resizebox{\\linewidth}{!}{\\begin{tabular}{c}x\\end{tabular}}\n\\vspace{-10pt}'), 1);
+  assert.equal(lines('\\resizebox{\\linewidth}{!}{\\begin{tabular}{c}x\\end{tabular}}\n\n\\vspace{-10pt}'), 0);
+});

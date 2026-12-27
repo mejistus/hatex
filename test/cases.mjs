@@ -399,7 +399,7 @@ x=1
   ['math', r`$\renewcommand{\arraystretch}{1.5}\begin{matrix}a\\b\end{matrix}$`, /./],
   ['ref', r`\documentclass{article}\usepackage[pagebackref,colorlinks,citecolor=q]{hyperref}\definecolor{q}{rgb}{0.21,0.49,0.74}\begin{document}\cite{a} \url{http://x.y}\end{document}`, /a/, /latex-cite-link" style="--author-color:#367dbd"[\s\S]*--author-color:#ff00ff/],
   ['text', r`\let\oldtextbf\textbf\renewcommand{\textbf}[1]{\oldtextbf{\boldmath #1}}\let\oldemph=\emph\textbf{x $y$} \oldemph{z} $\textbf{a}$ {\fontseries{b}\selectfont w} v`, /^x/, /<strong>[\s\S]*x[\s\S]*<em>z<\/em>[\s\S]*<strong> *w<\/strong> v/],
-  ['float', r`\begin{table}\subfloat[A]{\begin{minipage}{0.16\linewidth}\begin{tabular}{l}x\end{tabular}\end{minipage}}\subcaptionbox{B}[.3\linewidth]{y}\end{table}`, /x[\s\S]*A[\s\S]*y[\s\S]*B/, /latex-subfloat" style="width:16%"[\s\S]*latex-minipage" style="width:100%"[\s\S]*latex-subfloat" style="width:30%"/],
+  ['float', r`\begin{table}\subfloat[A]{\begin{minipage}{0.16\linewidth}\begin{tabular}{l}x\end{tabular}\end{minipage}}\subcaptionbox{B}[.3\linewidth]{y}\end{table}`, /x[\s\S]*A[\s\S]*y[\s\S]*B/, /latex-subfloat at-b" style="width:16%"[\s\S]*latex-minipage" style="width:100%"[\s\S]*latex-subfloat at-b" style="width:30%"/],
   ['table', r`\begin{tabular}{lc}\multirow{2.5}{*}{a}&b\\&c\\\midrule d&e\\&f\end{tabular}`, /a\s*b\s*c\s*d\s*e\s*f/, /<th rowspan="2">a<[\s\S]*<td>d</],
   ['text', r`\begin{minipage}{.4\linewidth}a\end{minipage}\begin{minipage}{.4\linewidth}\centering b\end{minipage}`, /a\s*b/, /class="latex-minipage" [\s\S]*class="latex-minipage latex-centered"/],
   // Set as the class sets it.

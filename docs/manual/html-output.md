@@ -29,6 +29,7 @@ Element ids have the form `<prefix>-<label>`, where the prefix is made from the 
 | `quote`, `quotation`, `verse` | `<blockquote class="latex-quote">` |
 | `center`, `flushright` | `<div class="latex-center">`, `<div class="latex-right">` |
 | `minipage` | `<div class="latex-minipage" style="width:…">` |
+| `minipage`s, sub-figures next to each other | `<div class="latex-row">` around them; with `\hfill`, `latex-row spread` |
 | `\hrule`, `\rule` | `<hr class="latex-rule">` |
 | `\textbf`, `\emph`, `\underline`, `\sout`, `\hl` | `<strong>`, `<em>`, `<u>`, `<s>`, `<mark>` |
 | `\texttt` | `<code class="latex-tt">` |

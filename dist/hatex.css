@@ -1,4 +1,4 @@
-/*! hatex v3.9.0 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
+/*! hatex v3.9.1 — LaTeX to HTML in the browser. MIT License. Built from src/ by scripts/build.mjs. */
 /* hatex — styles for the HTML that parseLatex() produces.
  *
  * Everything is scoped to an element with class "hatex" and coloured through
@@ -513,6 +513,16 @@
   max-width: 100%;
   padding: 0 max(0.75%, 0.4em);
 }
+/* A line of such boxes, with \hfill between them (spread) or without. */
+.hatex .latex-row { display: flex; flex-wrap: wrap; align-items: center; text-indent: 0; }
+.hatex :is(.latex-float, .latex-center, .latex-centered) .latex-row { justify-content: center; }
+.hatex .latex-row.spread { justify-content: space-between; }
+.hatex .latex-row.even { justify-content: space-evenly; }
+.hatex .latex-row.left { justify-content: flex-start; }
+.hatex .latex-row.right { justify-content: flex-end; }
+.hatex .latex-row > * { flex: none; margin: 0; padding: 0; }
+.hatex .latex-row > .at-t { align-self: baseline; }
+.hatex .latex-row > .at-b { align-self: flex-end; align-self: last baseline; }
 .hatex :is(.latex-float, .latex-center, .latex-minipage) .latex-img[style*="%"] { box-sizing: border-box; margin-inline: -0.17em; padding-inline: 0.17em; }
 .hatex .latex-img {
   max-width: 100%;
@@ -1318,12 +1328,14 @@
 /* A line of pictures has no depth, and \lineskip above it. */
 .hatex .latex-page .pg-pics { margin-top: -1.33px; }
 .hatex .latex-page .pg-pics .latex-img { vertical-align: bottom; margin-top: 1.33px; }
-.hatex .latex-page .latex-float > figcaption:first-child, .hatex .latex-page .latex-float > .latex-center:first-child > figcaption:first-child, .hatex .latex-page .latex-vskip + figcaption { margin-block: var(--pg-cap-first) var(--pg-cap-below); }
+.hatex .latex-page .latex-subfloat.latex-float > figcaption { font: var(--pg-cap-font); margin-top: var(--pg-cap-gap); text-align: justify; }
+.hatex .latex-page .latex-float > figcaption:first-child, .hatex .latex-page .latex-float > .latex-center:first-child > figcaption:first-child, .hatex .latex-page .latex-vskip + figcaption:not(:not(.latex-vskip, .latex-line) ~ *) { margin-block: var(--pg-cap-first) var(--pg-cap-below); }
 .hatex .latex-page .latex-float-figure > figcaption:first-child { margin-bottom: 0.5em; }
 .hatex .latex-page .latex-subfloat figcaption { font: var(--pg-subcap-font); margin-top: 0.3em; }
-.hatex .latex-page .latex-subfloat { margin-bottom: 0; }
+.hatex .latex-page .latex-subfloat { display: inline-block; margin-block: 0; }
 .hatex .latex-page .latex-cap-label { font: var(--pg-cap-label); color: inherit; }
 .hatex .latex-page .latex-subfloat .latex-cap-label { font: inherit; }
+.hatex .latex-page .latex-subfloat.latex-float > figcaption > .latex-cap-label { font: var(--pg-cap-label); }
 .hatex .latex-page:is(.latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf, .latex-look-ieeecs) .latex-float-table > figcaption { text-align: center; font-variant: small-caps; }
 .hatex .latex-page.latex-look-ieeecs .latex-float-table > figcaption { font-variant: normal; }
 .hatex .latex-page:is(.latex-look-ieee, .latex-look-ieeejournal, .latex-look-ieeeconf, .latex-look-ieeecs) .latex-float-table > figcaption .latex-cap-label { display: block; font-variant: normal; }

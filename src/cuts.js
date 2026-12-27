@@ -15,7 +15,7 @@ hx.cuts = (() => {
   // A listing with a caption stands in the text, unless it asks to float.
   const FLOAT = '.latex-float:not(.latex-listing:not([data-place]))';
   // Never cut open.
-  const ATOMIC = `img, svg, .katex, .katex-display, .latex-tikz, ${FLOAT}, .latex-fit, .latex-minipage, .latex-subfloat, ` +
+  const ATOMIC = `img, svg, .katex, .katex-display, .latex-tikz, ${FLOAT}, .latex-fit, .latex-row, .latex-minipage, .latex-subfloat, ` +
     '.hatex-cols, .hatex-guji, .hatex-vertical, .hatex-titleblock, tr, hr, button, iframe, video, canvas';
   const rect = (n) => n.getBoundingClientRect();
   const blank = (n) => n.nodeType === 3 ? !n.data.trim() : n.nodeType !== 1;

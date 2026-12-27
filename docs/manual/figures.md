@@ -106,6 +106,8 @@ A figure can hold anything: images, [TikZ pictures](tikz.md), tables, code, seve
 - A **captioned `minipage` inside a float** is a float of its own, as in LaTeX: the example gives "Figure 1" and "Figure 2" side by side. The outer figure needs no caption.
 - A `minipage` **without a caption**, inside or outside a float, is just a box of the given width. Two minipages side by side are an easy way to put an image next to a table.
 - Widths are read as for sub-figures: `0.48\linewidth` gives 48%, `5cm` gives 5cm.
+- Boxes that follow each other form a **row** (`<div class="latex-row">`). They stay on one line while they fit; a blank line or `\\` starts a new row. `\hfill` between them takes the rest of the line, so the outer boxes touch the margins.
+- `[t]` puts the first lines of the boxes level (a picture counts as a line, so the feet of the pictures are level), `[b]` the last lines, `[c]` the middles. Sub-figures are `[b]` unless told otherwise.
 
 ## Floats in slides and columns
 
